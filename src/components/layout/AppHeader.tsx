@@ -966,8 +966,8 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
                     aria-current={isActive ? 'page' : undefined}
                     className={`relative h-10 px-4 lg:px-5 inline-flex items-center whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.08em] transition-colors cursor-pointer ${
                       isActive
-                        ? 'bg-white/12 text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
-                        : 'text-sky-100/75 hover:text-white hover:bg-white/5 font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
+                        ? 'text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
+                        : 'text-sky-100/75 hover:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
                     }`}
                     title={group.title}
                   >
@@ -990,10 +990,10 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
                     title={activeChild ? `${group.label}: ${activeChild.label}` : group.title}
                     className={`relative h-10 px-4 lg:px-5 inline-flex items-center gap-2 whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.08em] transition-colors cursor-pointer ${
                       isActive
-                        ? 'bg-white/12 text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
+                        ? 'text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
                         : isOpen
-                          ? 'bg-white/10 text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-white/60'
-                          : 'text-sky-100/75 hover:text-white hover:bg-white/5 font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
+                          ? 'text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-white/60'
+                          : 'text-sky-100/75 hover:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
                     }`}
                   >
                     <span>{group.label}</span>
