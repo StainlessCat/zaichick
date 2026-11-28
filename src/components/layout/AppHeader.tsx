@@ -582,11 +582,19 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
             <button
               type="button"
               onClick={onOpenServerDbModal}
-              title="Серверная СУБД PostgreSQL онлайн"
-              className="hidden md:inline-flex h-8 items-center gap-2 px-2.5 rounded-md bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-mono tabular-nums transition-colors cursor-pointer whitespace-nowrap"
+              title={
+                uiStyle === 'industrial'
+                  ? 'Серверная база данных подключена'
+                  : 'Серверная СУБД PostgreSQL онлайн'
+              }
+              className={`hidden md:inline-flex h-8 items-center gap-2 px-2.5 rounded-md bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs transition-colors cursor-pointer whitespace-nowrap ${
+                uiStyle === 'industrial' ? 'font-medium' : 'font-mono tabular-nums'
+              }`}
             >
               <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              <span>PostgreSQL · rev #{dbRevision}</span>
+              <span>
+                {uiStyle === 'industrial' ? 'Сервер онлайн' : `PostgreSQL · rev #${dbRevision}`}
+              </span>
             </button>
           ) : isDbSyncing ? (
             <div className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-white/10 border border-white/20 text-sky-100 text-xs font-mono whitespace-nowrap">

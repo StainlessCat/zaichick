@@ -214,9 +214,44 @@ html[data-ui-style='industrial'] [data-dev-jargon='true'] {
   display: none !important;
 }
 
+/* Строгая геометрия карточек, панелей фильтров и полей ввода в рабочем пространстве */
+html[data-ui-style='industrial'] main .rounded-xl,
+html[data-ui-style='industrial'] main .rounded-2xl {
+  border-radius: 6px !important;
+}
+
+html[data-ui-style='industrial'] main .border-slate-200,
+html[data-ui-style='industrial'] main .border-slate-100 {
+  border-color: #cbd5e1 !important;
+}
+
+html[data-ui-style='industrial'] main input:not([type='checkbox']):not([type='radio']),
+html[data-ui-style='industrial'] main select,
+html[data-ui-style='industrial'] main textarea {
+  border-radius: 4px !important;
+  font-variant-numeric: tabular-nums;
+}
+
 html[data-ui-style='industrial'] table {
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
+}
+
+html[data-ui-style='industrial'] table thead th {
+  background-color: #eef2f6 !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em;
+}
+
+html[data-ui-style='industrial'] table tbody tr:nth-child(even) {
+  background-color: #f8fafc;
+}
+
+html[data-ui-style='industrial'] table tbody tr:hover {
+  background-color: #eef2ff !important;
 }
 
 html[data-ui-style='industrial'] table tbody td {
