@@ -939,13 +939,11 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
           className="border-t border-white/10 bg-[#162a75] overflow-visible"
           aria-label="Основная навигация по разделам программы"
         >
-          <div className="max-w-[1920px] mx-auto px-3 sm:px-4 flex flex-wrap items-center justify-start lg:justify-center gap-1 sm:gap-2">
+          <div className="max-w-[1920px] mx-auto px-3 sm:px-6 flex flex-wrap items-center justify-start lg:justify-center gap-2 sm:gap-4 lg:gap-8 xl:gap-12">
             {INDUSTRIAL_NAV_GROUPS.map((group) => {
+              const activeChild = group.items?.find((item) => item.id === activeSection);
               const isDirectActive = Boolean(group.sectionId && activeSection === group.sectionId);
-              const isChildActive = Boolean(
-                group.items?.some((item) => item.id === activeSection)
-              );
-              const isActive = isDirectActive || isChildActive;
+              const isActive = isDirectActive || Boolean(activeChild);
               const isOpen = openNavGroup === group.id;
 
               if (group.sectionId && !group.items) {
@@ -958,10 +956,10 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
                       app.setActiveSection(group.sectionId!);
                     }}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`relative h-10 px-3 xl:px-4 inline-flex items-center whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.08em] transition-colors cursor-pointer ${
+                    className={`relative h-10 px-4 lg:px-5 inline-flex items-center whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.08em] transition-colors cursor-pointer ${
                       isActive
-                        ? 'text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:bg-white'
-                        : 'text-sky-100/75 hover:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
+                        ? 'bg-white/12 text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
+                        : 'text-sky-100/75 hover:text-white hover:bg-white/5 font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
                     }`}
                     title={group.title}
                   >
@@ -981,14 +979,24 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
                     }}
                     aria-expanded={isOpen}
                     aria-haspopup="menu"
-                    title={group.title}
-                    className={`relative h-10 px-3 xl:px-4 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.08em] transition-colors cursor-pointer ${
-                      isActive || isOpen
-                        ? 'text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:bg-white'
-                        : 'text-sky-100/75 hover:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
+                    title={activeChild ? `${group.label}: ${activeChild.label}` : group.title}
+                    className={`relative h-10 px-4 lg:px-5 inline-flex items-center gap-2 whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.08em] transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-white/12 text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
+                        : isOpen
+                          ? 'bg-white/10 text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-white/60'
+                          : 'text-sky-100/75 hover:text-white hover:bg-white/5 font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
                     }`}
                   >
                     <span>{group.label}</span>
+                    {activeChild && (
+                      <span className="inline-flex items-center gap-1.5 text-sky-200 font-semibold">
+                        <span className="text-white/45" aria-hidden="true">
+                          /
+                        </span>
+                        <span>{activeChild.label}</span>
+                      </span>
+                    )}
                     <ChevronDown
                       className={`w-3.5 h-3.5 text-white/75 shrink-0 transition-transform ${
                         isOpen ? 'rotate-180' : ''

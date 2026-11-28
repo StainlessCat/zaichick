@@ -39,7 +39,7 @@ export const UI_STYLE_OPTIONS: {
   },
   {
     id: 'industrial',
-    label: 'Промышленный ГОСТ',
+    label: 'Промышленный',
     description: 'Строгая табличная сетка 12 px, цвет только на браке и отклонениях, без техметок',
   },
 ];
