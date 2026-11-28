@@ -237,9 +237,12 @@ html[data-ui-style='industrial'] table {
   font-variant-numeric: tabular-nums;
 }
 
-html[data-ui-style='industrial'] table thead th {
+html[data-ui-style='industrial'] table thead:not([class*="bg-[#1e3799]"]) tr:not([class*="bg-[#1e3799]"]) th:not([class*="bg-[#1e3799]"]) {
   background-color: #eef2f6 !important;
   color: #0f172a !important;
+}
+
+html[data-ui-style='industrial'] table thead th {
   border-color: #cbd5e1 !important;
   font-size: 11px !important;
   font-weight: 700 !important;

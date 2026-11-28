@@ -35,11 +35,7 @@ import {
 import { ZaychickLogo } from '../ZaychickLogo';
 import { AppSettingsModal } from '../AppSettingsModal';
 import { useAuth, useAppContext } from '../../context';
-import {
-  loadUiPreferences,
-  UiPreferences,
-  UiStyleMode,
-} from '../../utils/uiPreferences';
+import { useUiStyle } from '../../hooks/useUiStyle';
 
 export interface AppHeaderProps {
   activeSection?: AppSection;
@@ -261,7 +257,7 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [openNavGroup, setOpenNavGroup] = useState<string | null>(null);
-  const [uiStyle, setUiStyle] = useState<UiStyleMode>(() => loadUiPreferences().uiStyle);
+  const uiStyle = useUiStyle();
   const [isCreatingObj, setIsCreatingObj] = useState(false);
   const [newObjName, setNewObjName] = useState('');
   const [confirmDeleteObj, setConfirmDeleteObj] = useState<string | null>(null);
@@ -282,26 +278,6 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
   const visibleNavItems = MAIN_NAV_ITEMS.filter(
     (item) => item.id !== 'audit_log' || canViewAudit
   );
-
-  useEffect(() => {
-    const handlePrefsChanged = (event: Event) => {
-      const custom = event as CustomEvent<UiPreferences>;
-      if (custom.detail?.uiStyle) {
-        setUiStyle(custom.detail.uiStyle);
-      } else {
-        setUiStyle(loadUiPreferences().uiStyle);
-      }
-    };
-    const handleStorage = () => {
-      setUiStyle(loadUiPreferences().uiStyle);
-    };
-    window.addEventListener('zaychick-ui-prefs-changed', handlePrefsChanged);
-    window.addEventListener('storage', handleStorage);
-    return () => {
-      window.removeEventListener('zaychick-ui-prefs-changed', handlePrefsChanged);
-      window.removeEventListener('storage', handleStorage);
-    };
-  }, []);
 
   useEffect(() => {
     if (!isFacilityMenuOpen && !isAccountMenuOpen && !openNavGroup) return;
