@@ -12,6 +12,7 @@ import {
   saveUiPreferences,
   SURFACE_TONE_OPTIONS,
   THEME_PRESET_OPTIONS,
+  UI_STYLE_OPTIONS,
   UiPreferences,
 } from '../utils/uiPreferences';
 
@@ -97,6 +98,44 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
         {/* Основное содержимое: структурированные блоки */}
         <div className="p-5 overflow-y-auto space-y-4 bg-slate-50/60 text-slate-900">
           {/* Блок 1: Шрифты */}
+          <section className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
+              <Palette className="w-4 h-4 text-[var(--brand-navy,#1e3799)] shrink-0" />
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                Стиль интерфейса
+              </h4>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {UI_STYLE_OPTIONS.map((opt) => {
+                const selected = prefs.uiStyle === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updatePref('uiStyle', opt.id)}
+                    className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer flex items-start justify-between gap-2 ${
+                      selected
+                        ? 'border-[var(--brand-navy,#1e3799)] bg-slate-50'
+                        : 'border-slate-200 hover:border-slate-300 bg-white'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="text-sm font-semibold text-slate-900">
+                        {opt.label}
+                      </div>
+                      <div className="text-[11px] text-slate-500 leading-snug">
+                        {opt.description}
+                      </div>
+                    </div>
+                    {selected && (
+                      <Check className="w-4 h-4 text-[var(--brand-navy,#1e3799)] shrink-0 mt-0.5" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
           <section className="bg-white rounded-xl border border-slate-200 p-4 space-y-4">
             <div className="flex items-center gap-2 pb-2.5 border-b border-slate-100">
               <Type className="w-4 h-4 text-[var(--brand-navy,#1e3799)] shrink-0" />

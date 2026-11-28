@@ -639,7 +639,10 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
                           <Database className="w-3.5 h-3.5 text-[#1e3799]" />
                           <span>Администрирование и СУБД</span>
                         </span>
-                        <span className="text-[10px] font-mono text-slate-400 tabular-nums">
+                        <span
+                          data-dev-jargon="true"
+                          className="text-[10px] font-mono text-slate-400 tabular-nums"
+                        >
                           rev #{dbRevision}
                         </span>
                       </button>
