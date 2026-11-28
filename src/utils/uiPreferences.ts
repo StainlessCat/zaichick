@@ -249,6 +249,14 @@ export function applyUiPreferences(prefs: UiPreferences): void {
   root.dataset.fontFamily = prefs.fontFamily;
   root.dataset.showKpi = prefs.showKpiCards ? 'true' : 'false';
   root.dataset.uiStyle = prefs.uiStyle;
+
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('zaychick-ui-prefs-changed', { detail: prefs }));
+    } catch {
+      // Ignore CustomEvent issues in restricted test environments
+    }
+  }
 }
 
 export function resetUiPreferences(): UiPreferences {

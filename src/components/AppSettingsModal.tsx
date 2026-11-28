@@ -51,6 +51,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
   };
 
   const isDefault =
+    prefs.uiStyle === DEFAULT_UI_PREFERENCES.uiStyle &&
     prefs.fontFamily === DEFAULT_UI_PREFERENCES.fontFamily &&
     prefs.fontSmoothing === DEFAULT_UI_PREFERENCES.fontSmoothing &&
     prefs.fontScale === DEFAULT_UI_PREFERENCES.fontScale &&
