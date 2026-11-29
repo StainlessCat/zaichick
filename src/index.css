@@ -210,22 +210,22 @@ html[data-theme-preset]:not([data-theme-preset="navy"]) .bg-\[\#e8f1fc\] {
   }
 }
 
-html[data-ui-style='industrial'] [data-dev-jargon='true'] {
-  display: none !important;
-}
-
 /* Строгая геометрия карточек, панелей фильтров, модальных окон и полей ввода */
 html[data-ui-style='industrial'] main .rounded-xl,
 html[data-ui-style='industrial'] main .rounded-2xl,
 html[data-ui-style='industrial'] [role='dialog'] .rounded-xl,
-html[data-ui-style='industrial'] [role='dialog'] .rounded-2xl {
+html[data-ui-style='industrial'] [role='dialog'] .rounded-2xl,
+html[data-ui-style='industrial'] [role='alertdialog'] .rounded-xl,
+html[data-ui-style='industrial'] [role='alertdialog'] .rounded-2xl {
   border-radius: 6px !important;
 }
 
 html[data-ui-style='industrial'] main .border-slate-200,
 html[data-ui-style='industrial'] main .border-slate-100,
 html[data-ui-style='industrial'] [role='dialog'] .border-slate-200,
-html[data-ui-style='industrial'] [role='dialog'] .border-slate-100 {
+html[data-ui-style='industrial'] [role='dialog'] .border-slate-100,
+html[data-ui-style='industrial'] [role='alertdialog'] .border-slate-200,
+html[data-ui-style='industrial'] [role='alertdialog'] .border-slate-100 {
   border-color: #cbd5e1 !important;
 }
 
@@ -234,7 +234,10 @@ html[data-ui-style='industrial'] main select,
 html[data-ui-style='industrial'] main textarea,
 html[data-ui-style='industrial'] [role='dialog'] input:not([type='checkbox']):not([type='radio']),
 html[data-ui-style='industrial'] [role='dialog'] select,
-html[data-ui-style='industrial'] [role='dialog'] textarea {
+html[data-ui-style='industrial'] [role='dialog'] textarea,
+html[data-ui-style='industrial'] [role='alertdialog'] input:not([type='checkbox']):not([type='radio']),
+html[data-ui-style='industrial'] [role='alertdialog'] select,
+html[data-ui-style='industrial'] [role='alertdialog'] textarea {
   border-radius: 4px !important;
   font-variant-numeric: tabular-nums;
 }
@@ -283,14 +286,18 @@ html[data-ui-style='industrial'] .animate-pulse {
   animation: none !important;
 }
 
-html[data-ui-style='industrial'] table tbody td span.rounded-full.bg-emerald-50,
-html[data-ui-style='industrial'] table tbody td span.rounded-full.bg-emerald-100,
-html[data-ui-style='industrial'] table tbody td span.rounded-full.bg-sky-50,
-html[data-ui-style='industrial'] table tbody td span.rounded-full.bg-sky-100,
-html[data-ui-style='industrial'] main span.rounded-full.bg-emerald-50,
-html[data-ui-style='industrial'] main span.rounded-full.bg-emerald-100,
-html[data-ui-style='industrial'] main span.rounded-full.bg-sky-50,
-html[data-ui-style='industrial'] main span.rounded-full.bg-sky-100 {
+html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-emerald-50,
+html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-emerald-100,
+html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-sky-50,
+html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-sky-100,
+html[data-ui-style='industrial'] main span[class*='rounded'].bg-emerald-50,
+html[data-ui-style='industrial'] main span[class*='rounded'].bg-emerald-100,
+html[data-ui-style='industrial'] main span[class*='rounded'].bg-sky-50,
+html[data-ui-style='industrial'] main span[class*='rounded'].bg-sky-100,
+html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-emerald-50,
+html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-emerald-100,
+html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-sky-50,
+html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-sky-100 {
   background-color: #f8fafc !important;
   color: #0f172a !important;
   border-color: #cbd5e1 !important;
@@ -298,16 +305,21 @@ html[data-ui-style='industrial'] main span.rounded-full.bg-sky-100 {
   font-weight: 600 !important;
 }
 
-html[data-ui-style='industrial'] table tbody td span.rounded-full.bg-amber-50,
-html[data-ui-style='industrial'] table tbody td span.rounded-full.bg-amber-100,
-html[data-ui-style='industrial'] table tbody td span.rounded-full.bg-red-50,
-html[data-ui-style='industrial'] table tbody td span.rounded-full.bg-red-100,
-html[data-ui-style='industrial'] table tbody td span.rounded-full.bg-rose-100,
-html[data-ui-style='industrial'] main span.rounded-full.bg-amber-50,
-html[data-ui-style='industrial'] main span.rounded-full.bg-amber-100,
-html[data-ui-style='industrial'] main span.rounded-full.bg-red-50,
-html[data-ui-style='industrial'] main span.rounded-full.bg-red-100,
-html[data-ui-style='industrial'] main span.rounded-full.bg-rose-100 {
+html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-amber-50,
+html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-amber-100,
+html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-red-50,
+html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-red-100,
+html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-rose-100,
+html[data-ui-style='industrial'] main span[class*='rounded'].bg-amber-50,
+html[data-ui-style='industrial'] main span[class*='rounded'].bg-amber-100,
+html[data-ui-style='industrial'] main span[class*='rounded'].bg-red-50,
+html[data-ui-style='industrial'] main span[class*='rounded'].bg-red-100,
+html[data-ui-style='industrial'] main span[class*='rounded'].bg-rose-100,
+html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-amber-50,
+html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-amber-100,
+html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-red-50,
+html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-red-100,
+html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-rose-100 {
   border-radius: 4px !important;
 }
 

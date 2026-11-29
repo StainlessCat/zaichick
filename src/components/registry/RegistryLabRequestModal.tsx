@@ -269,7 +269,11 @@ export const RegistryLabRequestModal: React.FC<RegistryLabRequestModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs no-print">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs no-print"
+    >
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full overflow-hidden flex flex-col max-h-[90vh]">
         <div className="px-5 py-4 bg-gradient-to-r from-[#1e3799] to-[#15276e] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">

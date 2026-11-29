@@ -19,6 +19,7 @@ import {
   LrvColumnPreset,
   detectLrvColumnPreset,
 } from './lrvColumns';
+import { useUiStyle } from '../../hooks/useUiStyle';
 
 export type LrvStatusFilter =
   | 'all'
@@ -112,6 +113,8 @@ export const LrvToolbar: React.FC<LrvToolbarProps> = ({
     }
   };
 
+  const isIndustrial = useUiStyle() === 'industrial';
+
   const kpiCards: Array<{
     key: LrvStatusFilter | 'acts';
     label: string;
@@ -132,8 +135,8 @@ export const LrvToolbar: React.FC<LrvToolbarProps> = ({
       key: 'accepted',
       label: 'Годны к монтажу',
       value: statusCounts.accepted,
-      accent: 'text-emerald-700',
-      activeRing: 'border-emerald-500 bg-emerald-50/40',
+      accent: isIndustrial ? 'text-slate-900' : 'text-emerald-700',
+      activeRing: isIndustrial ? 'border-[#1e3799] bg-slate-50' : 'border-emerald-500 bg-emerald-50/40',
       clickable: true,
     },
     {
@@ -479,7 +482,9 @@ export const LrvToolbar: React.FC<LrvToolbarProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition-colors whitespace-nowrap cursor-pointer"
+                  className={isIndustrial
+                    ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer'
+                    : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition-colors whitespace-nowrap cursor-pointer'}
                 >
                   <Upload className="w-3.5 h-3.5" />
                   <span>Импорт Excel</span>
