@@ -91,12 +91,12 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px] zaychick-drawer-wrap"
       role="dialog"
       aria-modal="true"
       aria-label="Формирование пакетной заявки в Лабораторию НК"
     >
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden zaychick-drawer-panel">
         <div className="px-5 py-3.5 bg-[#1e3799] text-white flex items-center justify-between">
           <div>
             <div className="text-[11px] text-sky-200 font-mono">

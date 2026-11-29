@@ -195,12 +195,12 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150 zaychick-drawer-wrap"
       role="dialog"
       aria-modal="true"
       aria-label={editingItem ? 'Редактирование позиции ЛРВ' : 'Добавление позиции в базу материалов'}
     >
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-4xl overflow-hidden flex flex-col max-h-[92vh] zaychick-drawer-panel">
         <div className="bg-[#1e3799] text-white px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <PackagePlus className="w-5 h-5 text-blue-200 shrink-0" />

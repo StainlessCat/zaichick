@@ -611,14 +611,14 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 zaychick-drawer-wrap"
       role="dialog"
       aria-modal="true"
       aria-label="Настройка метеопункта объекта и архива наблюдений"
     >
-      <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px]" onClick={handleRequestClose} />
+      <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] zaychick-drawer-backdrop" onClick={handleRequestClose} />
 
-      <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 zaychick-drawer-panel">
         {/* Шапка */}
         <div className="px-5 py-3.5 bg-gradient-to-r from-[#1e3799] to-[#2a4dbd] text-white flex items-center justify-between shadow-sm">
           <div className="flex items-center gap-2.5">

@@ -378,7 +378,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
             {linkedJointsCount > 0 && onOpenJointsByLrvCode ? (
               <button
                 type="button"
-                onClick={() => onOpenJointsByLrvCode(item.lrvCode, item.rdCode)}
+                onClick={(e) => { e.stopPropagation(); onOpenJointsByLrvCode(item.lrvCode, item.rdCode); }}
                 title="Открыть привязанные стыки в реестре"
                 className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-[#1e3799] hover:underline cursor-pointer"
               >
@@ -422,13 +422,13 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
 
   return (
     <>
-      <tr className={`group transition-colors ${rowBgClass}`}>
+      <tr onClick={onToggleExpand} className={`group transition-colors cursor-pointer ${rowBgClass}`}>
         <td
           className={`px-2 py-2.5 text-center sticky left-0 z-10 border-r border-slate-100 ${stickyBgClass}`}
         >
           <button
             type="button"
-            onClick={onToggleExpand}
+            onClick={(e) => { e.stopPropagation(); onToggleExpand(); }}
             title={isExpanded ? 'Свернуть акты входного контроля' : 'Показать акты входного контроля'}
             aria-label={isExpanded ? 'Свернуть акты входного контроля' : 'Показать акты входного контроля'}
             className="p-1 rounded hover:bg-slate-200/70 text-slate-500 hover:text-[#1e3799] transition-colors cursor-pointer"
@@ -443,6 +443,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
 
         {showCheckboxes && (
           <td
+            onClick={(e) => e.stopPropagation()}
             style={{ left: 36 }}
             className={`px-2 py-2.5 text-center sticky z-10 border-r border-slate-100 ${stickyBgClass}`}
           >
@@ -459,7 +460,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
         {activeColumns.map(renderCell)}
 
         {showActionsCol && (
-          <td className="px-2 py-2.5 text-center whitespace-nowrap">
+          <td onClick={(e) => e.stopPropagation()} className="px-2 py-2.5 text-center whitespace-nowrap">
             {isConfirmingDelete ? (
               <div className="inline-flex items-center gap-1">
                 <button

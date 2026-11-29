@@ -143,7 +143,7 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 zaychick-drawer-wrap"
       role="dialog"
       aria-modal="true"
       aria-label={
@@ -153,10 +153,10 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
       }
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
         onClick={handleRequestClose}
       />
-      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden zaychick-drawer-panel">
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div>
             <h2 className="font-display text-base font-bold">

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Award, Check, Loader2, Plus, Trash2, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Award, Check, Loader2, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import { WelderNaksCert, WelderProfile, WeldingType } from '../../types/welding';
 import { checkNaksCertStatus, formatDateDDMMYY } from '../../utils/weldingLogic';
 
@@ -70,20 +70,43 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
   allWeldingMethods: ALL_WELDING_METHODS,
   standardSteelGroups: STANDARD_STEEL_GROUPS,
 }) => {
+  const [brigadeMemberSearch, setBrigadeMemberSearch] = useState('');
+
+  const brigadeMembers = welderForm.brigadeMembers || [];
+  const filteredPersonalWelders = useMemo(() => {
+    const q = brigadeMemberSearch.trim().toLowerCase();
+    if (!q) return personalWelders;
+    return personalWelders.filter(
+      (pw) =>
+        pw.stamp.toLowerCase().includes(q) ||
+        pw.fullName.toLowerCase().includes(q) ||
+        (pw.crewForeman || '').toLowerCase().includes(q) ||
+        (pw.certNumber || '').toLowerCase().includes(q)
+    );
+  }, [personalWelders, brigadeMemberSearch]);
+
+  const selectedBrigadeProfiles = useMemo(() => {
+    const map = new Map(personalWelders.map((pw) => [pw.stamp, pw]));
+    return brigadeMembers.map((stamp) => ({
+      stamp,
+      profile: map.get(stamp) || null,
+    }));
+  }, [brigadeMembers, personalWelders]);
+
   if (!welderModal.isOpen) return null;
 
   return (
   <div
-    className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    className="fixed inset-0 z-50 flex items-center justify-center p-4 zaychick-drawer-wrap"
     role="dialog"
     aria-modal="true"
     aria-label="Данные сварщика или бригадного клейма"
   >
     <div
-      className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+      className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
       onClick={closeWelderModal}
     />
-    <div className="relative z-10 w-full max-w-3xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col">
+    <div className="relative z-10 w-full max-w-3xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
       <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
         <div className="flex items-center gap-2.5">
           <Award className="w-5 h-5 text-sky-300" />
@@ -118,28 +141,129 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
         )}
 
         {welderModal.isBrigade && (
-          <div className="p-3 rounded-lg bg-[#e8f1fc] border border-sky-200 space-y-2">
-            <div className="font-bold text-[#1e3799]">
-              Выберите сварщиков в состав бригады — ФИО, удостоверения и способы сварки объединятся автоматически
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-300 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-bold text-[#1e3799] flex items-center gap-1.5">
+                <Users className="w-4 h-4 shrink-0" />
+                <span>???????????? ??????? ???????</span>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                ???, ????????????? ? ??????? ?????? ???????????? ?????????????
+              </span>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {personalWelders.map((pw) => {
-                const checked = (welderForm.brigadeMembers || []).includes(pw.stamp);
-                return (
-                  <button
-                    key={pw.stamp}
-                    type="button"
-                    onClick={() => toggleBrigadeMemberInForm(pw.stamp)}
-                    className={`px-2.5 py-1.5 rounded-md border font-mono text-xs transition-colors cursor-pointer ${
-                      checked
-                        ? 'bg-[#1e3799] text-white border-[#1e3799] font-bold'
-                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    {pw.stamp} · {pw.fullName}
-                  </button>
-                );
-              })}
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              {/* ????? ???????: ????? ? ????? ?? ??????????? ????????? */}
+              <div className="md:col-span-7 bg-white border border-slate-300 rounded-md overflow-hidden flex flex-col">
+                <div className="p-2 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={brigadeMemberSearch}
+                      onChange={(e) => setBrigadeMemberSearch(e.target.value)}
+                      placeholder="????? ?? ??????, ???, ??????? ??? ????..."
+                      aria-label="????? ????????? ??? ?????????? ? ???????"
+                      className="w-full h-7 pl-8 pr-6 text-xs bg-white border border-slate-300 rounded focus:outline-none focus:border-[#1e3799]"
+                    />
+                    {brigadeMemberSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setBrigadeMemberSearch('')}
+                        aria-label="???????? ????? ?????????"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
+                    {filteredPersonalWelders.length} ?? {personalWelders.length}
+                  </span>
+                </div>
+
+                <div className="max-h-52 overflow-y-auto divide-y divide-slate-100">
+                  {filteredPersonalWelders.length === 0 ? (
+                    <div className="px-3 py-6 text-center text-[11px] text-slate-400">
+                      ???????? ?? ??????? ?? ???????
+                    </div>
+                  ) : (
+                    filteredPersonalWelders.map((pw) => {
+                      const checked = brigadeMembers.includes(pw.stamp);
+                      return (
+                        <label
+                          key={pw.stamp}
+                          className={`flex items-center gap-2.5 px-2.5 py-1.5 text-xs cursor-pointer transition-colors select-none ${
+                            checked ? 'bg-slate-100' : 'hover:bg-slate-50'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleBrigadeMemberInForm(pw.stamp)}
+                            className="rounded border-slate-300 text-[#1e3799] focus:ring-[#1e3799] cursor-pointer shrink-0"
+                          />
+                          <span className="font-mono font-bold text-[#1e3799] w-16 shrink-0 truncate">
+                            {pw.stamp}
+                          </span>
+                          <span className="font-medium text-slate-800 flex-1 truncate">
+                            {pw.fullName}
+                          </span>
+                          {pw.certExpiryDate && (
+                            <span className="text-[10px] text-slate-400 tabular-nums shrink-0 hidden sm:inline">
+                              ?? {formatDateDDMMYY(pw.certExpiryDate)}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              {/* ?????? ???????: ??????? ?????? ??????? */}
+              <div className="md:col-span-5 bg-white border border-slate-300 rounded-md overflow-hidden flex flex-col">
+                <div className="px-2.5 py-2 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                    ?????? ???????
+                  </span>
+                  <span className="text-[11px] font-bold text-[#1e3799] tabular-nums">
+                    {selectedBrigadeProfiles.length} ???.
+                  </span>
+                </div>
+                <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 flex-1">
+                  {selectedBrigadeProfiles.length === 0 ? (
+                    <div className="px-3 py-6 text-center text-[11px] text-slate-400">
+                      ???????? ????????? ? ?????? ?????
+                    </div>
+                  ) : (
+                    selectedBrigadeProfiles.map(({ stamp, profile }) => (
+                      <div
+                        key={stamp}
+                        className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="min-w-0 flex items-center gap-2">
+                          <span className="font-mono font-bold text-[#1e3799] shrink-0">
+                            {stamp}
+                          </span>
+                          <span className="text-slate-700 truncate">
+                            {profile ? profile.fullName : '??????? ?? ??????'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleBrigadeMemberInForm(stamp)}
+                          title={`?????? ${stamp} ?? ???????`}
+                          aria-label={`?????? ${stamp} ?? ???????`}
+                          className="p-0.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         )}

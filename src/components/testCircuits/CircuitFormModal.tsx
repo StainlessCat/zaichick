@@ -332,18 +332,18 @@ export const CircuitFormModal: React.FC<CircuitFormModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 zaychick-drawer-wrap"
       role="dialog"
       aria-modal="true"
       aria-label={mode === 'create' ? 'Новый испытательный контур' : 'Редактирование контура'}
     >
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] zaychick-drawer-backdrop"
         onClick={handleRequestClose}
       />
       <form
         onSubmit={handleFormSubmit}
-        className="relative z-10 w-full max-w-xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]"
+        className="relative z-10 w-full max-w-xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] zaychick-drawer-panel"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#1e3799] text-white shrink-0">

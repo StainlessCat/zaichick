@@ -310,3 +310,26 @@ html[data-ui-style='industrial'] main span.rounded-full.bg-red-100,
 html[data-ui-style='industrial'] main span.rounded-full.bg-rose-100 {
   border-radius: 4px !important;
 }
+
+/* Единый стандарт правого Drawer для карточек и редакторов сущностей в промышленном режиме */
+html[data-ui-style='industrial'] .zaychick-drawer-wrap {
+  justify-content: flex-end !important;
+  align-items: stretch !important;
+  padding: 0 !important;
+  backdrop-filter: none !important;
+}
+
+html[data-ui-style='industrial'] .zaychick-drawer-backdrop {
+  background-color: rgba(15, 23, 42, 0.35) !important;
+  backdrop-filter: none !important;
+}
+
+html[data-ui-style='industrial'] .zaychick-drawer-panel {
+  height: 100% !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  border-top: 0 !important;
+  border-right: 0 !important;
+  border-bottom: 0 !important;
+  border-left: 1px solid #cbd5e1 !important;
+}

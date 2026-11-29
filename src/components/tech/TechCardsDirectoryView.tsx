@@ -655,16 +655,16 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
 
       {tcModal.isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 zaychick-drawer-wrap"
           role="dialog"
           aria-modal="true"
           aria-label="Технологическая карта на сварку"
         >
           <div
-            className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
             onClick={closeTcModal}
           />
-          <div className="relative z-10 w-full max-w-2xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+          <div className="relative z-10 w-full max-w-2xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col zaychick-drawer-panel">
             <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <FileCheck2 className="w-5 h-5 text-sky-300 shrink-0" />
