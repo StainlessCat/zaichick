@@ -236,7 +236,11 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
+      className={
+        isIndustrial
+          ? 'fixed inset-0 z-50 flex items-stretch justify-end'
+          : 'fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4'
+      }
       role="dialog"
       aria-modal="true"
       aria-label={
@@ -246,11 +250,21 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
       }
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+        className={
+          isIndustrial
+            ? 'fixed inset-0 bg-slate-900/35'
+            : 'fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]'
+        }
         onClick={handleSafeClose}
       />
 
-      <div className={isIndustrial ? "relative z-10 w-full max-w-6xl bg-white rounded-md shadow-2xl border border-slate-300 flex flex-col max-h-[94vh] overflow-hidden" : "relative z-10 w-full max-w-6xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden"}>
+      <div
+        className={
+          isIndustrial
+            ? 'relative z-10 w-full max-w-[1220px] h-full bg-white shadow-2xl border-l border-slate-300 flex flex-col overflow-hidden'
+            : 'relative z-10 w-full max-w-6xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden'
+        }
+      >
         <PassportHeader
           mode={mode}
           form={form}
