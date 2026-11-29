@@ -1,0 +1,511 @@
+import {
+  JournalStandard,
+  LRVItem,
+  WeldingMaterialCertificate,
+  WeldJoint,
+} from '../../types/welding';
+import { formatDateDDMMYY } from '../dates';
+import {
+  formatJournalElementName,
+  GOST_16037_JOINT_TYPES,
+  stripElementDimensionsFromName,
+} from '../pipeCalc';
+import { isJointDefective } from '../readiness';
+
+export type Gost32569ColumnKey =
+  | 'col1'
+  | 'col2'
+  | 'col3'
+  | 'col4'
+  | 'col5'
+  | 'col6'
+  | 'col7'
+  | 'col8'
+  | 'col9'
+  | 'col10'
+  | 'col11'
+  | 'col12'
+  | 'col13'
+  | 'col14'
+  | 'col15'
+  | 'col16'
+  | 'col17';
+
+export interface Gost32569JournalColumnDef {
+  key: Gost32569ColumnKey;
+  colNumber: number;
+  label: string;
+  minWidth: number;
+}
+
+/**
+ * 17 нормативных граф формы журнала сварки по ГОСТ 32569-2013
+ */
+export const GOST_32569_2013_JOURNAL_COLUMNS: Gost32569JournalColumnDef[] = [
+  {
+    key: 'col1',
+    colNumber: 1,
+    label: '№ п/п',
+    minWidth: 64,
+  },
+  {
+    key: 'col2',
+    colNumber: 2,
+    label:
+      'Обозначение сварного соединения по исполнительному чертежу, тип сварного соединения ГОСТ 16037',
+    minWidth: 195,
+  },
+  {
+    key: 'col3',
+    colNumber: 3,
+    label: 'Ф.И.О. сварщика, личное клеймо',
+    minWidth: 235,
+  },
+  {
+    key: 'col4',
+    colNumber: 4,
+    label: 'Марка стали (композиция марок сталей), НД, номера сертификатов',
+    minWidth: 340,
+  },
+  {
+    key: 'col5',
+    colNumber: 5,
+    label: 'Наружный диаметр элемента трубопровода и толщина стенки DнхS, мм',
+    minWidth: 135,
+  },
+  {
+    key: 'col6',
+    colNumber: 6,
+    label: 'Дата сварки, температурные условия в рабочей зоне, °С',
+    minWidth: 145,
+  },
+  {
+    key: 'col7',
+    colNumber: 7,
+    label: 'Способ сварки',
+    minWidth: 105,
+  },
+  {
+    key: 'col8',
+    colNumber: 8,
+    label:
+      'Сварочные материалы (марка электрода, сварочной проволоки, защитный газ, флюс), НД, №№ сертификатов',
+    minWidth: 310,
+  },
+  {
+    key: 'col9',
+    colNumber: 9,
+    label: 'Режим предварительного и сопутствующего подогрева',
+    minWidth: 155,
+  },
+  {
+    key: 'col10',
+    colNumber: 10,
+    label: 'Отметка о контроле корня шва',
+    minWidth: 135,
+  },
+  {
+    key: 'col11',
+    colNumber: 11,
+    label: 'Стилоскопирование металла шва, N заключения, дата',
+    minWidth: 165,
+  },
+  {
+    key: 'col12',
+    colNumber: 12,
+    label: 'Ф.И.О. оператора термиста, личное клеймо',
+    minWidth: 150,
+  },
+  {
+    key: 'col13',
+    colNumber: 13,
+    label: '№ диаграммы по журналу термообработки сварных соединений',
+    minWidth: 150,
+  },
+  {
+    key: 'col14',
+    colNumber: 14,
+    label: 'Твердость металла шва, N заключения, дата',
+    minWidth: 160,
+  },
+  {
+    key: 'col15',
+    colNumber: 15,
+    label:
+      'Отметка о годности сварного соединения по внешнему осмотру и измерениям',
+    minWidth: 175,
+  },
+  {
+    key: 'col16',
+    colNumber: 16,
+    label:
+      'Способ и результаты неразрушающего контроля сварного соединения, N заключения, дата',
+    minWidth: 195,
+  },
+  {
+    key: 'col17',
+    colNumber: 17,
+    label:
+      'Результаты измерения ферритной фазы в металле шва, N заключения, дата',
+    minWidth: 175,
+  },
+];
+
+/**
+ * Определяет НД на сварочный материал
+ */
+export function inferWeldingConsumableNtd(brandPart: string): string {
+  const s = brandPart.toLowerCase();
+  if (s.includes('св-04х') || s.includes('св-08г2с') || s.startsWith('св-')) {
+    return 'ГОСТ 2246-70';
+  }
+  if (
+    s.includes('уони') ||
+    s.includes('lb-52') ||
+    s.includes('ок ') ||
+    s.includes('ok ') ||
+    s.includes('цл-') ||
+    s.includes('озл-')
+  ) {
+    return 'ГОСТ 9466-75';
+  }
+  if (s.includes('co2') && s.includes('ar')) {
+    return 'ТУ 2114-004-00204760-99';
+  }
+  if (s.includes('ar')) {
+    return 'ГОСТ 10157-2016';
+  }
+  if (s.includes('co2')) {
+    return 'ГОСТ 8050-85';
+  }
+  return 'ГОСТ 2246-70';
+}
+
+/**
+ * Форматирует сварочные материалы для графы 8 журнала по ГОСТ 32569-2013
+ */
+export function formatGost32569ConsumablesCell(
+  rawMaterials: string | undefined,
+  materialsCatalog: WeldingMaterialCertificate[] = []
+): string {
+  const raw = (rawMaterials || '').trim();
+  if (!raw) return 'н/п';
+
+  const matchedMat = materialsCatalog.find(
+    (m) =>
+      m.brandAndDiameter === raw ||
+      m.brandAndDiameter.toLowerCase() === raw.toLowerCase()
+  );
+
+  const parts: string[] = [];
+  let working = raw;
+  const parenMatches = working.match(/\(([^)]+)\)/g);
+  const trailingParens: string[] = [];
+  if (parenMatches) {
+    for (const pm of parenMatches) {
+      const inner = pm.slice(1, -1).trim();
+      if (inner) trailingParens.push(inner);
+      working = working.replace(pm, '').trim();
+    }
+  }
+
+  const splitMain = working
+    .split(/\s+\/\s+|;\s*|\n+/)
+    .map((p) => p.replace(/[()]/g, '').trim())
+    .filter(Boolean);
+
+  parts.push(...splitMain, ...trailingParens);
+
+  if (parts.length === 0) return 'н/п';
+
+  const rawCertParts = matchedMat
+    ? matchedMat.certificateNumber
+        .replace(/серт\.?\s*№?\s*/gi, '')
+        .split(/\s+\/\s+|,\s*/)
+        .map((c) => c.replace(/[()]/g, '').trim())
+        .filter(Boolean)
+    : [];
+
+  const rawBatchParts = matchedMat
+    ? matchedMat.batchNumber
+        .split(/\s+\/\s+|,\s*/)
+        .map((b) =>
+          b
+            .replace(/пл\.?\s*/gi, '')
+            .replace(/партия\s*/gi, '')
+            .replace(/баллон\s*ar\s*№?\s*/gi, 'АР-')
+            .replace(/смесь\s*/gi, '')
+            .replace(/[()]/g, '')
+            .trim()
+        )
+        .filter(Boolean)
+    : [];
+
+  return parts
+    .map((part, idx) => {
+      const ntd = inferWeldingConsumableNtd(part);
+      const cert =
+        rawCertParts[idx] ||
+        rawBatchParts[idx] ||
+        rawCertParts[0] ||
+        '';
+      return [part, ntd, cert].filter(Boolean).join(', ');
+    })
+    .join('\n');
+}
+
+/**
+ * Нормализует значение ячейки журнала ГОСТ
+ */
+export function normalizeGostNotApplicable(val: string | undefined | null): string {
+  const trimmed = (val || '').trim();
+  if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
+  if (
+    lower === 'не требуется' ||
+    lower === 'не проводился' ||
+    lower === 'н/п' ||
+    lower === 'нет'
+  ) {
+    return 'н/п';
+  }
+  return trimmed;
+}
+
+/**
+ * Формирует все 17 граф строки журнала сварки по ГОСТ 32569-2013 для заданного стыка.
+ */
+/**
+ * Проверяет, подвергался ли сварной стык ремонту (устранение дефекта, ремонтный шов, повторный контроль).
+ */
+export function isJointRepaired(
+  joint: Pick<
+    WeldJoint,
+    | 'repairAction'
+    | 'repairDate'
+    | 'repairVikResult'
+    | 'repairNdtResult'
+    | 'repairDupNdtResult'
+    | 'repairWelderStamp'
+    | 'vikResult'
+    | 'ndtResult'
+    | 'dupNdtResult'
+  >
+): boolean {
+  return Boolean(
+    joint.repairAction ||
+      joint.repairDate ||
+      joint.repairWelderStamp ||
+      (joint.repairVikResult && joint.repairVikResult !== 'Не проводился') ||
+      (joint.repairNdtResult && joint.repairNdtResult !== 'Не проводился') ||
+      (joint.repairDupNdtResult && joint.repairDupNdtResult !== 'Не проводился') ||
+      joint.vikResult === 'Ремонт' ||
+      joint.ndtResult === 'Ремонт' ||
+      joint.dupNdtResult === 'Ремонт'
+  );
+}
+
+export function formatGost32569JournalRow(
+  joint: WeldJoint,
+  rowIndex: number,
+  materials: WeldingMaterialCertificate[] = [],
+  lrvCatalog: LRVItem[] = []
+): Record<Gost32569ColumnKey, string> & { cells: string[] } {
+  const col1 = String(rowIndex + 1);
+
+  const gostType = joint.gostJointType?.trim() || 'С17';
+  const repairSuffix = isJointRepaired(joint) ? 'Р' : '';
+  const col2 = `${joint.jointNumber}${repairSuffix}, ${gostType}`;
+
+  const namesList = (joint.welderFullName || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const stampsList =
+    joint.welderStampsList && joint.welderStampsList.length > 0
+      ? joint.welderStampsList
+      : (joint.welderStamp || '')
+          .replace(/^[^(]+\(([^)]+)\)$/, '$1')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+  let col3: string;
+  if (namesList.length > 1 && namesList.length === stampsList.length) {
+    col3 = namesList
+      .map((name, idx) => `${name}, ${stampsList[idx]}`)
+      .join('\n');
+  } else if (namesList.length > 0 && stampsList.length > 0) {
+    col3 = `${namesList.join(', ')}, ${joint.welderStamp || stampsList.join(', ')}`;
+  } else {
+    col3 = 'н/п';
+  }
+
+  // ГОСТ 32569-2013 графа 4: «Марка стали (композиция марок сталей), НД, номера сертификатов».
+  // Номера сертификатов включаются вместо заводских номеров элементов (в отличие от формы СТО, где в графе 9 заводской номер)
+  const certParts1 = joint.elem1CertNumber
+    ? [
+        `серт. № ${joint.elem1CertNumber}`,
+        joint.elem1HeatNumber ? `пл. ${joint.elem1HeatNumber}` : '',
+        joint.elem1BatchNumber ? `парт. ${joint.elem1BatchNumber}` : '',
+      ].filter(Boolean)
+    : [String(joint.elem1FactoryNumber ?? '').trim()].filter(Boolean);
+  const cert1 = certParts1.join(', ').replace(/[()]/g, '').trim();
+
+  const certParts2 = joint.elem2CertNumber
+    ? [
+        `серт. № ${joint.elem2CertNumber}`,
+        joint.elem2HeatNumber ? `пл. ${joint.elem2HeatNumber}` : '',
+        joint.elem2BatchNumber ? `парт. ${joint.elem2BatchNumber}` : '',
+      ].filter(Boolean)
+    : [String(joint.elem2FactoryNumber ?? '').trim()].filter(Boolean);
+  const cert2 = certParts2.join(', ').replace(/[()]/g, '').trim();
+  const shortName1 = formatJournalElementName(
+    joint.elem1Name,
+    joint.lrv1Code,
+    joint.rdCode,
+    lrvCatalog
+  );
+  const shortName2 = formatJournalElementName(
+    joint.elem2Name,
+    joint.lrv2Code,
+    joint.rdCode,
+    lrvCatalog
+  );
+  const cleanElem1Title = `${joint.elem1Material || ''} ${shortName1}`
+    .replace(/[()]/g, '')
+    .trim();
+  const cleanElem2Title = `${joint.elem2Material || ''} ${shortName2}`
+    .replace(/[()]/g, '')
+    .trim();
+  const cleanNtd1 = (joint.elem1Ntd || '').replace(/[()]/g, '').trim();
+  const cleanNtd2 = (joint.elem2Ntd || '').replace(/[()]/g, '').trim();
+
+  const elem1Line = [cleanElem1Title, cleanNtd1, cert1]
+    .filter(Boolean)
+    .join(', ');
+  const elem2Line = [cleanElem2Title, cleanNtd2, cert2]
+    .filter(Boolean)
+    .join(', ');
+  const col4 = `${elem1Line}\n${elem2Line}`;
+
+  const col5 = `${joint.diameterMm}х${joint.wallThickness}`;
+
+  const formattedWeldDate = formatDateDDMMYY(joint.weldingDate) || 'н/п';
+  let formattedTemp = '';
+  if (joint.ambientTemp && String(joint.ambientTemp).trim() !== '') {
+    const rawT = String(joint.ambientTemp).trim();
+    const numT = Number(rawT);
+    const signT =
+      !rawT.startsWith('+') && !rawT.startsWith('-') && !Number.isNaN(numT) && numT > 0
+        ? `+${rawT}`
+        : rawT;
+    formattedTemp = `${signT} °С`;
+  }
+  const col6 = formattedTemp
+    ? `${formattedWeldDate}, ${formattedTemp}`
+    : formattedWeldDate;
+
+  const col7 = joint.weldingType || 'н/п';
+  const col8 = formatGost32569ConsumablesCell(joint.weldingMaterials, materials);
+
+  let col9 = 'н/п';
+  const rawPreheat = (joint.preheatTemp || '').trim();
+  if (rawPreheat && Number(rawPreheat) > 0) {
+    const cleanPreheat = rawPreheat.startsWith('+') ? rawPreheat : `+${rawPreheat}`;
+    col9 = `${cleanPreheat} °С`;
+  } else if (
+    joint.ambientTemp &&
+    !Number.isNaN(Number(joint.ambientTemp)) &&
+    Number(joint.ambientTemp) <= 0
+  ) {
+    col9 = '+120…+150 °С';
+  }
+
+  const customCol10 = normalizeGostNotApplicable(joint.rootWeldControl);
+  const col10 = customCol10 || 'н/п';
+
+  const isAlloySteel = Boolean(
+    joint.elem1Material?.includes('Х') || joint.elem2Material?.includes('Х')
+  );
+  const customCol11 = normalizeGostNotApplicable(joint.steeloscopyInfo);
+  const col11 = customCol11 || 'н/п';
+
+  const col12 = normalizeGostNotApplicable(joint.heatTreatOperator) || 'н/п';
+  const col13 = normalizeGostNotApplicable(joint.heatTreatDiagramNumber) || 'н/п';
+
+  const customCol14 = normalizeGostNotApplicable(joint.hardnessTestInfo);
+  const col14 = customCol14 || 'н/п';
+
+  const col15 =
+    joint.vikResult && joint.vikResult !== 'Не проводился'
+      ? `${joint.vikResult}${
+          joint.vikReportNumber?.trim() ? `, № ${joint.vikReportNumber.trim()}` : ''
+        }${joint.vikDate ? `, ${formatDateDDMMYY(joint.vikDate)}` : ''}`
+      : 'н/п';
+
+  let col16: string;
+  if (
+    joint.ndtType &&
+    joint.ndtType !== 'Не требуется' &&
+    joint.ndtResult &&
+    joint.ndtResult !== 'Не проводился'
+  ) {
+    const repNo = joint.ndtReportNumber?.trim();
+    const repPart = repNo ? `, № ${repNo}` : '';
+    const datePart = joint.ndtDate ? `, ${formatDateDDMMYY(joint.ndtDate)}` : '';
+    col16 = `${joint.ndtType}, ${joint.ndtResult}${repPart}${datePart}`;
+  } else {
+    col16 = 'н/п';
+  }
+
+  const isAustenitic =
+    (joint.elem1Material || '').includes('12Х18Н10Т') ||
+    (joint.elem2Material || '').includes('12Х18Н10Т');
+  const customCol17 = normalizeGostNotApplicable(joint.ferritePhaseInfo);
+  const col17 = customCol17 || 'н/п';
+
+  const record: Record<Gost32569ColumnKey, string> = {
+    col1,
+    col2,
+    col3,
+    col4,
+    col5,
+    col6,
+    col7,
+    col8,
+    col9,
+    col10,
+    col11,
+    col12,
+    col13,
+    col14,
+    col15,
+    col16,
+    col17,
+  };
+
+  return {
+    ...record,
+    cells: [
+      col1,
+      col2,
+      col3,
+      col4,
+      col5,
+      col6,
+      col7,
+      col8,
+      col9,
+      col10,
+      col11,
+      col12,
+      col13,
+      col14,
+      col15,
+      col16,
+      col17,
+    ],
+  };
+}
+
