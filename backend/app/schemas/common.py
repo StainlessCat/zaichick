@@ -1,0 +1,143 @@
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Any, Generic, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field
+
+T = TypeVar("T")
+
+
+class PaginatedResponse(BaseModel, Generic[T]):
+    """Standard paginated list envelope returned by list endpoints."""
+
+    items: list[T]
+    total: int
+    limit: int
+    offset: int
+
+
+class ValidationIssueOut(BaseModel):
+    id: str
+    category: str
+    severity: str
+    field: str | None = None
+    title: str
+    message: str
+
+
+class JointValidationResultOut(BaseModel):
+    is_valid_to_save: bool
+    errors: list[ValidationIssueOut]
+    warnings: list[ValidationIssueOut]
+
+
+class FieldDiffOut(BaseModel):
+    field: str
+    client_value: Any
+    server_value: Any
+
+
+class OptimisticConflictOut(BaseModel):
+    code: str = "OPTIMISTIC_LOCK_CONFLICT"
+    message: str
+    entity_type: str
+    entity_id: str
+    expected_version: int
+    actual_server_version: int
+    server_record: dict[str, Any]
+    field_diffs: list[FieldDiffOut]
+
+
+# ---------------------------------------------------------------------------
+# Facilities & Weather
+# ---------------------------------------------------------------------------
+class FacilityRdCodeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=255)
+    title: str = Field(default="", max_length=512)
+    contours: list[str] = Field(default_factory=list)
+
+
+class FacilityRdCodeOut(FacilityRdCodeIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    facility_id: uuid.UUID
+
+
+class CustomWeatherStationIn(BaseModel):
+    station_code: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=255)
+    region: str = Field(default="", max_length=255)
+    latitude: float
+    longitude: float
+    elevation_m: float | None = None
+    device_model: str | None = None
+    verification_cert_number: str | None = None
+    verification_valid_until: date | None = None
+    is_verified: bool = False
+    source: str = "custom"
+
+
+class CustomWeatherStationOut(CustomWeatherStationIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    facility_id: uuid.UUID
+    created_by_id: uuid.UUID | None = None
+    created_at: datetime | None = None
+
+
+class FacilityCreate(BaseModel):
+    external_id: str | None = None
+    name: str = Field(min_length=1, max_length=255)
+    short_name: str = Field(default="", max_length=128)
+    region: str = Field(default="", max_length=255)
+    latitude: float | None = None
+    longitude: float | None = None
+    weather_station: str | None = None
+    weather_station_id: str | None = None
+    weather_station_distance_km: float | None = None
+    weather_station_source: str | None = None
+    rd_codes: list[FacilityRdCodeIn] = Field(default_factory=list)
+
+
+class FacilityUpdate(BaseModel):
+    version: int = Field(ge=1)
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    short_name: str | None = None
+    region: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    weather_station: str | None = None
+    weather_station_id: str | None = None
+    weather_station_distance_km: float | None = None
+    weather_station_source: str | None = None
+    rd_codes: list[FacilityRdCodeIn] | None = None
+
+
+class FacilityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    external_id: str | None = None
+    name: str
+    short_name: str
+    region: str
+    latitude: float | None = None
+    longitude: float | None = None
+    weather_station: str | None = None
+    weather_station_id: str | None = None
+    weather_station_distance_km: float | None = None
+    weather_station_source: str | None = None
+    weather_last_check_status: str | None = None
+    weather_last_checked_at: datetime | None = None
+    weather_last_error_message: str | None = None
+    version: int
+    rd_codes: list[FacilityRdCodeOut] = Field(default_factory=list)
+    custom_weather_stations: list[CustomWeatherStationOut] = Field(default_factory=list)
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+# ---------------------------------------------------------------------------
+# Project Lines (Line List)
+# ---------------------------------------------------------------------------
