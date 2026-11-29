@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckCircle2, FileCheck2, Layers, Wrench } from 'lucide-react';
+import { useUiStyle } from '../../hooks/useUiStyle';
 
 export interface LineListKpiSummary {
   visibleLines: number;
@@ -20,6 +21,7 @@ interface LineListKpiStripProps {
 }
 
 export const LineListKpiStrip: React.FC<LineListKpiStripProps> = ({ summary }) => {
+  const isIndustrial = useUiStyle() === 'industrial';
   const signedPct =
     summary.visibleLines > 0
       ? Math.round((summary.signedIdLines / summary.visibleLines) * 100)
@@ -73,7 +75,7 @@ export const LineListKpiStrip: React.FC<LineListKpiStripProps> = ({ summary }) =
             НК выполнен по норме
           </div>
           <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className="font-mono text-base font-bold text-emerald-700">
+            <span className={`font-mono text-base font-bold tabular-nums ${isIndustrial ? (summary.ndtInsufficientLines > 0 ? "text-amber-700" : "text-slate-900") : "text-emerald-700"}`}>
               {summary.ndtSufficientLines}
             </span>
             <span className="font-mono text-[11px] text-slate-500">
@@ -84,7 +86,7 @@ export const LineListKpiStrip: React.FC<LineListKpiStripProps> = ({ summary }) =
             </span>
           </div>
         </div>
-        <CheckCircle2 className="w-4 h-4 text-emerald-600/80 shrink-0" />
+        <CheckCircle2 className={isIndustrial ? "w-4 h-4 text-slate-400 shrink-0" : "w-4 h-4 text-emerald-600/80 shrink-0"} />
       </div>
 
       <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-2xs flex items-center justify-between gap-2">
@@ -93,7 +95,7 @@ export const LineListKpiStrip: React.FC<LineListKpiStripProps> = ({ summary }) =
             ИД подписана
           </div>
           <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className="font-mono text-base font-bold text-emerald-700">
+            <span className={`font-mono text-base font-bold tabular-nums ${isIndustrial ? "text-slate-900" : "text-emerald-700"}`}>
               {summary.signedIdLines}
             </span>
             <span className="font-mono text-[11px] text-slate-500">
@@ -101,7 +103,7 @@ export const LineListKpiStrip: React.FC<LineListKpiStripProps> = ({ summary }) =
             </span>
           </div>
         </div>
-        <FileCheck2 className="w-4 h-4 text-emerald-600/80 shrink-0" />
+        <FileCheck2 className={isIndustrial ? "w-4 h-4 text-slate-400 shrink-0" : "w-4 h-4 text-emerald-600/80 shrink-0"} />
       </div>
     </div>
   );
