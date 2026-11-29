@@ -3,6 +3,7 @@ import { Flame, History, Layers, ShieldCheck, Wrench } from 'lucide-react';
 import type { WeldJoint } from '../../types/welding';
 import type { RolePermissions } from '../../utils/rbac';
 import { isJointDefective } from '../../utils/weldingLogic';
+import { useUiStyle } from '../../hooks/useUiStyle';
 
 export type PassportTab = 'welding' | 'elements' | 'control' | 'repair' | 'history';
 
@@ -23,8 +24,10 @@ export const PassportTabBar: React.FC<PassportTabBarProps> = ({
   rbac,
   auditLogsCount,
 }) => {
+  const uiStyle = useUiStyle();
+  const isIndustrial = uiStyle === 'industrial';
   return (
-    <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 shadow-2xs overflow-x-auto">
+    <div className={isIndustrial ? "flex items-center gap-1 p-1 bg-slate-100 rounded-md border border-slate-300 overflow-x-auto" : "flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 shadow-2xs overflow-x-auto"}>
       {/* Таб 1: Сварка */}
       <button
         type="button"

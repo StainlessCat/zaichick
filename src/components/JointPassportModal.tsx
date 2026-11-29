@@ -14,6 +14,7 @@ import {
   WeldJoint,
 } from '../types/welding';
 import { useAppContext } from '../context';
+import { useUiStyle } from '../hooks/useUiStyle';
 import {
   PassportHeader,
   PassportValidationBanner,
@@ -85,6 +86,8 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
   onClose,
 }) => {
   const { testCircuits } = useAppContext();
+  const uiStyle = useUiStyle();
+  const isIndustrial = uiStyle === 'industrial';
   const weldingMaterialsList = weldingMaterials || weldingMaterialsListProp || [];
 
   const {
@@ -247,7 +250,7 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
         onClick={handleSafeClose}
       />
 
-      <div className="relative z-10 w-full max-w-6xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden">
+      <div className={isIndustrial ? "relative z-10 w-full max-w-6xl bg-white rounded-md shadow-2xl border border-slate-300 flex flex-col max-h-[94vh] overflow-hidden" : "relative z-10 w-full max-w-6xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden"}>
         <PassportHeader
           mode={mode}
           form={form}
@@ -440,7 +443,7 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
                   type="button"
                   disabled={isSubmitting || Boolean(duplicateJointOnLine)}
                   onClick={() => void handleNavigateToJoint(nextJoint)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#1e3799] bg-[#e8f1fc] text-[#1e3799] text-xs font-semibold hover:bg-sky-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  className={isIndustrial ? "inline-flex items-center gap-1.5 px-4 py-2 rounded border border-[#1e3799] bg-white text-[#1e3799] text-xs font-semibold hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer" : "inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#1e3799] bg-[#e8f1fc] text-[#1e3799] text-xs font-semibold hover:bg-sky-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"}
                   title={`Сохранить текущий стык и сразу перейти к следующему стыку № ${nextJoint.jointNumber}`}
                 >
                   <span>{isSubmitting ? 'Сохранение...' : 'Сохранить и перейти далее'}</span>

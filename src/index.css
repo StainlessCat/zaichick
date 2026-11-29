@@ -214,20 +214,27 @@ html[data-ui-style='industrial'] [data-dev-jargon='true'] {
   display: none !important;
 }
 
-/* Строгая геометрия карточек, панелей фильтров и полей ввода в рабочем пространстве */
+/* Строгая геометрия карточек, панелей фильтров, модальных окон и полей ввода */
 html[data-ui-style='industrial'] main .rounded-xl,
-html[data-ui-style='industrial'] main .rounded-2xl {
+html[data-ui-style='industrial'] main .rounded-2xl,
+html[data-ui-style='industrial'] [role='dialog'] .rounded-xl,
+html[data-ui-style='industrial'] [role='dialog'] .rounded-2xl {
   border-radius: 6px !important;
 }
 
 html[data-ui-style='industrial'] main .border-slate-200,
-html[data-ui-style='industrial'] main .border-slate-100 {
+html[data-ui-style='industrial'] main .border-slate-100,
+html[data-ui-style='industrial'] [role='dialog'] .border-slate-200,
+html[data-ui-style='industrial'] [role='dialog'] .border-slate-100 {
   border-color: #cbd5e1 !important;
 }
 
 html[data-ui-style='industrial'] main input:not([type='checkbox']):not([type='radio']),
 html[data-ui-style='industrial'] main select,
-html[data-ui-style='industrial'] main textarea {
+html[data-ui-style='industrial'] main textarea,
+html[data-ui-style='industrial'] [role='dialog'] input:not([type='checkbox']):not([type='radio']),
+html[data-ui-style='industrial'] [role='dialog'] select,
+html[data-ui-style='industrial'] [role='dialog'] textarea {
   border-radius: 4px !important;
   font-variant-numeric: tabular-nums;
 }

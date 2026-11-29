@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, FileCheck2, X } from 'lucide-react';
 import type { RecordStatus, WeldJoint } from '../../types/welding';
 import { isJointDefective, isJointFullyAccepted } from '../../utils/weldingLogic';
 import { RecordStatusActions, RecordStatusBadge } from '../RecordStatusControls';
+import { useUiStyle } from '../../hooks/useUiStyle';
 
 export interface PassportHeaderProps {
   mode: 'create' | 'edit';
@@ -31,6 +32,8 @@ export const PassportHeader: React.FC<PassportHeaderProps> = ({
   onChangeJointStatus,
   onClose,
 }) => {
+  const uiStyle = useUiStyle();
+  const isIndustrial = uiStyle === 'industrial';
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 bg-[#1e3799] text-white shrink-0">
       <div className="flex items-center gap-3 min-w-0">
@@ -47,6 +50,8 @@ export const PassportHeader: React.FC<PassportHeaderProps> = ({
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-semibold border whitespace-nowrap ${
                   isJointDefective(form)
                     ? 'bg-red-500/25 text-red-100 border-red-300/40'
+                    : isIndustrial
+                    ? 'bg-white/15 text-white border-white/25'
                     : isJointFullyAccepted(form)
                     ? 'bg-emerald-500/25 text-emerald-100 border-emerald-300/40'
                     : form.weldingDate
