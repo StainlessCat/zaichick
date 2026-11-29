@@ -793,7 +793,7 @@ export function useJointActions(params: UseJointActionsParams) {
     async (jointId: string, patch: Partial<WeldJoint>): Promise<boolean> => {
       if (!isAuthenticated || !currentUser.login) {
         setIsLoginModalOpen(true);
-        notifyError('?????????? ??????????: ????????? ??????????? ?? ??????? FastAPI.');
+        notifyError('Сохранение невозможно: требуется авторизация на сервере FastAPI.');
         return false;
       }
       const existing = joints.find((j) => j.id === jointId);
@@ -807,7 +807,7 @@ export function useJointActions(params: UseJointActionsParams) {
         false
       );
       if (!editCheck.allowed) {
-        notifyError(editCheck.reason || '?????????????? ??????? ????? ?????????.');
+        notifyError(editCheck.reason || 'Редактирование данного стыка запрещено.');
         return false;
       }
 
@@ -821,7 +821,7 @@ export function useJointActions(params: UseJointActionsParams) {
         return true;
       }
 
-      recordUndoSnapshot(`??????? ?????????????? ????? ? ${existing.jointNumber}`);
+      recordUndoSnapshot(`Быстрое редактирование стыка № ${existing.jointNumber}`);
 
       if (UUID_RE.test(existing.id)) {
         try {
@@ -833,7 +833,7 @@ export function useJointActions(params: UseJointActionsParams) {
           );
           isApplyingServerStateRef.current = true;
           setJoints((prev) => prev.map((j) => (j.id === committed.id ? committed : j)));
-          bumpRevisionMeta(`??????? ?????????????? ????? ? ${committed.jointNumber}`);
+          bumpRevisionMeta(`Быстрое редактирование стыка № ${committed.jointNumber}`);
           if (userPermissions.canViewAuditLogs) {
             const logs = await zaychickApi.listAuditLogs(1, 150).catch(() => null);
             if (logs) setAuditLogs(logs);

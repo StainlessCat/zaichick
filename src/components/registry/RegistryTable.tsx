@@ -287,7 +287,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
         <datalist id="registry-inline-welders">
           {welders.map((w) => (
             <option key={w.stamp} value={w.stamp}>
-              {w.stamp} ? {w.fullName}
+              {w.stamp} — {w.fullName}
             </option>
           ))}
         </datalist>
@@ -721,8 +721,8 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                               }`}
                               title={
                                 inlineEditable
-                                  ? `${displayText || '?? ?????????'} ? ??????? ???????? ??? ???????? ?????`
-                                  : displayText || '?'
+                                  ? `${displayText || 'Не заполнено'} · Нажмите карандаш для быстрого ввода`
+                                  : displayText || '—'
                               }
                             >
                               {isEditingThis ? (
@@ -752,9 +752,9 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                                   }}
                                   placeholder={
                                     fieldKey === 'welderStamp'
-                                      ? '??????'
+                                      ? 'Клеймо'
                                       : fieldKey === 'ambientTemp'
-                                        ? '?C'
+                                        ? '°C'
                                         : undefined
                                   }
                                   className="w-full h-6 px-1.5 text-xs bg-white border border-[#1e3799] rounded text-slate-900 focus:outline-none tabular-nums"
@@ -767,7 +767,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                                     } ${isSavingThis ? 'opacity-50' : ''}`}
                                   >
                                     {displayText || (
-                                      <span className="text-slate-300">?</span>
+                                      <span className="text-slate-300">—</span>
                                     )}
                                   </span>
                                   {inlineEditable && (
@@ -778,8 +778,8 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                                         startInlineEdit(joint, fieldKey, strVal);
                                       }}
                                       onDoubleClick={(e) => e.stopPropagation()}
-                                      aria-label={`?????? ???????? ????`}
-                                      title="??????? ???? ? ??????"
+                                      aria-label={`Быстро изменить поле`}
+                                      title="Быстрый ввод в ячейке"
                                       className="p-0.5 rounded text-slate-400 hover:text-[#1e3799] hover:bg-slate-200/70 opacity-0 group-hover/cell:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shrink-0"
                                     >
                                       <Pencil className="w-3 h-3" />

@@ -145,15 +145,15 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-bold text-[#1e3799] flex items-center gap-1.5">
                 <Users className="w-4 h-4 shrink-0" />
-                <span>???????????? ??????? ???????</span>
+                <span>Формирование состава бригады</span>
               </div>
               <span className="text-[11px] text-slate-500">
-                ???, ????????????? ? ??????? ?????? ???????????? ?????????????
+                ФИО, удостоверения и способы сварки объединяются автоматически
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-              {/* ????? ???????: ????? ? ????? ?? ??????????? ????????? */}
+              {/* Левая колонка: поиск и выбор из справочника сварщиков */}
               <div className="md:col-span-7 bg-white border border-slate-300 rounded-md overflow-hidden flex flex-col">
                 <div className="p-2 border-b border-slate-200 bg-slate-50 flex items-center gap-2">
                   <div className="relative flex-1">
@@ -162,15 +162,15 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                       type="text"
                       value={brigadeMemberSearch}
                       onChange={(e) => setBrigadeMemberSearch(e.target.value)}
-                      placeholder="????? ?? ??????, ???, ??????? ??? ????..."
-                      aria-label="????? ????????? ??? ?????????? ? ???????"
+                      placeholder="Поиск по клейму, ФИО, мастеру или НАКС..."
+                      aria-label="Поиск сварщиков для добавления в бригаду"
                       className="w-full h-7 pl-8 pr-6 text-xs bg-white border border-slate-300 rounded focus:outline-none focus:border-[#1e3799]"
                     />
                     {brigadeMemberSearch && (
                       <button
                         type="button"
                         onClick={() => setBrigadeMemberSearch('')}
-                        aria-label="???????? ????? ?????????"
+                        aria-label="Очистить поиск сварщиков"
                         className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -178,14 +178,14 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                     )}
                   </div>
                   <span className="text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
-                    {filteredPersonalWelders.length} ?? {personalWelders.length}
+                    {filteredPersonalWelders.length} из {personalWelders.length}
                   </span>
                 </div>
 
                 <div className="max-h-52 overflow-y-auto divide-y divide-slate-100">
                   {filteredPersonalWelders.length === 0 ? (
                     <div className="px-3 py-6 text-center text-[11px] text-slate-400">
-                      ???????? ?? ??????? ?? ???????
+                      Сварщики по запросу не найдены
                     </div>
                   ) : (
                     filteredPersonalWelders.map((pw) => {
@@ -211,7 +211,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                           </span>
                           {pw.certExpiryDate && (
                             <span className="text-[10px] text-slate-400 tabular-nums shrink-0 hidden sm:inline">
-                              ?? {formatDateDDMMYY(pw.certExpiryDate)}
+                              до {formatDateDDMMYY(pw.certExpiryDate)}
                             </span>
                           )}
                         </label>
@@ -221,20 +221,20 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                 </div>
               </div>
 
-              {/* ?????? ???????: ??????? ?????? ??????? */}
+              {/* Правая колонка: текущий состав бригады */}
               <div className="md:col-span-5 bg-white border border-slate-300 rounded-md overflow-hidden flex flex-col">
                 <div className="px-2.5 py-2 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
-                    ?????? ???????
+                    Состав бригады
                   </span>
                   <span className="text-[11px] font-bold text-[#1e3799] tabular-nums">
-                    {selectedBrigadeProfiles.length} ???.
+                    {selectedBrigadeProfiles.length} чел.
                   </span>
                 </div>
                 <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 flex-1">
                   {selectedBrigadeProfiles.length === 0 ? (
                     <div className="px-3 py-6 text-center text-[11px] text-slate-400">
-                      ???????? ????????? ? ?????? ?????
+                      Отметьте сварщиков в списке слева
                     </div>
                   ) : (
                     selectedBrigadeProfiles.map(({ stamp, profile }) => (
@@ -247,14 +247,14 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                             {stamp}
                           </span>
                           <span className="text-slate-700 truncate">
-                            {profile ? profile.fullName : '??????? ?? ??????'}
+                            {profile ? profile.fullName : 'Профиль не найден'}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => toggleBrigadeMemberInForm(stamp)}
-                          title={`?????? ${stamp} ?? ???????`}
-                          aria-label={`?????? ${stamp} ?? ???????`}
+                          title={`Убрать ${stamp} из бригады`}
+                          aria-label={`Убрать ${stamp} из бригады`}
                           className="p-0.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
