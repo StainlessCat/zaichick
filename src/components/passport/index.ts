@@ -5,6 +5,7 @@ export * from './PassportValidationBanner';
 export * from './PassportTabBar';
 export * from './PassportRequisitesSidebar';
 export * from './PassportWeldingTab';
+export * from './PassportElementSelectorCard';
 export * from './PassportElementsTab';
 export * from './PassportControlTab';
 export * from './PassportRepairTab';
