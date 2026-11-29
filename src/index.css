@@ -233,8 +233,11 @@ html[data-ui-style='industrial'] main textarea {
 }
 
 html[data-ui-style='industrial'] table {
-  border-collapse: collapse;
   font-variant-numeric: tabular-nums;
+}
+
+html[data-ui-style='industrial'] table:not(.border-separate) {
+  border-collapse: collapse;
 }
 
 html[data-ui-style='industrial'] table thead:not([class*="bg-[#1e3799]"]) tr:not([class*="bg-[#1e3799]"]) th:not([class*="bg-[#1e3799]"]) {

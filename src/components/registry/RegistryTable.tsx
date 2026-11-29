@@ -29,6 +29,7 @@ import {
 import { ExcelColumnFilter } from '../ExcelColumnFilter';
 import { RecordStatusBadge } from '../RecordStatusControls';
 import { RegistryTableProps } from './types';
+import { useUiStyle } from '../../hooks/useUiStyle';
 
 const CHECKBOX_COL_WIDTH = 40;
 
@@ -60,6 +61,8 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
   canCreateLabRequest,
 }) => {
   const parentRef = useRef<HTMLDivElement>(null);
+  const uiStyle = useUiStyle();
+  const isIndustrial = uiStyle === 'industrial';
 
   const selectedSet = useMemo(() => new Set(selectedJointIds), [selectedJointIds]);
 
@@ -169,8 +172,8 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
   ) => {
     if (status === 'Заявка исполнена') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-2xs">
-          <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />
+        <span className={isIndustrial ? "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-50 text-slate-800 border border-slate-300" : "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-2xs"}>
+          <CheckCircle2 className={isIndustrial ? "w-3 h-3 text-slate-600 shrink-0" : "w-3 h-3 text-emerald-700 shrink-0"} />
           <span>Заявка исполнена</span>
         </span>
       );
@@ -178,7 +181,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
 
     if (status === 'Заявка в работе') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs">
+        <span className={isIndustrial ? "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-300" : "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs"}>
           <Clock className="w-3 h-3 text-amber-700 shrink-0" />
           <span>Заявка в работе</span>
         </span>
@@ -187,8 +190,8 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
 
     if (status === 'Заявка подана') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-900 border border-sky-300 shadow-2xs">
-          <Send className="w-3 h-3 text-sky-700 shrink-0" />
+        <span className={isIndustrial ? "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-slate-50 text-[#1e3799] border border-slate-300" : "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-900 border border-sky-300 shadow-2xs"}>
+          <Send className={isIndustrial ? "w-3 h-3 text-[#1e3799] shrink-0" : "w-3 h-3 text-sky-700 shrink-0"} />
           <span>Заявка подана</span>
         </span>
       );
@@ -197,7 +200,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
     return (
       <div className="inline-flex items-center gap-1.5 flex-wrap">
         <span
-          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shadow-2xs"
+          className={isIndustrial ? "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-300" : "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300 shadow-2xs"}
           title={
             validation.canSubmit
               ? 'Дата сварки и клеймо заполнены без замечаний — стык готов к подаче заявки в ЛНК'
@@ -236,7 +239,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
     <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
       <div
         ref={parentRef}
-        className="overflow-x-auto min-h-[340px] max-h-[calc(100vh-315px)] overflow-y-auto table-scroll-container"
+        className={`overflow-x-auto min-h-[340px] overflow-y-auto table-scroll-container ${isIndustrial ? "max-h-[calc(100vh-285px)]" : "max-h-[calc(100vh-315px)]"}`}
       >
         <table className="w-max min-w-full text-xs border-separate border-spacing-0">
           <thead>
