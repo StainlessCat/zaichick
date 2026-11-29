@@ -70,6 +70,7 @@ export interface JointsRegistryViewProps {
   onOpenImportExcel: () => void;
   onOpenCreatePassport: () => void;
   onOpenEditPassport: (joint: WeldJoint) => void;
+  onInlineUpdateJoint?: (jointId: string, patch: Partial<WeldJoint>) => Promise<boolean>;
   onChangeJointStatus?: (
     joint: WeldJoint,
     targetStatus: RecordStatus,
@@ -148,6 +149,7 @@ const JointsRegistryViewComponent: React.FC<JointsRegistryViewProps> = (props) =
     onOpenImportExcel,
     onOpenCreatePassport,
     onOpenEditPassport,
+    onInlineUpdateJoint,
     activeTemplateId,
     templates,
     onApplyTemplate,
@@ -414,6 +416,8 @@ const JointsRegistryViewComponent: React.FC<JointsRegistryViewProps> = (props) =
         onColumnAutoFit={onColumnAutoFit}
         onResetAllFilters={onResetAllFilters}
         onOpenEditPassport={onOpenEditPassport}
+        onInlineUpdateJoint={onInlineUpdateJoint}
+        canInlineEditPrepAndWelding={userPermissions.canEditPrepAndWeldingFields}
         onOpenSubmitLabRequestForJoint={(jId) => openSubmitLabRequestModal([jId])}
         labRequests={labRequests}
         testCircuits={testCircuits}

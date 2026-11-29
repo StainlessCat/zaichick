@@ -142,6 +142,7 @@ export interface AppMainContentProps {
   onOpenFacilityLocation: (objName: string) => void;
   onOpenAdminPasswordModal: () => void;
   onEditJointInPassport: (j: WeldJoint) => void;
+  onInlineUpdateJoint?: (jointId: string, patch: Partial<WeldJoint>) => Promise<boolean>;
   onChangeJointStatus?: (
     joint: WeldJoint,
     targetStatus: RecordStatus,
@@ -271,6 +272,7 @@ export const AppMainContent: React.FC<AppMainContentProps> = (props) => {
     onOpenFacilityLocation,
     onOpenAdminPasswordModal,
     onEditJointInPassport,
+  onInlineUpdateJoint,
     onChangeJointStatus,
     onChangeLineStatus,
     dirActions,
@@ -346,6 +348,7 @@ export const AppMainContent: React.FC<AppMainContentProps> = (props) => {
           onOpenImportExcel={onOpenImportExcel}
           onOpenCreatePassport={onOpenCreatePassport}
           onOpenEditPassport={onOpenEditPassport}
+          onInlineUpdateJoint={onInlineUpdateJoint}
           activeTemplateId={activeTemplateId}
           templates={templates}
           onApplyTemplate={onApplyTemplate}

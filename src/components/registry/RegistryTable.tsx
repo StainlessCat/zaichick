@@ -1,5 +1,5 @@
 import { normalizeCorporateJointNumber } from '../../api/mappers';
-import React, { useMemo, useRef } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   AlertTriangle,
@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   Filter,
+  Pencil,
   Send,
 } from 'lucide-react';
 import {
@@ -53,6 +54,8 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
   onColumnAutoFit,
   onResetAllFilters,
   onOpenEditPassport,
+  onInlineUpdateJoint,
+  canInlineEditPrepAndWelding = false,
   onOpenSubmitLabRequestForJoint,
   labRequests,
   testCircuits,
@@ -61,6 +64,46 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
   canCreateLabRequest,
 }) => {
   const parentRef = useRef<HTMLDivElement>(null);
+  const [editingCell, setEditingCell] = useState<{
+    jointId: string;
+    field: 'weldingDate' | 'welderStamp' | 'ambientTemp';
+  } | null>(null);
+  const [editingValue, setEditingValue] = useState('');
+  const [savingCellKey, setSavingCellKey] = useState<string | null>(null);
+
+  const canInlineEditJoint = (joint: WeldJoint) =>
+    Boolean(
+      canInlineEditPrepAndWelding &&
+        onInlineUpdateJoint &&
+        joint.recordStatus !== 'LOCKED'
+    );
+
+  const startInlineEdit = (
+    joint: WeldJoint,
+    field: 'weldingDate' | 'welderStamp' | 'ambientTemp',
+    currentVal: string
+  ) => {
+    setEditingCell({ jointId: joint.id, field });
+    setEditingValue(currentVal);
+  };
+
+  const commitInlineEdit = async (
+    joint: WeldJoint,
+    field: 'weldingDate' | 'welderStamp' | 'ambientTemp',
+    nextVal: string
+  ) => {
+    const trimmed = field === 'welderStamp' || field === 'ambientTemp' ? nextVal.trim() : nextVal;
+    const prevVal = String(joint[field] ?? '');
+    setEditingCell(null);
+    if (trimmed === prevVal || !onInlineUpdateJoint) return;
+    const key = `${joint.id}:${field}`;
+    setSavingCellKey(key);
+    try {
+      await onInlineUpdateJoint(joint.id, { [field]: trimmed } as Partial<WeldJoint>);
+    } finally {
+      setSavingCellKey(null);
+    }
+  };
   const uiStyle = useUiStyle();
   const isIndustrial = uiStyle === 'industrial';
 
@@ -241,6 +284,13 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
         ref={parentRef}
         className={`overflow-x-auto min-h-[340px] overflow-y-auto table-scroll-container ${isIndustrial ? "max-h-[calc(100vh-285px)]" : "max-h-[calc(100vh-315px)]"}`}
       >
+        <datalist id="registry-inline-welders">
+          {welders.map((w) => (
+            <option key={w.stamp} value={w.stamp}>
+              {w.stamp} ? {w.fullName}
+            </option>
+          ))}
+        </datalist>
         <table className="w-max min-w-full text-xs border-separate border-spacing-0">
           <thead>
             {/* Строка заголовков столбцов строго цвета #1e3799, липкая при вертикальном скролле */}
@@ -429,6 +479,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                     <tr
                       key={joint.id}
                       onClick={() => onToggleSelectRow(joint.id)}
+                      onDoubleClick={() => onOpenEditPassport(joint)}
                       className={`group transition-colors cursor-pointer select-none ${
                         isSelected
                           ? 'bg-[#eaf2fd] hover:bg-[#dce9fb]'
@@ -632,6 +683,110 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                               className={`box-border py-2 px-2.5 border-b border-slate-200 whitespace-nowrap overflow-hidden text-ellipsis ${stickyBorderClass}`}
                             >
                               {renderStatusText(strVal)}
+                            </td>
+                          );
+                        }
+
+                        if (
+                          col.key === 'weldingDate' ||
+                          col.key === 'welderStamp' ||
+                          col.key === 'ambientTemp'
+                        ) {
+                          const fieldKey = col.key;
+                          const isEditingThis =
+                            editingCell?.jointId === joint.id &&
+                            editingCell?.field === fieldKey;
+                          const isSavingThis =
+                            savingCellKey === `${joint.id}:${fieldKey}`;
+                          const inlineEditable = canInlineEditJoint(joint);
+                          const displayText =
+                            fieldKey === 'weldingDate'
+                              ? strVal
+                                ? formatDateDDMMYY(strVal)
+                                : ''
+                              : strVal;
+
+                          return (
+                            <td
+                              key={col.key}
+                              style={cellStyle}
+                              className={`group/cell box-border py-1.5 px-2.5 border-b border-slate-200 whitespace-nowrap overflow-hidden text-ellipsis ${stickyBorderClass} ${
+                                fieldKey === 'weldingDate' || fieldKey === 'ambientTemp'
+                                  ? 'font-mono tabular-nums'
+                                  : ''
+                              } ${
+                                fieldKey === 'ambientTemp'
+                                  ? 'text-right text-slate-800'
+                                  : 'text-slate-700'
+                              }`}
+                              title={
+                                inlineEditable
+                                  ? `${displayText || '?? ?????????'} ? ??????? ???????? ??? ???????? ?????`
+                                  : displayText || '?'
+                              }
+                            >
+                              {isEditingThis ? (
+                                <input
+                                  type={fieldKey === 'weldingDate' ? 'date' : 'text'}
+                                  list={
+                                    fieldKey === 'welderStamp'
+                                      ? 'registry-inline-welders'
+                                      : undefined
+                                  }
+                                  value={editingValue}
+                                  autoFocus
+                                  onClick={(e) => e.stopPropagation()}
+                                  onDoubleClick={(e) => e.stopPropagation()}
+                                  onChange={(e) => setEditingValue(e.target.value)}
+                                  onBlur={() =>
+                                    void commitInlineEdit(joint, fieldKey, editingValue)
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      void commitInlineEdit(joint, fieldKey, editingValue);
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault();
+                                      setEditingCell(null);
+                                    }
+                                  }}
+                                  placeholder={
+                                    fieldKey === 'welderStamp'
+                                      ? '??????'
+                                      : fieldKey === 'ambientTemp'
+                                        ? '?C'
+                                        : undefined
+                                  }
+                                  className="w-full h-6 px-1.5 text-xs bg-white border border-[#1e3799] rounded text-slate-900 focus:outline-none tabular-nums"
+                                />
+                              ) : (
+                                <div className="flex items-center justify-between gap-1 min-w-0">
+                                  <span
+                                    className={`truncate ${
+                                      fieldKey === 'ambientTemp' ? 'ml-auto' : ''
+                                    } ${isSavingThis ? 'opacity-50' : ''}`}
+                                  >
+                                    {displayText || (
+                                      <span className="text-slate-300">?</span>
+                                    )}
+                                  </span>
+                                  {inlineEditable && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        startInlineEdit(joint, fieldKey, strVal);
+                                      }}
+                                      onDoubleClick={(e) => e.stopPropagation()}
+                                      aria-label={`?????? ???????? ????`}
+                                      title="??????? ???? ? ??????"
+                                      className="p-0.5 rounded text-slate-400 hover:text-[#1e3799] hover:bg-slate-200/70 opacity-0 group-hover/cell:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shrink-0"
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                             </td>
                           );
                         }

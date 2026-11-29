@@ -778,6 +778,7 @@ export const App: React.FC = () => {
         onOpenImportExcel={filters.handleOpenImportExcel}
         onOpenCreatePassport={filters.handleOpenCreatePassport}
         onOpenEditPassport={filters.handleOpenEditPassport}
+        onInlineUpdateJoint={jointActions.handleInlineUpdateJoint}
         activeTemplateId={activeTemplateId}
         templates={templates}
         onApplyTemplate={handleApplyTemplate}

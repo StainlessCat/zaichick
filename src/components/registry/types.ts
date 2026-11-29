@@ -90,6 +90,8 @@ export interface RegistryTableProps {
   onColumnAutoFit: (colKey: WeldJointFieldKey) => void;
   onResetAllFilters: () => void;
   onOpenEditPassport: (joint: WeldJoint) => void;
+  onInlineUpdateJoint?: (jointId: string, patch: Partial<WeldJoint>) => Promise<boolean>;
+  canInlineEditPrepAndWelding?: boolean;
   onOpenSubmitLabRequestForJoint: (jointId: string) => void;
   labRequests: NdtLabRequest[];
   testCircuits?: TestCircuit[];

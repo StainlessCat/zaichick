@@ -789,6 +789,97 @@ export function useJointActions(params: UseJointActionsParams) {
     ]
   );
 
+  const handleInlineUpdateJoint = useCallback(
+    async (jointId: string, patch: Partial<WeldJoint>): Promise<boolean> => {
+      if (!isAuthenticated || !currentUser.login) {
+        setIsLoginModalOpen(true);
+        notifyError('?????????? ??????????: ????????? ??????????? ?? ??????? FastAPI.');
+        return false;
+      }
+      const existing = joints.find((j) => j.id === jointId);
+      if (!existing) return false;
+
+      const editCheck = canUserMutateRecord(
+        currentUser,
+        existing,
+        ['PTO', 'PIL'],
+        'edit',
+        false
+      );
+      if (!editCheck.allowed) {
+        notifyError(editCheck.reason || '?????????????? ??????? ????? ?????????.');
+        return false;
+      }
+
+      const rbacChecked = enforceFieldLevelRbacOnJointSave(
+        existing,
+        { ...existing, ...patch },
+        currentUser
+      );
+      const diffPatch = computeJointDiffPatch(existing, rbacChecked);
+      if (Object.keys(diffPatch).length === 0) {
+        return true;
+      }
+
+      recordUndoSnapshot(`??????? ?????????????? ????? ? ${existing.jointNumber}`);
+
+      if (UUID_RE.test(existing.id)) {
+        try {
+          setIsDbSyncing(true);
+          const committed = await zaychickApi.updateJoint(
+            existing.id,
+            diffPatch,
+            existing.version ?? 1
+          );
+          isApplyingServerStateRef.current = true;
+          setJoints((prev) => prev.map((j) => (j.id === committed.id ? committed : j)));
+          bumpRevisionMeta(`??????? ?????????????? ????? ? ${committed.jointNumber}`);
+          if (userPermissions.canViewAuditLogs) {
+            const logs = await zaychickApi.listAuditLogs(1, 150).catch(() => null);
+            if (logs) setAuditLogs(logs);
+          }
+          window.setTimeout(() => {
+            isApplyingServerStateRef.current = false;
+          }, 60);
+          return true;
+        } catch (err) {
+          handleApiFailure(err);
+          return false;
+        } finally {
+          setIsDbSyncing(false);
+        }
+      }
+
+      const { updatedJoints, auditEntries } = applyBulkUpdateToJoints(
+        joints,
+        [existing.id],
+        diffPatch,
+        currentUser,
+        FIELD_LABELS_MAP
+      );
+      setJoints(updatedJoints);
+      if (auditEntries.length > 0) {
+        setAuditLogs((prev) => [...auditEntries, ...prev]);
+      }
+      return true;
+    },
+    [
+      bumpRevisionMeta,
+      currentUser,
+      handleApiFailure,
+      isApplyingServerStateRef,
+      isAuthenticated,
+      joints,
+      notifyError,
+      recordUndoSnapshot,
+      setAuditLogs,
+      setIsDbSyncing,
+      setIsLoginModalOpen,
+      setJoints,
+      userPermissions.canViewAuditLogs,
+    ]
+  );
+
   const handleBulkDeleteSelectedJoints = useCallback(async () => {
     if (!isAuthenticated || !currentUser.login) {
       setIsLoginModalOpen(true);
@@ -996,6 +1087,7 @@ export function useJointActions(params: UseJointActionsParams) {
     handleDeleteJointFromPassport,
     handleImportJoints,
     handleApplyBulkUpdate,
+    handleInlineUpdateJoint,
     handleBulkDeleteSelectedJoints,
     handleBatchUpdateJointsFromLab,
   };
