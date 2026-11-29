@@ -62,7 +62,7 @@ async def lifespan(_app: FastAPI):
     await ensure_baseline_domain_data_seeded()
     await start_postgres_listener(settings.database_url)
     weather_task: asyncio.Task | None = None
-    if settings.environment != "test" and not os.environ.get("PYTEST_CURRENT_TEST"):
+    if settings.enable_weather_scheduler and not os.environ.get("PYTEST_CURRENT_TEST"):
         weather_task = asyncio.create_task(weather_scheduler_loop())
     try:
         yield
@@ -97,7 +97,21 @@ async def prometheus_metrics_middleware(request: Request, call_next) -> Response
     start_time = time.perf_counter()
     response = await call_next(request)
     duration = time.perf_counter() - start_time
-    PrometheusMetrics.record_request(request.method, request.url.path, response.status_code, duration)
+    route = request.scope.get("route")
+    raw_route_path = getattr(route, "path", None) if route is not None else None
+    if raw_route_path == "/{full_path:path}":
+        metric_route_path = "<unmatched>" if response.status_code == 404 else "<spa>"
+    elif raw_route_path:
+        metric_route_path = str(raw_route_path)
+    else:
+        metric_route_path = "<unmatched>"
+    PrometheusMetrics.record_request(
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration,
+        route_path=metric_route_path,
+    )
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -173,18 +187,21 @@ if not os.path.isdir(frontend_dist):
         frontend_dist = prebuilt_candidate
 
 if os.path.isdir(frontend_dist):
-    assets_dir = os.path.join(frontend_dist, "assets")
+    frontend_dist_real = os.path.realpath(frontend_dist)
+    assets_dir = os.path.join(frontend_dist_real, "assets")
     if os.path.isdir(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="spa-assets")
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def serve_spa(full_path: str) -> Response:
-        if full_path.startswith("api/") or full_path == "metrics":
+        if full_path.startswith("api/") or full_path == "api" or full_path == "metrics":
             return Response(status_code=404, content='{"detail":"Not Found"}', media_type="application/json")
-        target_path = os.path.join(frontend_dist, full_path)
-        if full_path and os.path.isfile(target_path):
-            return FileResponse(target_path)
-        index_file = os.path.join(frontend_dist, "index.html")
+        if full_path:
+            rel_path = full_path.lstrip("/")
+            candidate = os.path.realpath(os.path.join(frontend_dist_real, rel_path))
+            if candidate.startswith(frontend_dist_real + os.sep) and os.path.isfile(candidate):
+                return FileResponse(candidate)
+        index_file = os.path.join(frontend_dist_real, "index.html")
         if os.path.isfile(index_file):
             return FileResponse(index_file)
         return Response(status_code=404, content='{"detail":"SPA build not found"}', media_type="application/json")

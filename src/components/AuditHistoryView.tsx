@@ -10,6 +10,7 @@ import {
 } from './TableColumnFilterPopover';
 import { useResizableColumns } from '../utils/useResizableColumns';
 import { useAppContext } from '../context/AppContext';
+import { useIsDbConnected } from '../context/SyncStatusContext';
 import { useAuth } from '../context/AuthContext';
 import { Button, Input, Select } from './ui';
 
@@ -28,8 +29,9 @@ export const AuditHistoryView: React.FC<AuditHistoryViewProps> = ({
 }) => {
   const app = useAppContext();
   const auth = useAuth();
+  const isDbConnected = useIsDbConnected();
 
-  const isServerPaginated = Boolean(app.isDbConnected && !propLogs);
+  const isServerPaginated = Boolean(isDbConnected && !propLogs);
   const [serverPage, setServerPage] = usePersistentState<number>('audit:page', 1);
   const [serverTotal, setServerTotal] = useState<number>(0);
   const [serverLogs, setServerLogs] = useState<AuditLogEntry[] | null>(null);

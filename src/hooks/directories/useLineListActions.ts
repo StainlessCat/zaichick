@@ -753,23 +753,41 @@ export function useLineListActions(params: UseLineListActionsParams) {
   );
 
   const handleCreateStandaloneObject = useCallback(
-    async (objectName: string) => {
+    async (objectName: string): Promise<{ ok: boolean; error?: string }> => {
       if (!isAuthenticated || !currentUser.login) {
         setIsLoginModalOpen(true);
-        notifyError('[Ошибка доступа] Создание объекта запрещено: требуется авторизация на сервере FastAPI.');
-        return;
+        const msg = 'Создание объекта запрещено: требуется авторизация на сервере.';
+        notifyError(msg);
+        return { ok: false, error: msg };
       }
       if (!canEditLineList) {
         notifyError(lineListPermissionError);
-        return;
+        return { ok: false, error: lineListPermissionError };
       }
-      handleCreateStandaloneObjectLocal(objectName);
       const clean = objectName.trim();
-      if (!clean) return;
+      if (!clean) {
+        return { ok: false, error: 'Введите название объекта строительства.' };
+      }
+      const normalized = clean.toLowerCase();
+      const duplicateExists =
+        serverFacilities.some((f) => f.name.trim().toLowerCase() === normalized) ||
+        projectLineList.some((l) => (l.objectName || '').trim().toLowerCase() === normalized);
+      if (duplicateExists) {
+        const msg = `Объект «${clean}» уже существует.`;
+        notifyError(msg);
+        return { ok: false, error: msg };
+      }
       try {
         await ensureFacilityId(clean);
+        handleCreateStandaloneObjectLocal(clean);
+        return { ok: true };
       } catch (err) {
         reportError(err, 'Ошибка создания объекта');
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Не удалось создать объект на сервере.';
+        return { ok: false, error: msg };
       }
     },
     [
@@ -778,8 +796,11 @@ export function useLineListActions(params: UseLineListActionsParams) {
       ensureFacilityId,
       handleCreateStandaloneObjectLocal,
       isAuthenticated,
+      lineListPermissionError,
       notifyError,
+      projectLineList,
       reportError,
+      serverFacilities,
       setIsLoginModalOpen,
     ]
   );

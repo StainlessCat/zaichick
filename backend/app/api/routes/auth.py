@@ -148,25 +148,6 @@ async def _authenticate_user(
         )
     ).scalar_one_or_none()
 
-    if user is not None and not user.is_active:
-        await login_rate_limiter.record_failure(ip_key, payload.login, session=session)
-        await record_audit_log(
-            session,
-            action="login_failed",
-            entity_type="auth",
-            entity_id=str(user.id),
-            user=user,
-            user_login_override=normalized_login,
-            new_data={"reason": "user_inactive"},
-            ip_address=ip_address,
-            summary=f"Попытка входа в деактивированную учётную запись «{normalized_login}»",
-        )
-        await session.commit()
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Учётная запись деактивирована. Обратитесь к администратору.",
-        )
-
     if user is None or not verify_password(payload.password, user.password_hash):
         await login_rate_limiter.record_failure(ip_key, payload.login, session=session)
         await record_audit_log(
@@ -184,6 +165,25 @@ async def _authenticate_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Неверный логин или пароль.",
+        )
+
+    if not user.is_active:
+        await login_rate_limiter.record_failure(ip_key, payload.login, session=session)
+        await record_audit_log(
+            session,
+            action="login_failed",
+            entity_type="auth",
+            entity_id=str(user.id),
+            user=user,
+            user_login_override=normalized_login,
+            new_data={"reason": "user_inactive"},
+            ip_address=ip_address,
+            summary=f"Попытка входа в деактивированную учётную запись «{normalized_login}»",
+        )
+        await session.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Учётная запись деактивирована. Обратитесь к администратору.",
         )
 
     await login_rate_limiter.reset_for_login(ip_key, payload.login, session=session)

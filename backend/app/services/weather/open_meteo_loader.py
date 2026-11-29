@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -11,6 +11,24 @@ logger = logging.getLogger(__name__)
 
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 OPEN_METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+
+_HEALTH_CACHE_TTL_SECONDS = 30.0
+_health_cache: tuple[float, tuple[bool, int | None, str | None]] | None = None
+
+
+def clear_open_meteo_health_cache() -> None:
+    """Reset the cached Open-Meteo health check result."""
+    global _health_cache
+    _health_cache = None
+
+
+def _resolve_local_max_date(payload: dict[str, Any]) -> date:
+    """Resolve today's local date at the requested site using Open-Meteo utc_offset_seconds."""
+    utc_now = datetime.now(timezone.utc)
+    raw_offset = payload.get("utc_offset_seconds")
+    if isinstance(raw_offset, (int, float)) and -43200 <= raw_offset <= 50400:
+        return (utc_now + timedelta(seconds=int(raw_offset))).date()
+    return max(date.today(), utc_now.date())
 
 
 def _parse_open_meteo_daily_payload(
@@ -75,6 +93,7 @@ async def fetch_open_meteo_recent(
     past_days: int = 7,
     client: httpx.AsyncClient | None = None,
     timeout_seconds: float = 10.0,
+    raise_on_error: bool = False,
 ) -> list[dict[str, Any]]:
     """Fetch today and recent days (up to past_days) from Open-Meteo Forecast API."""
     params = {
@@ -102,6 +121,8 @@ async def fetch_open_meteo_recent(
             longitude,
             exc,
         )
+        if raise_on_error:
+            raise
         return []
     finally:
         if should_close:
@@ -110,7 +131,7 @@ async def fetch_open_meteo_recent(
     return _parse_open_meteo_daily_payload(
         payload,
         source_label="OPEN_METEO_LIVE",
-        max_date=date.today(),
+        max_date=_resolve_local_max_date(payload),
     )
 
 
@@ -162,14 +183,24 @@ async def fetch_open_meteo_archive(
     return _parse_open_meteo_daily_payload(
         payload,
         source_label="OPEN_METEO_ERA5",
-        max_date=date.today(),
+        max_date=_resolve_local_max_date(payload),
     )
 
 
 async def check_open_meteo_health(
     timeout_seconds: float = 4.0,
+    *,
+    use_cache: bool = True,
 ) -> tuple[bool, int | None, str | None]:
-    """Verify server-side connectivity to Open-Meteo API."""
+    """Verify server-side connectivity to Open-Meteo API with short TTL caching."""
+    global _health_cache
+
+    now_mono = time.monotonic()
+    if use_cache and _health_cache is not None:
+        cached_at, cached_result = _health_cache
+        if (now_mono - cached_at) < _HEALTH_CACHE_TTL_SECONDS:
+            return cached_result
+
     started = time.monotonic()
     try:
         async with httpx.AsyncClient(timeout=timeout_seconds) as client:
@@ -184,8 +215,18 @@ async def check_open_meteo_health(
             )
             elapsed_ms = int((time.monotonic() - started) * 1000)
             if resp.status_code == 200:
-                return True, elapsed_ms, None
-            return False, elapsed_ms, f"HTTP {resp.status_code}"
+                result: tuple[bool, int | None, str | None] = (True, elapsed_ms, None)
+            else:
+                result = (False, elapsed_ms, f"HTTP {resp.status_code}")
+    except httpx.TimeoutException:
+        elapsed_ms = int((time.monotonic() - started) * 1000)
+        logger.warning("Open-Meteo health check timed out after %d ms", elapsed_ms)
+        result = (False, elapsed_ms, "Превышено время ожидания ответа Open-Meteo")
     except Exception as exc:
         elapsed_ms = int((time.monotonic() - started) * 1000)
-        return False, elapsed_ms, str(exc) or "Open-Meteo недоступен"
+        logger.warning("Open-Meteo health check failed: %s", exc)
+        result = (False, elapsed_ms, "Сервис Open-Meteo временно недоступен")
+
+    if use_cache:
+        _health_cache = (time.monotonic(), result)
+    return result

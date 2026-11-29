@@ -72,3 +72,36 @@ async def test_security_response_headers_present():
         assert resp.headers.get("x-frame-options") == "DENY"
         assert resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
         assert "geolocation=()" in (resp.headers.get("permissions-policy") or "")
+
+
+def test_get_client_ip_blocks_spoofed_leftmost_xff():
+    req = _make_fake_request(
+        client_host="127.0.0.1",
+        headers={"X-Forwarded-For": "1.2.3.4, 203.0.113.55, 127.0.0.1"},
+    )
+    assert get_client_ip(req) == "203.0.113.55"
+
+
+def test_normalize_database_url_encodes_special_chars_in_password():
+    from app.core.config import Settings
+
+    s = Settings(
+        DB_USER="zaychick_user",
+        DB_PASSWORD="p@ss:w#rd/100%",
+        DB_HOST="db.internal",
+        DB_NAME="zaychick_db",
+        DB_PORT="5432",
+    )
+    assert "p%40ss%3Aw%23rd%2F100%25" in s.database_url
+    assert s.database_url.startswith("postgresql+asyncpg://zaychick_user:")
+
+
+@pytest.mark.asyncio
+async def test_serve_spa_blocks_path_traversal():
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://testserver",
+    ) as client:
+        resp = await client.get("/..%2F..%2Fetc%2Fpasswd")
+        assert "root:" not in resp.text
+

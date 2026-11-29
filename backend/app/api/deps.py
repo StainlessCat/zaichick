@@ -103,18 +103,53 @@ def verify_cookie_csrf(request: Request) -> None:
         )
 
 def get_client_ip(request: Request) -> str | None:
-    """Safely parse client IP, trusting X-Forwarded-For only from configured proxies."""
-    candidate = ""
+    """Safely parse client IP, walking X-Forwarded-For right-to-left past trusted proxies."""
     if _is_trusted_proxy(request):
+        settings = get_settings()
+        trusted_nets = settings.trusted_proxy_networks
         forwarded_for = request.headers.get("X-Forwarded-For")
         if forwarded_for:
-            candidate = forwarded_for.split(",")[0].strip()
-    if not candidate and request.client:
-        candidate = request.client.host
-    if not candidate:
+            valid_ips: list[ipaddress.IPv4Address | ipaddress.IPv6Address] = []
+            for raw_part in forwarded_for.split(","):
+                token = raw_part.strip()
+                if not token:
+                    continue
+                try:
+                    valid_ips.append(ipaddress.ip_address(token))
+                except ValueError:
+                    continue
+            if valid_ips:
+                if settings.trust_all_proxies:
+                    # When trusting wildcard proxy hops, prefer X-Real-IP if proxy sets it,
+                    # otherwise take the rightmost non-loopback/non-private hop (or rightmost valid).
+                    real_ip_raw = (request.headers.get("X-Real-IP") or "").strip()
+                    if real_ip_raw:
+                        try:
+                            return str(ipaddress.ip_address(real_ip_raw))
+                        except ValueError:
+                            pass
+                    for ip_obj in reversed(valid_ips):
+                        if not (ip_obj.is_loopback or ip_obj.is_private):
+                            return str(ip_obj)
+                    return str(valid_ips[-1])
+
+                for ip_obj in reversed(valid_ips):
+                    if not any(ip_obj in net for net in trusted_nets):
+                        return str(ip_obj)
+                return str(valid_ips[0])
+
+        real_ip_raw = (request.headers.get("X-Real-IP") or "").strip()
+        if real_ip_raw:
+            try:
+                return str(ipaddress.ip_address(real_ip_raw))
+            except ValueError:
+                pass
+
+    peer_host = request.client.host if request.client else None
+    if not peer_host:
         return None
     try:
-        return str(ipaddress.ip_address(candidate))
+        return str(ipaddress.ip_address(peer_host))
     except ValueError:
         return None
 

@@ -63,6 +63,14 @@ def test_parse_open_meteo_daily_payload():
     assert records[1]["t_mean"] == -7.0
 
 
+def test_resolve_local_max_date_supports_eastern_timezones():
+    from app.services.weather.open_meteo_loader import _resolve_local_max_date
+
+    expected_east = (datetime.now(timezone.utc) + timedelta(seconds=36000)).date()
+    assert _resolve_local_max_date({"utc_offset_seconds": 36000}) == expected_east
+
+
+
 @pytest.mark.asyncio
 async def test_fetch_open_meteo_recent_and_archive_mocked():
     today = date.today().isoformat()
@@ -218,3 +226,70 @@ async def test_api_site_weather_daily_and_health():
                 assert h_resp.json()["response_time_ms"] == 45
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.asyncio
+async def test_api_weather_write_blocks_viewer_and_handles_gateway_errors():
+    viewer_user = User(
+        id=uuid.uuid4(),
+        login=f"viewer_{uuid.uuid4().hex[:6]}",
+        full_name="Наблюдатель",
+        password_hash="fakehash",
+        department=DepartmentEnum.PTO,
+        position_title="Наблюдатель",
+        role=RoleEnum.VIEWER,
+        is_active=True,
+    )
+    operator_user = _make_test_user()
+    mock_session = AsyncMock()
+
+    app.dependency_overrides[get_db_session] = lambda: mock_session
+    try:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            # 1. VIEWER is rejected with 403 on mutating weather routes
+            app.dependency_overrides[get_current_user] = lambda: viewer_user
+            resp_site = await client.post("/api/weather/site-refresh?lat=59.93&lon=32.34")
+            assert resp_site.status_code == 403
+
+            resp_station = await client.post(f"/api/weather/stations/{uuid.uuid4()}/refresh")
+            assert resp_station.status_code == 403
+
+            # 2. OPERATOR gets clean 502 without raw exception leakage on upstream failure
+            app.dependency_overrides[get_current_user] = lambda: operator_user
+            with patch(
+                "app.api.routes.weather.refresh_site_weather",
+                new_callable=AsyncMock,
+                side_effect=RuntimeError("internal-secret-socket-error"),
+            ):
+                resp_502 = await client.post("/api/weather/site-refresh?lat=59.93&lon=32.34")
+                assert resp_502.status_code == 502
+                assert "internal-secret-socket-error" not in resp_502.json()["detail"]
+
+            # 3. OPERATOR success records WEATHER_SITE_REFRESH audit log
+            mock_result = {
+                "coord_key": "59.95_32.35",
+                "status": "ok",
+                "refreshed_count": 2,
+                "latest_date": date.today(),
+                "latest_t_mean": -1.5,
+                "updated_at": datetime.now(timezone.utc),
+            }
+            with (
+                patch(
+                    "app.api.routes.weather.refresh_site_weather",
+                    new_callable=AsyncMock,
+                    return_value=mock_result,
+                ),
+                patch(
+                    "app.api.routes.weather.record_audit_log",
+                    new_callable=AsyncMock,
+                ) as mock_audit,
+            ):
+                resp_ok = await client.post("/api/weather/site-refresh?lat=59.93&lon=32.34")
+                assert resp_ok.status_code == 200
+                assert mock_audit.await_count == 1
+                assert mock_audit.call_args.kwargs["action"] == "WEATHER_SITE_REFRESH"
+    finally:
+        app.dependency_overrides.clear()
+

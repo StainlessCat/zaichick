@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePersistentState } from '../../hooks/usePersistentState';
 import { AlertTriangle, FileCheck2, RotateCcw } from 'lucide-react';
-import { useAppContext, useAuth } from '../../context';
+import { useAppContext, useAuth, useIsDbConnected } from '../../context';
 import type {
   ExecutiveDocColumnKey,
   ExecutiveDocPatch,
@@ -64,6 +64,7 @@ export const ExecutiveDocsView: React.FC<ExecutiveDocsViewProps> = ({
 }) => {
   const app = useAppContext();
   const auth = useAuth();
+  const isDbConnected = useIsDbConnected();
 
   const {
     projectLineList,
@@ -71,7 +72,6 @@ export const ExecutiveDocsView: React.FC<ExecutiveDocsViewProps> = ({
     testCircuits,
     lrvCatalog,
     selectedObjectName,
-    isDbConnected,
   } = app;
 
   const { currentUser, userAccounts, userPermissions, isAuthenticated } = auth;

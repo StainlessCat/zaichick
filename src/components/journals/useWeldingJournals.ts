@@ -25,7 +25,7 @@ import {
 } from '../../utils/journals';
 import { useResizableColumns } from '../../utils/useResizableColumns';
 import { applyTableColumnFiltersAndSort } from '../TableColumnFilterPopover';
-import { useAppContext } from '../../context';
+import { useAppContext, useSyncStatus } from '../../context';
 import type {
   JournalExportModalState,
   JournalLineOption,
@@ -89,6 +89,7 @@ function readHideEmptyRepairsPref(): boolean {
 
 export function useWeldingJournals(props: WeldingJournalsViewProps) {
   const app = useAppContext();
+  const sync = useSyncStatus();
 
   const joints = props.joints ?? app.joints;
   const allJoints = props.allJoints ?? app.joints;
@@ -99,8 +100,8 @@ export function useWeldingJournals(props: WeldingJournalsViewProps) {
   const selectedObjectName = props.selectedObjectName ?? app.selectedObjectName;
   const selectedRdCode = props.selectedRdCode ?? app.selectedRdCode ?? 'ALL';
   const onSelectRdCode = props.onSelectRdCode ?? app.setSelectedRdCode;
-  const isDbConnected = props.isDbConnected ?? app.isDbConnected;
-  const pendingSyncCount = props.pendingSyncCount ?? app.pendingSyncCount;
+  const isDbConnected = props.isDbConnected ?? sync.isDbConnected;
+  const pendingSyncCount = props.pendingSyncCount ?? sync.pendingSyncCount;
 
   const [standard, setStandard] = usePersistentState<JournalStandard>(
     'journals:standard',

@@ -28,6 +28,12 @@ import { zaychickApi } from '../../api';
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export interface PassportModalState {
+  isOpen: boolean;
+  mode: 'create' | 'edit';
+  joint: WeldJoint | null;
+}
+
 export interface UseAppAdminAndStatusActionsParams {
   currentUser: UserAccount;
   isDbConnected: boolean;
@@ -53,11 +59,20 @@ export interface UseAppAdminAndStatusActionsParams {
   setIsDbSyncing: React.Dispatch<React.SetStateAction<boolean>>;
   setLastSyncError: React.Dispatch<React.SetStateAction<string | null>>;
   setSelectedJointIds: React.Dispatch<React.SetStateAction<string[]>>;
-  setPassportModal: React.Dispatch<React.SetStateAction<any>>;
-  appendSystemAuditEntry: (...args: any[]) => void;
+  setPassportModal: React.Dispatch<React.SetStateAction<PassportModalState>>;
+  appendSystemAuditEntry: (
+    actionType: string,
+    uniqueLineId: string,
+    jointNumber: string,
+    fieldChanged: string,
+    oldValue: string,
+    newValue: string,
+    jointId?: string,
+    explicitOperationType?: AuditLogEntry['operationType']
+  ) => void;
   bumpRevisionMeta: (summary: string, actor: string) => void;
   fetchServerDbState: (silent?: boolean) => Promise<boolean>;
-  recordUndoSnapshot: (...args: any[]) => void;
+  recordUndoSnapshot: (actionLabel: string) => void;
 }
 
 export function useAppAdminAndStatusActions(params: UseAppAdminAndStatusActionsParams) {
@@ -92,8 +107,6 @@ export function useAppAdminAndStatusActions(params: UseAppAdminAndStatusActionsP
     fetchServerDbState,
     recordUndoSnapshot,
   } = params;
-
-  const filters = { setSelectedJointIds, setPassportModal };
 
   const handleSaveManagedUser = useCallback(
     async (payload: {
@@ -353,7 +366,7 @@ export function useAppAdminAndStatusActions(params: UseAppAdminAndStatusActionsP
             params.password
           );
           await fetchServerDbState(false);
-          filters.setSelectedJointIds([]);
+          setSelectedJointIds([]);
           bumpRevisionMeta(
             `Очищены данные проекта «${params.facility.name}»`,
             currentUser.fullName
@@ -392,7 +405,7 @@ export function useAppAdminAndStatusActions(params: UseAppAdminAndStatusActionsP
       setTestCircuits((prev) => prev.filter((c) => c.objectName !== targetObjName));
       setLrvCatalog((prev) => prev.filter((l) => l.objectName !== targetObjName));
       setLabRequests((prev) => prev.filter((r) => r.objectName !== targetObjName));
-      filters.setSelectedJointIds([]);
+      setSelectedJointIds([]);
 
       const deletedCounts = {
         joints: jointsToDelete,
@@ -425,7 +438,6 @@ export function useAppAdminAndStatusActions(params: UseAppAdminAndStatusActionsP
       bumpRevisionMeta,
       currentUser,
       fetchServerDbState,
-      filters,
       isAuthenticated,
       isDbConnected,
       joints,
@@ -434,8 +446,10 @@ export function useAppAdminAndStatusActions(params: UseAppAdminAndStatusActionsP
       projectLineList,
       recordUndoSnapshot,
       setJoints,
+      setLabRequests,
       setLrvCatalog,
       setProjectLineList,
+      setSelectedJointIds,
       setTestCircuits,
       testCircuits,
       userAccounts,
@@ -476,7 +490,7 @@ export function useAppAdminAndStatusActions(params: UseAppAdminAndStatusActionsP
             reason?.trim()
           );
           setJoints((prev: WeldJoint[]) => prev.map((j) => (j.id === updated.id ? updated : j)));
-          filters.setPassportModal((prev: any) =>
+          setPassportModal((prev) =>
             prev.isOpen && prev.joint?.id === updated.id
               ? { ...prev, joint: updated }
               : prev
@@ -509,7 +523,7 @@ export function useAppAdminAndStatusActions(params: UseAppAdminAndStatusActionsP
         updatedBy: currentUser.fullName,
       };
       setJoints((prev: WeldJoint[]) => prev.map((j) => (j.id === updatedLocal.id ? updatedLocal : j)));
-      filters.setPassportModal((prev: any) =>
+      setPassportModal((prev) =>
         prev.isOpen && prev.joint?.id === updatedLocal.id
           ? { ...prev, joint: updatedLocal }
           : prev
@@ -538,13 +552,13 @@ export function useAppAdminAndStatusActions(params: UseAppAdminAndStatusActionsP
       appendSystemAuditEntry,
       bumpRevisionMeta,
       currentUser,
-      filters,
       isAuthenticated,
       isDbConnected,
       setAuditLogs,
       setIsDbSyncing,
       setJoints,
       setLastSyncError,
+      setPassportModal,
     ]
   );
 

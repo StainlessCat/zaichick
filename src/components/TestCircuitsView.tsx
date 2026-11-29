@@ -26,7 +26,7 @@ import type {
   TestCircuitDetail,
   WeldJoint,
 } from '../types/welding';
-import { useAppContext, useAuth } from '../context';
+import { useAppContext, useAuth, useIsDbConnected } from '../context';
 import { canManageTestCircuits, canUserMutateRecord } from '../utils/rbac';
 import {
   CIRCUIT_TEST_STATUS_OPTIONS,
@@ -125,6 +125,7 @@ export const TestCircuitsView: React.FC<TestCircuitsViewProps> = ({
 }) => {
   const app = useAppContext();
   const { currentUser } = useAuth();
+  const isDbConnected = useIsDbConnected();
 
   const canManage = canManageTestCircuits(currentUser);
 
@@ -165,7 +166,7 @@ export const TestCircuitsView: React.FC<TestCircuitsViewProps> = ({
   const enrichedCircuits = useMemo(() => {
     return app.testCircuits.map((c) => {
       const computed = computeCircuitMetricsLocal(c, app.joints, app.projectLineList);
-      if (app.isDbConnected && computed.totalJoints === 0 && c.totalJoints > 0) {
+      if (isDbConnected && computed.totalJoints === 0 && c.totalJoints > 0) {
         // Fallback to server summary if client joints list has not loaded the circuit's joints
         return c;
       }
@@ -173,7 +174,7 @@ export const TestCircuitsView: React.FC<TestCircuitsViewProps> = ({
       void _j;
       return summary;
     });
-  }, [app.isDbConnected, app.joints, app.projectLineList, app.testCircuits]);
+  }, [isDbConnected, app.joints, app.projectLineList, app.testCircuits]);
 
   const scopedCircuits = useMemo(() => {
     const obj = app.selectedObjectName;

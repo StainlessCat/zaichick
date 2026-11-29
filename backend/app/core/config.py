@@ -4,6 +4,7 @@ import ipaddress
 import os
 from functools import lru_cache
 from typing import Any, Literal
+from urllib.parse import quote_plus
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -57,6 +58,11 @@ class Settings(BaseSettings):
         default=True,
         alias="SEED_BASELINE_DEMO_DATA",
         description="Флаг авто-заполнения демонстрационных данных (стыки, лайнлист, материалы) при пустой БД",
+    )
+    enable_weather_scheduler: bool = Field(
+        default=True,
+        alias="ENABLE_WEATHER_SCHEDULER",
+        description="Флаг запуска фонового планировщика обновления метеоданных",
     )
 
     cors_origins_raw: str = Field(
@@ -140,7 +146,10 @@ class Settings(BaseSettings):
                     db_host = raw_url.strip()
 
             if db_user and db_pass and db_host and db_name:
-                raw_url = f"postgresql+asyncpg://{db_user}:{db_pass}@{db_host}:{db_port}/{db_name}"
+                safe_user = quote_plus(str(db_user))
+                safe_pass = quote_plus(str(db_pass))
+                safe_name = quote_plus(str(db_name))
+                raw_url = f"postgresql+asyncpg://{safe_user}:{safe_pass}@{db_host}:{db_port}/{safe_name}"
 
             if raw_url and isinstance(raw_url, str):
                 normalized = raw_url.strip()

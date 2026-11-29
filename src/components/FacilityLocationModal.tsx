@@ -2,7 +2,7 @@ import { useModalDismiss } from '../hooks/useModalDismiss';
 import { FacilityCustomStationForm } from './location/FacilityCustomStationForm';
 import { FacilityUgmsImportPanel } from './location/FacilityUgmsImportPanel';
 import { FacilityArchiveActionsPanel } from './location/FacilityArchiveActionsPanel';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Building2,
@@ -83,6 +83,20 @@ interface FacilityLocationModalProps {
   onClose: () => void;
 }
 
+const getTodayIso = (): string => new Date().toISOString().slice(0, 10);
+
+const getDefaultPeriodStartIso = (): string => {
+  const d = new Date();
+  d.setUTCMonth(d.getUTCMonth() - 3);
+  return d.toISOString().slice(0, 10);
+};
+
+const getDefaultCertValidUntilIso = (): string => {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
 export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
   isOpen,
   facility,
@@ -100,8 +114,8 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
   const [sourceType, setSourceType] = useState<WeatherDataSourceType>('meteostat');
   const [latitude, setLatitude] = useState(59.93);
   const [longitude, setLongitude] = useState(32.34);
-  const [periodStart, setPeriodStart] = useState('2026-04-01');
-  const [periodEnd, setPeriodEnd] = useState('2026-09-30');
+  const [periodStart, setPeriodStart] = useState(getDefaultPeriodStartIso);
+  const [periodEnd, setPeriodEnd] = useState(getTodayIso);
   const [weatherArchive, setWeatherArchive] = useState<Record<string, string>>({});
   const [weatherObservations, setWeatherObservations] = useState<Record<string, any>>({});
 
@@ -112,26 +126,26 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
   // Кастомные поверенные метеопосты площадки (Этап 2)
   const [customStations, setCustomStations] = useState<CustomWeatherStation[]>([]);
   const [showAddCustomModal, setShowAddCustomModal] = useState(false);
-  const [newCustomStation, setNewCustomStation] = useState({
+  const [newCustomStation, setNewCustomStation] = useState(() => ({
     name: '',
     deviceModel: 'Метеокомплекс АМК-03',
     verificationCertNumber: '',
-    verificationValidUntil: '2027-12-31',
+    verificationValidUntil: getDefaultCertValidUntilIso(),
     region: '',
-  });
+  }));
 
   // Импорт официальных справок УГМС Росгидромета (Этап 4)
   const [showUgmsModal, setShowUgmsModal] = useState(false);
-  const [ugmsForm, setUgmsForm] = useState({
+  const [ugmsForm, setUgmsForm] = useState(() => ({
     docNumber: '',
-    docDate: '2026-06-15',
+    docDate: getTodayIso(),
     issuer: 'ФГБУ Северное УГМС Росгидромета',
     csvText: '',
-  });
+  }));
   const [ugmsParseResult, setUgmsParseResult] = useState<UgmsImportResult | null>(null);
 
   // 2. Сигнализация наличия данных на конкретную дату
-  const [testDate, setTestDate] = useState('2026-06-15');
+  const [testDate, setTestDate] = useState(getTodayIso);
   const [dateCheckStatus, setDateCheckStatus] = useState<{
     status: 'idle' | 'checking' | 'available' | 'not_found' | 'pending';
     tempC?: string;
@@ -172,9 +186,22 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
     }
   };
 
+  const initializedSessionKeyRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      initializedSessionKeyRef.current = null;
+      return;
+    }
+
     const target = facility || facilities[0];
+    const sessionKey = target ? `fac:${target.name}` : 'fac:__empty__';
+    // Не сбрасываем несохранённые правки пользователя при фоновых SSE-обновлениях списка объектов
+    if (initializedSessionKeyRef.current === sessionKey) {
+      return;
+    }
+    initializedSessionKeyRef.current = sessionKey;
+
     if (target) {
       setSelectedObjName(target.name);
       setRegion(target.region);
@@ -217,7 +244,7 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
     setBulkUpdateResult(null);
 
     // Автоматическая проверка связи при открытии модального окна
-    performHealthCheck('meteostat');
+    performHealthCheck((target?.weatherStationSource as WeatherDataSourceType) || 'meteostat');
   }, [isOpen, facility, facilities]);
 
   // Онлайн-геокодинг городов РФ через Open-Meteo Geocoding
@@ -307,7 +334,7 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
       name: '',
       deviceModel: 'Метеокомплекс АМК-03',
       verificationCertNumber: '',
-      verificationValidUntil: '2027-12-31',
+      verificationValidUntil: getDefaultCertValidUntilIso(),
       region: '',
     });
     setArchiveLoadMessage(
@@ -354,12 +381,13 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
       setWeatherStation(getFacilityWeatherStationName(found));
       setWeatherStationId(found.weatherStationId || '');
       setSourceType(
-        found.weatherStationSource === 'open-meteo-era5' ? 'open-meteo-era5' : 'meteostat'
+        (found.weatherStationSource as WeatherDataSourceType) || 'meteostat'
       );
       setLatitude(found.latitude);
       setLongitude(found.longitude);
       setWeatherArchive(found.weatherArchive || {});
       setWeatherObservations(found.weatherObservations || {});
+      setCustomStations(found.customWeatherStations || []);
       setDateCheckStatus({
         status: 'idle',
         message: 'Выберите дату для проверки наблюдений станции',
@@ -370,10 +398,11 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
 
   // Проверка наблюдений на конкретную дату
   const handleCheckDateObservations = async () => {
-    if (!weatherStationId) {
+    const hasValidCoords = Number.isFinite(latitude) && Number.isFinite(longitude);
+    if (!weatherStationId && !hasValidCoords) {
       setDateCheckStatus({
         status: 'not_found',
-        message: 'Метеостанция не привязана к объекту. Сначала выберите станцию из каталога или зарегистрируйте поверенный метеопост.',
+        message: 'Укажите координаты площадки или выберите метеостанцию из каталога.',
       });
       return;
     }
@@ -385,17 +414,18 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
 
     const nowIso = new Date().toISOString().slice(0, 10);
     const { isPending } = determineDateObservationStatus(testDate, nowIso);
+    const isFutureDate = testDate > nowIso;
 
-    if (isPending) {
+    if (isFutureDate) {
       setDateCheckStatus({
         status: 'pending',
         tempC: '',
-        message: 'Данные ещё не поступили (задержка обновления архива метеостанции 1–7 дней)',
+        message: 'Выбрана будущая дата — фактические наблюдения ещё отсутствуют',
       });
       return;
     }
 
-    // Проверяем локальный архив или запрашиваем станцию
+    // Проверяем локальный архив
     if (weatherArchive[testDate] !== undefined && weatherArchive[testDate].trim() !== '') {
       const val = weatherArchive[testDate];
       setDateCheckStatus({
@@ -409,7 +439,7 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
 
     try {
       let obsMap: Record<string, import('../utils/weatherService').DailyWeatherObservation> = {};
-      if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      if (hasValidCoords) {
         try {
           obsMap = await fetchSiteWeatherObservations(
             latitude,
@@ -422,9 +452,9 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
           obsMap = {};
         }
       }
-      if (!obsMap[testDate]) {
+      if (!obsMap[testDate] && weatherStationId && !isPending) {
         obsMap = await fetchStationDailyObservations(
-          { id: weatherStationId || 'site', name: weatherStation, latitude, longitude },
+          { id: weatherStationId, name: weatherStation, latitude, longitude },
           testDate,
           testDate,
           { sourceType }
@@ -437,13 +467,13 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
           status: 'available',
           tempC: fmt,
           source: obs.sourceDescription,
-          message: `Данные станции доступны за эту дату: ${fmt} °C`,
+          message: `Данные доступны за эту дату: ${fmt} °C`,
         });
-      } else if (obs && obs.status === 'pending') {
+      } else if ((obs && obs.status === 'pending') || isPending) {
         setDateCheckStatus({
           status: 'pending',
           tempC: '',
-          message: 'Данные ещё не поступили',
+          message: 'Данные ещё не поступили (задержка обновления архива метеостанции)',
         });
       } else {
         // КАТЕГОРИЧЕСКИЙ ЗАПРЕТ НА ПОДМЕНУ РАСЧЁТНОЙ ФОРМУЛОЙ!
@@ -464,8 +494,9 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
 
   // Загрузка дневного архива наблюдений за выбранный период
   const handleLoadDailyObservationsArchive = async () => {
-    if (!weatherStationId) {
-      setArchiveLoadMessage('Метеостанция не привязана к объекту. Сначала выберите станцию из каталога или зарегистрируйте поверенный метеопост.');
+    const hasValidCoords = Number.isFinite(latitude) && Number.isFinite(longitude);
+    if (!weatherStationId && !hasValidCoords) {
+      setArchiveLoadMessage('Укажите координаты площадки или выберите метеостанцию из каталога.');
       return;
     }
 
@@ -473,7 +504,7 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
     setArchiveLoadMessage(null);
     try {
       let obsMap: Record<string, import('../utils/weatherService').DailyWeatherObservation> = {};
-      if (Number.isFinite(latitude) && Number.isFinite(longitude)) {
+      if (hasValidCoords) {
         try {
           obsMap = await fetchSiteWeatherObservations(
             latitude,
@@ -486,9 +517,9 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
           obsMap = {};
         }
       }
-      if (Object.keys(obsMap).length === 0) {
+      if (Object.keys(obsMap).length === 0 && weatherStationId) {
         obsMap = await fetchStationDailyObservations(
-          { id: weatherStationId || 'site', name: weatherStation, latitude, longitude },
+          { id: weatherStationId, name: weatherStation, latitude, longitude },
           periodStart,
           periodEnd,
           { sourceType }
@@ -510,7 +541,7 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
       setWeatherArchive(newArchive);
       setWeatherObservations(obsMap);
       setArchiveLoadMessage(
-        `Загружено ${loadedCount} сут. фактических наблюдений. За ${missingCount} сут. наблюдения на станции отсутствуют (статус «нет данных»).`
+        `Загружено ${loadedCount} сут. фактических наблюдений. За ${missingCount} сут. наблюдения отсутствуют (статус «нет данных»).`
       );
     } catch (err: unknown) {
       setArchiveLoadMessage(`Ошибка загрузки архива: ${(err instanceof Error ? err.message : String(err)) || 'Сбой сети'}`);
@@ -538,6 +569,13 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
     const cleanObjName = selectedObjName.trim();
     if (!cleanObjName) return;
 
+    const selectedStationMeta = weatherStationId
+      ? customStations.find((s) => s.id === weatherStationId) ||
+        VERIFIED_WMO_STATIONS.find((s) => s.id === weatherStationId) ||
+        nearbyStations.find((s) => s.id === weatherStationId)
+      : undefined;
+    const distanceTarget = selectedStationMeta ?? nearbyStations[0];
+
     onSaveLocation(cleanObjName, {
       region: region.trim() || 'Промышленная площадка',
       weatherStation: weatherStation.trim() || 'Метеостанция объекта',
@@ -545,8 +583,8 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
       weatherStationDistanceKm: calculateHaversineDistanceKm(
         latitude,
         longitude,
-        nearbyStations[0]?.latitude ?? latitude,
-        nearbyStations[0]?.longitude ?? longitude
+        distanceTarget?.latitude ?? latitude,
+        distanceTarget?.longitude ?? longitude
       ),
       weatherStationSource: sourceType,
       weatherLastCheckStatus: serviceHealth?.status || 'online',

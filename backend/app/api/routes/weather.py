@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import logging
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_client_ip, get_current_user, get_db_session
+from app.api.deps import get_client_ip, get_current_user, get_db_session, require_roles
+from app.models.enums import SystemRoleEnum
 from app.models.user import User
 from app.schemas.weather import (
     SiteWeatherDailyOut,
@@ -29,7 +31,15 @@ from app.services.weather.weather_service import (
     search_weather_stations,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/api/weather", tags=["weather"])
+
+_require_weather_write = require_roles(
+    SystemRoleEnum.SUPERADMIN,
+    SystemRoleEnum.DEPT_ADMIN,
+    SystemRoleEnum.OPERATOR,
+)
 
 
 @router.get("/stations", response_model=list[WeatherStationOut])
@@ -56,7 +66,7 @@ async def list_weather_stations(
 async def create_or_update_station_alias(
     payload: WeatherStationAliasCreate,
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_require_weather_write),
     session: AsyncSession = Depends(get_db_session),
 ) -> WeatherStationAliasOut:
     """Save or update settlement alias link to a weather station."""
@@ -136,7 +146,7 @@ async def refresh_weather_for_station(
     station_id: str,
     request: Request,
     days: int = Query(default=3, ge=1, le=14),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(_require_weather_write),
     session: AsyncSession = Depends(get_db_session),
 ) -> WeatherStationRefreshResponse:
     """Forced refresh of recent temperatures via SYNOP with audit logging."""
@@ -150,9 +160,10 @@ async def refresh_weather_for_station(
     try:
         result = await refresh_station_weather(session, station.id, days=days)
     except Exception as exc:
+        logger.warning("Failed to refresh station %s weather from external gateway: %s", station.id, exc)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Не удалось обновить метеоданные с внешнего шлюза: {exc}",
+            detail="Не удалось обновить метеоданные с внешнего шлюза. Повторите попытку позже.",
         ) from exc
 
     await record_audit_log(
@@ -228,12 +239,42 @@ async def get_site_weather_daily(
 
 @router.post("/site-refresh", response_model=SiteWeatherRefreshResponse)
 async def refresh_site_weather_endpoint(
+    request: Request,
     lat: float = Query(..., ge=-90.0, le=90.0),
     lon: float = Query(..., ge=-180.0, le=180.0),
     past_days: int = Query(default=2, ge=1, le=14),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(_require_weather_write),
     session: AsyncSession = Depends(get_db_session),
 ) -> SiteWeatherRefreshResponse:
     """Force refresh of current and recent temperatures for exact site coordinates."""
-    result = await refresh_site_weather(session, lat, lon, past_days=past_days)
+    try:
+        result = await refresh_site_weather(session, lat, lon, past_days=past_days)
+    except Exception as exc:
+        logger.warning(
+            "Failed to refresh site weather for (%.4f, %.4f) from external gateway: %s",
+            lat,
+            lon,
+            exc,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Не удалось обновить метеоданные площадки с внешнего шлюза. Повторите попытку позже.",
+        ) from exc
+
+    await record_audit_log(
+        session,
+        action="WEATHER_SITE_REFRESH",
+        entity_type="site_weather",
+        entity_id=str(result["coord_key"]),
+        user=current_user,
+        ip_address=get_client_ip(request),
+        summary=f"Принудительное обновление погоды площадки ({lat:.2f}, {lon:.2f})",
+        new_data={
+            "coord_key": result["coord_key"],
+            "refreshed_count": result["refreshed_count"],
+            "latest_date": str(result["latest_date"]) if result["latest_date"] else None,
+            "latest_t_mean": result["latest_t_mean"],
+        },
+    )
+
     return SiteWeatherRefreshResponse.model_validate(result)

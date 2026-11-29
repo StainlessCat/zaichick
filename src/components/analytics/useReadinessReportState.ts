@@ -18,7 +18,7 @@ import {
 } from '../../utils/excelUtils';
 import { applyTableColumnFiltersAndSort } from '../TableColumnFilterPopover';
 import { useResizableColumns } from '../../utils/useResizableColumns';
-import { useAppContext, useAuth } from '../../context';
+import { useAppContext, useAuth, useIsDbConnected } from '../../context';
 import { listExecutiveDocsApi } from '../../api/executiveDocsApi';
 import { zaychickApi } from '../../api/zaychickApi';
 import {
@@ -65,6 +65,7 @@ export interface ReadinessSummaryTotals {
 export function useReadinessReportState(joints: WeldJoint[]) {
   const app = useAppContext();
   const auth = useAuth();
+  const isDbConnected = useIsDbConnected();
   const {
     projectLineList,
     testCircuits,
@@ -72,7 +73,6 @@ export function useReadinessReportState(joints: WeldJoint[]) {
     derivedFacilities,
     selectedObjectName,
     selectedRdCode,
-    isDbConnected,
   } = app;
 
   const [activeTab, setActiveTab] = useState<'readiness' | 'welders'>('readiness');

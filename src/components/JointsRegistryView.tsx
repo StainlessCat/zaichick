@@ -30,7 +30,7 @@ import {
   RegistryToolbar,
   UserRolePermissions,
 } from './registry';
-import { useAuth, useAppContext } from '../context';
+import { useAuth, useAppContext, useIsDbConnected } from '../context';
 
 export interface JointsRegistryViewProps {
   joints?: WeldJoint[];
@@ -114,6 +114,7 @@ export interface JointsRegistryViewProps {
 const JointsRegistryViewComponent: React.FC<JointsRegistryViewProps> = (props) => {
   const auth = useAuth();
   const app = useAppContext();
+  const isDbConnected = useIsDbConnected();
 
   const joints = props.joints ?? app.joints;
   const filteredAndSortedJoints = props.filteredAndSortedJoints;
@@ -175,7 +176,7 @@ const JointsRegistryViewComponent: React.FC<JointsRegistryViewProps> = (props) =
   // Заявки в ЛНК доступны только пользователям с правом редактирования (не в режиме просмотра)
   const REGISTRY_PAGE_SIZE = 200;
   const canUseServerPagination = Boolean(
-    app.isDbConnected &&
+    isDbConnected &&
       !props.joints &&
       activeFilterKeys.length === 0 &&
       quickFilter === 'all' &&

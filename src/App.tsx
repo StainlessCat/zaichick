@@ -2,33 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import {
   ANONYMOUS_USER,
-  AppSection,
   ColumnTemplate,
-  DepartmentCode,
-  FacilityObject,
   NdtLabRequest,
-  ProjectLineItem,
-  RecordStatus,
-  SystemRole,
-  UserAccount,
   WeldJoint,
 } from './types/welding';
-import {
-  canUserTransitionRecordStatus,
-  DEPARTMENT_LABELS_RU,
-  getUserRolePermissions,
-  RECORD_STATUS_LABELS_RU,
-  resolveUserDepartment,
-  resolveUserSystemRole,
-  SYSTEM_ROLE_LABELS_RU,
-  validateRoleDepartmentPair,
-} from './utils/rbac';
-import { hashPasswordWithSalt, verifyPassword } from './utils/authSecurity';
+import { getUserRolePermissions } from './utils/rbac';
 import { exportAllJointsToFile } from './utils/excelUtils';
-import {
-  isJointConclusionCompletedForRequest,
-  syncLabRequestStatusWithJoints,
-} from './utils/laboratoryLogic';
+import { syncLabRequestStatusWithJoints } from './utils/laboratoryLogic';
 import { FullSystemBackupPayload } from './components/BackupAndResetModal';
 import {
   useAppState,
@@ -48,10 +28,7 @@ import {
   AppModalsContainer,
 } from './components/layout';
 import { zaychickApi } from './api';
-import { AppProvider, AuthProvider } from './context';
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { AppProvider, AuthProvider, SyncStatusProvider } from './context';
 
 export const App: React.FC = () => {
   const appState = useAppState();
@@ -203,6 +180,7 @@ export const App: React.FC = () => {
   }, [activeSection, currentUser, isAuthenticated, setActiveSection]);
 
   const [confirmBulkDeleteJoints, setConfirmBulkDeleteJoints] = useState(false);
+  const [pendingDraftExportFormat, setPendingDraftExportFormat] = useState<'xlsx' | 'csv' | null>(null);
 
   useEffect(() => {
     try {
@@ -444,9 +422,8 @@ export const App: React.FC = () => {
       if (Array.isArray(data.weldingMaterials)) setWeldingMaterials(data.weldingMaterials);
       if (Array.isArray(data.auditLogs)) setAuditLogs(data.auditLogs);
       if (Array.isArray(data.labRequests)) setLabRequests(data.labRequests);
-      if (Array.isArray(data.userAccounts) && data.userAccounts.length > 0) {
+      if (Array.isArray(data.userAccounts) && data.userAccounts.length > 0 && !isAuthenticated) {
         setUserAccounts(data.userAccounts);
-        setCurrentUser(data.userAccounts[0]);
       }
       if (data.facilityGeoOverrides && typeof data.facilityGeoOverrides === 'object') {
         setFacilityGeoOverrides(data.facilityGeoOverrides);
@@ -472,10 +449,10 @@ export const App: React.FC = () => {
       appendSystemAuditEntry,
       bumpRevisionMeta,
       currentUser.fullName,
+      isAuthenticated,
       recordUndoSnapshot,
       setActiveTemplateId,
       setAuditLogs,
-      setCurrentUser,
       setFacilityGeoOverrides,
       setJoints,
       setLrvCatalog,
@@ -630,6 +607,12 @@ export const App: React.FC = () => {
     setIsLoginModalOpen(true);
   }, [setCurrentUser, setIsAuthenticated, setIsLoginModalOpen, setLoginModalInitialMode]);
 
+  const sanitizedBackupUsers = useMemo(
+    () =>
+      userAccounts.map(({ password: _password, passwordSalt: _salt, ...publicUser }) => publicUser),
+    [userAccounts]
+  );
+
   return (
     <AuthProvider
       currentUser={currentUser}
@@ -648,49 +631,51 @@ export const App: React.FC = () => {
       onLogout={handleLogout}
       onLogoutAllDevices={handleLogoutAllDevices}
     >
-      <AppProvider
-        activeSection={activeSection}
-        setActiveSection={setActiveSection}
-        selectedObjectName={selectedObjectName}
-        setSelectedObjectName={setSelectedObjectName}
-        selectedRdCode={selectedRdCode}
-        setSelectedRdCode={setSelectedRdCode}
-        joints={joints}
-        setJoints={setJoints}
-        projectLineList={projectLineList}
-        setProjectLineList={setProjectLineList}
-        lrvCatalog={lrvCatalog}
-        setLrvCatalog={setLrvCatalog}
-        welders={welders}
-        setWelders={setWelders}
-        techCards={techCards}
-        setTechCards={setTechCards}
-        weldingMaterials={weldingMaterials}
-        setWeldingMaterials={setWeldingMaterials}
-        facilityGeoOverrides={facilityGeoOverrides}
-        setFacilityGeoOverrides={setFacilityGeoOverrides}
-        auditLogs={auditLogs}
-        setAuditLogs={setAuditLogs}
-        labRequests={labRequests}
-        setLabRequests={setLabRequests}
-        testCircuits={testCircuits}
-        setTestCircuits={setTestCircuits}
-        derivedFacilities={derivedFacilities}
+      <SyncStatusProvider
         isDbConnected={isDbConnected}
         isDbSyncing={isDbSyncing}
         pendingSyncCount={pendingSyncCount}
         lastSyncError={lastSyncError}
         serverDbMeta={serverDbMeta}
         onTriggerSync={triggerImmediateSync}
-        undoStack={undoStack}
-        redoStack={redoStack}
-        canUndo={undoStack.length > 0}
-        canRedo={redoStack.length > 0}
-        handleUndo={handleUndo}
-        handleRedo={handleRedo}
-        recordUndoSnapshot={recordUndoSnapshot}
-        appendSystemAuditEntry={appendSystemAuditEntry}
       >
+        <AppProvider
+          activeSection={activeSection}
+          setActiveSection={setActiveSection}
+          selectedObjectName={selectedObjectName}
+          setSelectedObjectName={setSelectedObjectName}
+          selectedRdCode={selectedRdCode}
+          setSelectedRdCode={setSelectedRdCode}
+          joints={joints}
+          setJoints={setJoints}
+          projectLineList={projectLineList}
+          setProjectLineList={setProjectLineList}
+          lrvCatalog={lrvCatalog}
+          setLrvCatalog={setLrvCatalog}
+          welders={welders}
+          setWelders={setWelders}
+          techCards={techCards}
+          setTechCards={setTechCards}
+          weldingMaterials={weldingMaterials}
+          setWeldingMaterials={setWeldingMaterials}
+          facilityGeoOverrides={facilityGeoOverrides}
+          setFacilityGeoOverrides={setFacilityGeoOverrides}
+          auditLogs={auditLogs}
+          setAuditLogs={setAuditLogs}
+          labRequests={labRequests}
+          setLabRequests={setLabRequests}
+          testCircuits={testCircuits}
+          setTestCircuits={setTestCircuits}
+          derivedFacilities={derivedFacilities}
+          undoStack={undoStack}
+          redoStack={redoStack}
+          canUndo={undoStack.length > 0}
+          canRedo={redoStack.length > 0}
+          handleUndo={handleUndo}
+          handleRedo={handleRedo}
+          recordUndoSnapshot={recordUndoSnapshot}
+          appendSystemAuditEntry={appendSystemAuditEntry}
+        >
         <div className="min-h-screen flex flex-col bg-[#f4f7fb] text-slate-900">
       <AppHeader
         onLogoClick={handleHeaderLogoClick}
@@ -703,14 +688,12 @@ export const App: React.FC = () => {
         onOpenSessionsModal={() => setIsSessionsModalOpen(true)}
         onExportAllJoints={(fmt) => {
           if (!isDbConnected || pendingSyncCount > 0) {
-            const proceed = window.confirm(
-              `ВНИМАНИЕ: Имеются несинхронизированные данные (${pendingSyncCount} изм.) или отсутствует подключение к серверу PostgreSQL.\n\nФайл будет выгружен с префиксом ЧЕРНОВИК_НЕ_СИНХРОНИЗИРОВАНО. Продолжить?`
-            );
-            if (!proceed) return;
+            setPendingDraftExportFormat(fmt);
+            return;
           }
           void exportAllJointsToFile(joints, fmt, {
-            isDraftUnsynced: !isDbConnected || pendingSyncCount > 0,
-            unsyncedCount: pendingSyncCount,
+            isDraftUnsynced: false,
+            unsyncedCount: 0,
             rdCode: selectedRdCode,
           });
         }}
@@ -719,9 +702,7 @@ export const App: React.FC = () => {
           setBackupModalState({ isOpen: true, initialTab: 'backup' })
         }
         onDeleteObject={dirActions.handleDeleteObject}
-        onCreateObject={(objName: string) => {
-          void dirActions.handleCreateStandaloneObject(objName);
-        }}
+        onCreateObject={dirActions.handleCreateStandaloneObject}
       />
 
       {!isAuthenticated && (
@@ -901,7 +882,7 @@ export const App: React.FC = () => {
           welders,
           techCards,
           weldingMaterials,
-          userAccounts,
+          userAccounts: sanitizedBackupUsers,
           facilityGeoOverrides,
           templates,
           activeTemplateId,
@@ -925,8 +906,61 @@ export const App: React.FC = () => {
         onApplyAutoMerge={jointActions.handleApplyAutoMergeConflict}
         onForceClientOverwrite={jointActions.handleForceClientConflictOverwrite}
       />
+
+      {pendingDraftExportFormat && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Подтверждение выгрузки черновика"
+        >
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl max-w-md w-full p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-sm font-bold text-slate-900">
+                  Выгрузка несинхронизированного черновика
+                </h3>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {pendingSyncCount > 0
+                    ? `Имеются несинхронизированные изменения: ${pendingSyncCount}. `
+                    : 'Отсутствует подключение к серверу базы данных. '}
+                  Файл будет выгружен с префиксом ЧЕРНОВИК_НЕ_СИНХРОНИЗИРОВАНО. Продолжить выгрузку?
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingDraftExportFormat(null)}
+                className="h-8 px-3 rounded-md border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fmt = pendingDraftExportFormat;
+                  setPendingDraftExportFormat(null);
+                  void exportAllJointsToFile(joints, fmt, {
+                    isDraftUnsynced: true,
+                    unsyncedCount: pendingSyncCount,
+                    rdCode: selectedRdCode,
+                  });
+                }}
+                className="h-8 px-3.5 rounded-md bg-[#1e3799] text-white text-xs font-semibold hover:bg-[#15276e] cursor-pointer"
+              >
+                Выгрузить черновик
+              </button>
+            </div>
+          </div>
         </div>
-      </AppProvider>
+      )}
+        </div>
+        </AppProvider>
+      </SyncStatusProvider>
     </AuthProvider>
   );
 };

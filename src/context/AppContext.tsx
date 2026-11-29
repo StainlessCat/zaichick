@@ -6,7 +6,6 @@ import {
   LRVItem,
   NdtLabRequest,
   ProjectLineItem,
-  ServerDbMetadata,
   TechCardItem,
   TestCircuit,
   WelderProfile,
@@ -49,14 +48,6 @@ export interface AppContextValue {
   testCircuits: TestCircuit[];
   setTestCircuits: React.Dispatch<React.SetStateAction<TestCircuit[]>>;
   derivedFacilities: FacilityObject[];
-
-  // Server & Sync Status
-  isDbConnected: boolean;
-  isDbSyncing: boolean;
-  pendingSyncCount: number;
-  lastSyncError: string | null;
-  serverDbMeta: ServerDbMetadata | null;
-  onTriggerSync: () => Promise<boolean>;
 
   // Undo / Redo / History
   undoStack: AppDataSnapshot[];
@@ -106,11 +97,6 @@ export const AppProvider: React.FC<AppProviderProps> = ({
       valueProps.labRequests,
       valueProps.testCircuits,
       valueProps.derivedFacilities,
-      valueProps.isDbConnected,
-      valueProps.isDbSyncing,
-      valueProps.pendingSyncCount,
-      valueProps.lastSyncError,
-      valueProps.serverDbMeta,
       valueProps.undoStack.length,
       valueProps.redoStack.length,
       valueProps.canUndo,

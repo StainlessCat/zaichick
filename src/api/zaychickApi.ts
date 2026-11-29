@@ -1,38 +1,24 @@
 import type {
-  AdminUserSessionInfo,
   AuditLogEntry,
   CircuitAssignmentResult,
   CircuitTestStatus,
   ColumnTemplate,
-  DepartmentCode,
   FacilityObject,
   InspectorProfile,
-  JournalStandard,
   LRVItem,
   NdtLabRequest,
   ProjectLineItem,
-  ReadinessGroupCondition,
-  ReadinessSummaryRow,
-  ReadinessTestAllowanceStatus,
   RecordStatus,
   SriStatus,
-  SystemRole,
   TechCardItem,
   TestCircuit,
   TestCircuitDetail,
-  UserAccount,
-  UserSessionInfo,
   WelderProfile,
   WeldingMaterialCertificate,
   WeldJoint,
 } from '../types/welding';
+import { apiRequest } from './client';
 import {
-  apiDownloadBlob,
-  apiRequest,
-  apiUploadSpreadsheet,
-} from './client';
-import {
-  BackendRole,
   mapAuditLogDto,
   mapCircuitAssignmentResultDto,
   mapFacilityDto,
@@ -58,12 +44,14 @@ import {
   mapTestCircuitDto,
   mapTestCircuitToCreatePayload,
   mapTestCircuitToUpdatePayload,
-  mapUserDtoToAccount,
   mapWelderDto,
   mapWelderToPayload,
-  toBackendRole,
-  toDepartmentCode,
 } from './mappers';
+import { authApi } from './authApi';
+import { exportsApi } from './exportsApi';
+import { weatherApi } from './weatherApi';
+
+export type { SessionInfoResponse } from './authApi';
 
 interface PaginatedEnvelope<T> {
   items: T[];
@@ -96,298 +84,10 @@ async function fetchAllPaginated<T>(
   return results;
 }
 
-export interface SessionInfoResponse {
-  user: UserAccount;
-  permissions: Record<string, unknown>;
-  expiresAt?: string | null;
-  sessionId?: string | null;
-}
-
-function mapUserSessionDto(raw: Record<string, unknown>): UserSessionInfo {
-  return {
-    id: String(raw.id ?? ''),
-    deviceLabel: String(raw.device_label ?? 'Браузер'),
-    ipAddress: raw.ip_address ? String(raw.ip_address) : null,
-    createdAt: String(raw.created_at ?? ''),
-    lastSeenAt: String(raw.last_seen_at ?? ''),
-    expiresAt: String(raw.expires_at ?? ''),
-    isCurrent: Boolean(raw.is_current),
-  };
-}
-
-function mapAdminUserSessionDto(raw: Record<string, unknown>): AdminUserSessionInfo {
-  return {
-    ...mapUserSessionDto(raw),
-    userId: String(raw.user_id ?? ''),
-    userLogin: String(raw.user_login ?? ''),
-    userFullName: String(raw.user_full_name ?? ''),
-    userRole: String(raw.user_role ?? 'VIEWER') as SystemRole,
-    userDepartment: String(raw.user_department ?? 'PTO') as DepartmentCode,
-  };
-}
-
 export const zaychickApi = {
-  // ---------------------------------------------------------------------------
-  // Health & Auth (HttpOnly SameSite=Lax JWT cookie)
-  // ---------------------------------------------------------------------------
-  async health(): Promise<{ status: string; database: string }> {
-    return apiRequest('/api/health');
-  },
-
-  async login(login: string, password: string): Promise<SessionInfoResponse> {
-    const res = await apiRequest<{
-      user: Record<string, unknown>;
-      permissions: Record<string, unknown>;
-      expires_at?: string | null;
-      session_id?: string | null;
-    }>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ login, password }),
-    });
-    return {
-      user: mapUserDtoToAccount(res.user),
-      permissions: res.permissions,
-      expiresAt: res.expires_at,
-      sessionId: res.session_id,
-    };
-  },
-
-  async logout(allDevices = false): Promise<void> {
-    const suffix = allDevices ? '?all_devices=true' : '';
-    await apiRequest(`/api/auth/logout${suffix}`, { method: 'POST' });
-  },
-
-  async getSession(): Promise<SessionInfoResponse> {
-    const res = await apiRequest<{
-      user: Record<string, unknown>;
-      permissions: Record<string, unknown>;
-      expires_at?: string | null;
-      session_id?: string | null;
-    }>('/api/auth/session');
-    return {
-      user: mapUserDtoToAccount(res.user),
-      permissions: res.permissions,
-      expiresAt: res.expires_at,
-      sessionId: res.session_id,
-    };
-  },
-
-  async getMe(): Promise<SessionInfoResponse> {
-    const res = await apiRequest<{
-      user: Record<string, unknown>;
-      permissions: Record<string, unknown>;
-      expires_at?: string | null;
-      session_id?: string | null;
-    }>('/api/auth/me');
-    return {
-      user: mapUserDtoToAccount(res.user),
-      permissions: res.permissions,
-      expiresAt: res.expires_at,
-      sessionId: res.session_id,
-    };
-  },
-
-  async refreshSession(): Promise<SessionInfoResponse> {
-    const res = await apiRequest<{
-      user: Record<string, unknown>;
-      permissions: Record<string, unknown>;
-      expires_at?: string | null;
-      session_id?: string | null;
-    }>('/api/auth/refresh', { method: 'POST' });
-    return {
-      user: mapUserDtoToAccount(res.user),
-      permissions: res.permissions,
-      expiresAt: res.expires_at,
-      sessionId: res.session_id,
-    };
-  },
-
-  async changeOwnPassword(
-    currentPassword: string,
-    newPassword: string
-  ): Promise<SessionInfoResponse> {
-    const res = await apiRequest<{
-      user: Record<string, unknown>;
-      permissions: Record<string, unknown>;
-      expires_at?: string | null;
-      session_id?: string | null;
-    }>('/api/auth/change-password', {
-      method: 'POST',
-      body: JSON.stringify({
-        current_password: currentPassword,
-        new_password: newPassword,
-      }),
-    });
-    return {
-      user: mapUserDtoToAccount(res.user),
-      permissions: res.permissions,
-      expiresAt: res.expires_at,
-      sessionId: res.session_id,
-    };
-  },
-
-  async listMySessions(): Promise<UserSessionInfo[]> {
-    const rows = await apiRequest<Record<string, unknown>[]>('/api/auth/sessions');
-    return Array.isArray(rows) ? rows.map(mapUserSessionDto) : [];
-  },
-
-  async revokeMySession(sessionId: string): Promise<void> {
-    await apiRequest(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, {
-      method: 'DELETE',
-    });
-  },
-
-  async revokeOtherSessions(): Promise<{ status: string; revoked_count: number }> {
-    return apiRequest('/api/auth/sessions/revoke-others', {
-      method: 'POST',
-    });
-  },
-
-  async listAdminSessions(): Promise<AdminUserSessionInfo[]> {
-    const rows = await apiRequest<Record<string, unknown>[]>('/api/admin/sessions');
-    return Array.isArray(rows) ? rows.map(mapAdminUserSessionDto) : [];
-  },
-
-  async revokeAdminSession(sessionId: string): Promise<void> {
-    await apiRequest(`/api/admin/sessions/${encodeURIComponent(sessionId)}`, {
-      method: 'DELETE',
-    });
-  },
-
-  // ---------------------------------------------------------------------------
-  // Admin Users & Project Purge (SUPERADMIN & DEPT_ADMIN)
-  // ---------------------------------------------------------------------------
-  async listAdminUsers(filters?: {
-    department?: DepartmentCode;
-    role?: SystemRole;
-    isActive?: boolean;
-  }): Promise<UserAccount[]> {
-    const q = new URLSearchParams();
-    if (filters?.department) q.set('department', filters.department);
-    if (filters?.role) q.set('role', filters.role);
-    if (filters?.isActive !== undefined) q.set('is_active', String(filters.isActive));
-    const suffix = q.toString() ? `?${q.toString()}` : '';
-    const rows = await apiRequest<Record<string, unknown>[]>(`/api/admin/users${suffix}`);
-    return rows.map(mapUserDtoToAccount);
-  },
-
-  async createAdminUser(payload: {
-    login: string;
-    password: string;
-    fullName: string;
-    role: SystemRole | string;
-    department?: DepartmentCode | string;
-    positionTitle?: string;
-    mustChangePassword?: boolean;
-  }): Promise<UserAccount> {
-    const role = toBackendRole(payload.role);
-    const department = toDepartmentCode(payload.department, role);
-    const dto = await apiRequest<Record<string, unknown>>('/api/admin/users', {
-      method: 'POST',
-      body: JSON.stringify({
-        login: payload.login,
-        password: payload.password,
-        full_name: payload.fullName,
-        role,
-        department,
-        position_title: payload.positionTitle || '',
-        must_change_password: payload.mustChangePassword ?? true,
-      }),
-    });
-    return mapUserDtoToAccount(dto);
-  },
-
-  async updateAdminUser(
-    userId: string,
-    payload: {
-      version: number;
-      fullName?: string;
-      role?: BackendRole | string;
-      department?: DepartmentCode | string;
-      positionTitle?: string;
-      isActive?: boolean;
-      mustChangePassword?: boolean;
-      newPassword?: string;
-    }
-  ): Promise<UserAccount> {
-    const mappedRole = payload.role ? toBackendRole(payload.role) : undefined;
-    const mappedDept = payload.department
-      ? toDepartmentCode(payload.department, mappedRole)
-      : undefined;
-    const dto = await apiRequest<Record<string, unknown>>(`/api/admin/users/${userId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        version: payload.version,
-        full_name: payload.fullName,
-        role: mappedRole,
-        department: mappedDept,
-        position_title: payload.positionTitle,
-        is_active: payload.isActive,
-        must_change_password: payload.mustChangePassword,
-        new_password: payload.newPassword,
-      }),
-    });
-    return mapUserDtoToAccount(dto);
-  },
-
-  async purgeProject(
-    projectId: string,
-    confirmProjectName: string,
-    password: string
-  ): Promise<{
-    status: string;
-    project_id: string;
-    project_name: string;
-    deleted_counts: Record<string, number>;
-    purged_by: string;
-    purged_at: string;
-  }> {
-    return apiRequest(`/api/admin/projects/${projectId}/purge`, {
-      method: 'POST',
-      body: JSON.stringify({
-        confirm_project_name: confirmProjectName,
-        password,
-      }),
-    });
-  },
-
-  async restoreBaselineSeed(): Promise<{ status: string; result: Record<string, unknown> }> {
-    return apiRequest('/api/admin/restore-seed', {
-      method: 'POST',
-    });
-  },
-
-  async listUsers(): Promise<UserAccount[]> {
-    return this.listAdminUsers();
-  },
-
-  async createUser(payload: {
-    login: string;
-    password: string;
-    fullName: string;
-    role: string;
-    department?: string;
-    positionTitle?: string;
-    mustChangePassword?: boolean;
-  }): Promise<UserAccount> {
-    return this.createAdminUser(payload);
-  },
-
-  async updateUser(
-    userId: string,
-    payload: {
-      version: number;
-      fullName?: string;
-      role?: BackendRole | string;
-      department?: string;
-      positionTitle?: string;
-      isActive?: boolean;
-      mustChangePassword?: boolean;
-      newPassword?: string;
-    }
-  ): Promise<UserAccount> {
-    return this.updateAdminUser(userId, payload);
-  },
+  ...authApi,
+  ...exportsApi,
+  ...weatherApi,
 
   // ---------------------------------------------------------------------------
   // Facilities
@@ -907,7 +607,7 @@ export const zaychickApi = {
   },
 
   async listAuditLogs(page = 1, pageSize = 150): Promise<AuditLogEntry[]> {
-    const res = await this.listAuditLogsPage(page, pageSize);
+    const res = await zaychickApi.listAuditLogsPage(page, pageSize);
     return res.items;
   },
 
@@ -1118,250 +818,6 @@ export const zaychickApi = {
       }
     );
     return mapCircuitAssignmentResultDto(dto);
-  },
-
-  // ---------------------------------------------------------------------------
-  // Server-Side Excel Exports & Imports (openpyxl)
-  // ---------------------------------------------------------------------------
-  async downloadJournalXlsx(params: {
-    standard: JournalStandard;
-    rdCode?: string;
-    uniqueLineId?: string;
-    facilityId?: string;
-    dateFrom?: string;
-    dateTo?: string;
-    strict?: boolean;
-    draftLabel?: string;
-    journalNumber?: string;
-    customerName?: string;
-    contractorName?: string;
-    responsibleKeeper?: string;
-  }) {
-    const q = new URLSearchParams({ standard: params.standard });
-    if (params.rdCode && params.rdCode !== 'ALL') q.set('rd_code', params.rdCode);
-    if (params.uniqueLineId && params.uniqueLineId !== 'ALL') {
-      q.set('unique_line_id', params.uniqueLineId);
-    }
-    if (params.facilityId) q.set('facility_id', params.facilityId);
-    if (params.dateFrom) q.set('date_from', params.dateFrom);
-    if (params.dateTo) q.set('date_to', params.dateTo);
-    if (params.strict) q.set('strict', 'true');
-    if (params.draftLabel) q.set('draft_label', params.draftLabel);
-    if (params.journalNumber) q.set('journal_number', params.journalNumber);
-    if (params.customerName) q.set('customer_name', params.customerName);
-    if (params.contractorName) q.set('contractor_name', params.contractorName);
-    if (params.responsibleKeeper) q.set('responsible_keeper', params.responsibleKeeper);
-    return apiDownloadBlob(
-      `/api/exports/journal.xlsx?${q.toString()}`,
-      `welding_journal_${params.standard === 'ГОСТ 32569-2013' ? 'GOST_32569' : 'STO_GAZPROM'}.xlsx`
-    );
-  },
-
-  async getReadinessReport(params: {
-    condition: ReadinessGroupCondition;
-    rdCode?: string;
-    facilityId?: string;
-    dateFrom?: string;
-    dateTo?: string;
-    signal?: AbortSignal;
-  }): Promise<ReadinessSummaryRow[]> {
-    const q = new URLSearchParams({ condition: params.condition });
-    if (params.rdCode && params.rdCode !== 'ALL') q.set('rd_code', params.rdCode);
-    if (params.facilityId) q.set('facility_id', params.facilityId);
-    if (params.dateFrom) q.set('date_from', params.dateFrom);
-    if (params.dateTo) q.set('date_to', params.dateTo);
-    const raw = await apiRequest<Array<Record<string, unknown>>>(
-      `/api/reports/readiness?${q.toString()}`,
-      { signal: params.signal }
-    );
-    return (Array.isArray(raw) ? raw : []).map((r) => ({
-      groupKey: String(r.group_key ?? ''),
-      subLabel: String(r.sub_label ?? ''),
-      totalJoints: Number(r.total_joints ?? 0),
-      supplementaryJoints: Number(r.supplementary_joints ?? 0),
-      weldedCount: Number(r.welded_count ?? 0),
-      vikPassedCount: Number(r.vik_passed_count ?? 0),
-      ndtPassedCount: Number(r.ndt_passed_count ?? 0),
-      ndtNotRequiredCount: Number(r.ndt_not_required_count ?? 0),
-      dupNdtPassedCount: Number(r.dup_ndt_passed_count ?? 0),
-      repairCount: Number(r.repair_count ?? 0),
-      fullyCompletedCount: Number(r.fully_completed_count ?? 0),
-      weldingPct: Number(r.welding_pct ?? 0),
-      readinessPct: Number(r.readiness_pct ?? 0),
-      totalEquivDiameterMm: Number(r.total_equiv_diameter_mm ?? 0),
-      totalNominalInches: Number(r.total_nominal_inches ?? 0),
-      totalEquivInches: Number(r.total_equiv_inches ?? 0),
-      weldedEquivInches: Number(r.welded_equiv_inches ?? 0),
-      equivWeldingPct: Number(r.equiv_welding_pct ?? 0),
-      totalLinesCount: Number(r.total_lines_count ?? 0),
-      signedIdLinesCount: Number(r.signed_id_lines_count ?? 0),
-      idReadinessPct: Number(r.id_readiness_pct ?? 0),
-      lineIdStatus:
-        r.line_id_status === 'SIGNED' || r.line_id_status === 'IN_WORK'
-          ? r.line_id_status
-          : null,
-      testAllowanceStatus:
-        typeof r.test_allowance_status === 'string'
-          ? (r.test_allowance_status as ReadinessTestAllowanceStatus)
-          : null,
-    }));
-  },
-
-  async downloadReadinessXlsx(params: {
-    condition: ReadinessGroupCondition;
-    rdCode?: string;
-    facilityId?: string;
-    dateFrom?: string;
-    dateTo?: string;
-  }) {
-    const q = new URLSearchParams({ condition: params.condition });
-    if (params.rdCode && params.rdCode !== 'ALL') q.set('rd_code', params.rdCode);
-    if (params.facilityId) q.set('facility_id', params.facilityId);
-    if (params.dateFrom) q.set('date_from', params.dateFrom);
-    if (params.dateTo) q.set('date_to', params.dateTo);
-    return apiDownloadBlob(
-      `/api/exports/readiness.xlsx?${q.toString()}`,
-      'readiness_and_ndt_quotas.xlsx'
-    );
-  },
-
-  async downloadJointsXlsx(params?: {
-    uniqueLineId?: string;
-    rdCode?: string;
-    facilityId?: string;
-  }) {
-    const q = new URLSearchParams();
-    if (params?.uniqueLineId && params.uniqueLineId !== 'ALL') {
-      q.set('unique_line_id', params.uniqueLineId);
-    }
-    if (params?.rdCode && params.rdCode !== 'ALL') q.set('rd_code', params.rdCode);
-    if (params?.facilityId) q.set('facility_id', params.facilityId);
-    const suffix = q.toString() ? `?${q.toString()}` : '';
-    return apiDownloadBlob(`/api/exports/joints.xlsx${suffix}`, 'weld_joints_registry.xlsx');
-  },
-
-  async downloadLaboratoryXlsx(params?: {
-    objectName?: string;
-    rdCode?: string;
-    searchQuery?: string;
-  }) {
-    const q = new URLSearchParams();
-    if (params?.objectName && params.objectName !== 'ALL') {
-      q.set('object_name', params.objectName);
-    }
-    if (params?.rdCode && params.rdCode !== 'ALL') {
-      q.set('rd_code', params.rdCode);
-    }
-    if (params?.searchQuery && params.searchQuery.trim()) {
-      q.set('search_query', params.searchQuery.trim());
-    }
-    const suffix = q.toString() ? `?${q.toString()}` : '';
-    return apiDownloadBlob(`/api/exports/laboratory.xlsx${suffix}`, 'ZAYCHICK_Laboratory_NK.xlsx');
-  },
-
-  async downloadJointsTemplateXlsx(rdCode?: string, lineNumber?: string) {
-    const q = new URLSearchParams();
-    if (rdCode) q.set('rd_code', rdCode);
-    if (lineNumber) q.set('line_number', lineNumber);
-    const suffix = q.toString() ? `?${q.toString()}` : '';
-    return apiDownloadBlob(
-      `/api/exports/joints-template.xlsx${suffix}`,
-      'ZAYCHICK_Shablon_Import_Stykov.xlsx'
-    );
-  },
-
-  async downloadLineListXlsx(isTemplate = false, rdCode?: string) {
-    const q = new URLSearchParams();
-    if (isTemplate) q.set('template', 'true');
-    if (rdCode && rdCode !== 'ALL') q.set('rd_code', rdCode);
-    const suffix = q.toString() ? `?${q.toString()}` : '';
-    return apiDownloadBlob(
-      `/api/exports/linelist.xlsx${suffix}`,
-      isTemplate ? 'ZAYCHICK_Shablon_LineList.xlsx' : 'ZAYCHICK_Project_LineList.xlsx'
-    );
-  },
-
-  async downloadLrvXlsx(isTemplate = false, rdCode?: string) {
-    const q = new URLSearchParams();
-    if (isTemplate) q.set('template', 'true');
-    if (rdCode && rdCode !== 'ALL') q.set('rd_code', rdCode);
-    const suffix = q.toString() ? `?${q.toString()}` : '';
-    return apiDownloadBlob(
-      `/api/exports/lrv.xlsx${suffix}`,
-      isTemplate ? 'ZAYCHICK_Shablon_LRV.xlsx' : 'ZAYCHICK_Katalog_LRV.xlsx'
-    );
-  },
-
-  async parseSpreadsheet(file: File): Promise<Record<string, unknown>[]> {
-    return apiUploadSpreadsheet(file);
-  },
-
-  async restoreFullBackup(
-    payload: Record<string, unknown>
-  ): Promise<{ status: string; report?: Record<string, unknown> }> {
-    return apiRequest('/api/imports/restore-backup', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-  },
-
-  // Weather (server coordinate archive + health check)
-  async getWeatherHealth(): Promise<{
-    status: 'online' | 'offline';
-    source: string;
-    response_time_ms?: number | null;
-    error_message?: string | null;
-  }> {
-    return apiRequest('/api/weather/health');
-  },
-
-  async getSiteWeatherDaily(
-    lat: number,
-    lon: number,
-    dateFrom: string,
-    dateTo: string
-  ): Promise<
-    Array<{
-      id: string;
-      coord_key: string;
-      latitude: number;
-      longitude: number;
-      obs_date: string;
-      t_min?: number | null;
-      t_max?: number | null;
-      t_mean?: number | null;
-      source: string;
-      updated_at?: string | null;
-    }>
-  > {
-    const q = new URLSearchParams({
-      lat: String(lat),
-      lon: String(lon),
-      date_from: dateFrom,
-      date_to: dateTo,
-    });
-    return apiRequest(`/api/weather/site-daily?${q.toString()}`);
-  },
-
-  async refreshSiteWeather(
-    lat: number,
-    lon: number,
-    pastDays = 2
-  ): Promise<{
-    coord_key: string;
-    status: string;
-    refreshed_count: number;
-    latest_date?: string | null;
-    latest_t_mean?: number | null;
-  }> {
-    const q = new URLSearchParams({
-      lat: String(lat),
-      lon: String(lon),
-      past_days: String(pastDays),
-    });
-    return apiRequest(`/api/weather/site-refresh?${q.toString()}`, {
-      method: 'POST',
-    });
   },
 };
 

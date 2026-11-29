@@ -6,7 +6,11 @@
 
 import type { WeldJoint } from '../types/welding';
 import { formatDateDDMMYY } from './dates';
-import { determineDateObservationStatus } from './weatherService';
+import {
+  determineDateObservationStatus,
+  fetchSiteWeatherObservations,
+  formatObservationTemp,
+} from './weatherService';
 
 /**
  * Формирует посуточный архив температур воздуха (°C) за период (startDateIso .. endDateIso)
@@ -31,10 +35,11 @@ export function generatePeriodWeatherArchive(
 /**
  * Получение температуры окружающей среды на дату сварки:
  * 1) Из предзагруженного архива фактических наблюдений метеостанции объекта (weatherArchive[dateStr]);
- * 2) Если выбрана явная отдельная опция Open-Meteo ERA5 («реанализ, не наблюдения метеостанции»);
+ * 2) Если выбрана опция Open-Meteo (сначала серверный архив PostgreSQL /api/weather/site-daily,
+ *    включая оперативные данные за сегодня и последние 7 дней, затем резервный запрос ERA5);
  * 3) Если наблюдений нет — значение остаётся НЕЗАПОЛНЕННЫМ (пустая строка) со статусом «За дату данных нет»
  *    или «Данные ещё не поступили».
- * 
+ *
  * ВНИМАНИЕ: Подстановка расчётных формул/климатических оценок в архив или паспорт стыка ЗАПРЕЩЕНА.
  */
 export async function fetchAmbientTemperatureAuto(
@@ -70,43 +75,76 @@ export async function fetchAmbientTemperatureAuto(
   const sourceType = options?.sourceType || 'meteostat';
   const { isPending, isHistorical } = determineDateObservationStatus(targetDate, todayIso);
 
-  // 2. Если дата за последние 1–7 дней или будущая — архив ещё не поступил
+  // 2. Если выбран точечный источник Open-Meteo — сначала запрашиваем собственный серверный архив PostgreSQL
+  // (он поддерживает как исторический ERA5-Land, так и оперативные данные за сегодня и последние 7 дней)
+  if (sourceType === 'open-meteo-era5' && Number.isFinite(latitude) && Number.isFinite(longitude)) {
+    if (targetDate <= todayIso) {
+      try {
+        const obsMap = await fetchSiteWeatherObservations(
+          latitude,
+          longitude,
+          targetDate,
+          targetDate,
+          options?.stationName || 'Координаты площадки'
+        );
+        const serverObs = obsMap[targetDate];
+        if (serverObs && serverObs.status === 'available' && serverObs.tavg !== undefined) {
+          return {
+            tempC: formatObservationTemp(serverObs.tavg),
+            source: `${serverObs.sourceDescription} · ${formatDateDDMMYY(targetDate)}`,
+            status: 'available',
+          };
+        }
+      } catch {
+        // Сервер недоступен или сессия не авторизована — переходим к резервному варианту для исторических дат
+      }
+    }
+
+    if (isPending) {
+      return {
+        tempC: '',
+        source: 'Данные ещё не поступили (задержка обновления архива метеостанции)',
+        status: 'pending',
+      };
+    }
+
+    if (isHistorical) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 3500);
+        const archiveUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${latitude.toFixed(
+          2
+        )}&longitude=${longitude.toFixed(
+          2
+        )}&start_date=${targetDate}&end_date=${targetDate}&daily=temperature_2m_mean&timezone=auto`;
+        const res = await fetch(archiveUrl, { signal: controller.signal });
+        clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          const meanTemp = data?.daily?.temperature_2m_mean?.[0];
+          if (typeof meanTemp === 'number') {
+            const rounded = Math.round(meanTemp * 10) / 10;
+            const formatted = rounded > 0 ? `+${rounded}` : `${rounded}`;
+            return {
+              tempC: formatted,
+              source: `Open-Meteo ERA5 (${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E · ${formatDateDDMMYY(targetDate)}) · реанализ, не наблюдения метеостанции`,
+              status: 'available',
+            };
+          }
+        }
+      } catch {
+        // Сетевая ошибка — не подменять архив климатической оценкой незаметно!
+      }
+    }
+  }
+
+  // 3. Если дата за последние 1–7 дней или будущая (для станции Meteostat) — архив ещё не поступил
   if (isPending) {
     return {
       tempC: '',
       source: 'Данные ещё не поступили (задержка обновления архива метеостанции)',
       status: 'pending',
     };
-  }
-
-  // 3. Отдельная маркированная опция Open-Meteo ERA5 (Строго «реанализ, не наблюдения метеостанции»)
-  if (sourceType === 'open-meteo-era5' && isHistorical) {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 3500);
-      const archiveUrl = `https://archive-api.open-meteo.com/v1/archive?latitude=${latitude.toFixed(
-        2
-      )}&longitude=${longitude.toFixed(
-        2
-      )}&start_date=${targetDate}&end_date=${targetDate}&daily=temperature_2m_mean&timezone=auto`;
-      const res = await fetch(archiveUrl, { signal: controller.signal });
-      clearTimeout(timer);
-      if (res.ok) {
-        const data = await res.json();
-        const meanTemp = data?.daily?.temperature_2m_mean?.[0];
-        if (typeof meanTemp === 'number') {
-          const rounded = Math.round(meanTemp * 10) / 10;
-          const formatted = rounded > 0 ? `+${rounded}` : `${rounded}`;
-          return {
-            tempC: formatted,
-            source: `Open-Meteo ERA5 (${latitude.toFixed(2)}°N, ${longitude.toFixed(2)}°E · ${formatDateDDMMYY(targetDate)}) · реанализ, не наблюдения метеостанции`,
-            status: 'available',
-          };
-        }
-      }
-    } catch {
-      // Сетевая ошибка — не подменять архив климатической оценкой незаметно!
-    }
   }
 
   // 4. Если наблюдений нет — КАТЕГОРИЧЕСКИЙ ЗАПРЕТ НА ПОДМЕНУ РАСЧЁТНОЙ ФОРМУЛОЙ.

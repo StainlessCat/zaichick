@@ -169,7 +169,9 @@ export interface AppMainContentProps {
     handleDeleteLineItems: (lineIds: string[]) => Promise<void>;
     handleDeleteObject: (objectName: string) => Promise<void>;
     handleDeleteRdCode: (rdCode: string, objectName?: string) => Promise<void>;
-    handleCreateStandaloneObject: (objectName: string) => Promise<void>;
+    handleCreateStandaloneObject: (
+      objectName: string
+    ) => Promise<{ ok: boolean; error?: string } | void>;
     handleSaveWelder: (w: WelderProfile) => Promise<{ ok: boolean; error?: string } | void>;
     handleDeleteWelder: (stamp: string) => Promise<{ ok: boolean; error?: string } | void>;
     handleSaveTechCard: (tc: TechCardItem) => Promise<{ ok: boolean; error?: string } | void>;
@@ -210,8 +212,6 @@ export const AppMainContent: React.FC<AppMainContentProps> = (props) => {
   const labRequests = props.labRequests ?? app.labRequests;
   const currentUser = props.currentUser ?? auth.currentUser;
   const userPermissions = props.userPermissions ?? auth.userPermissions;
-  const isDbConnected = props.isDbConnected ?? app.isDbConnected;
-  const pendingSyncCount = props.pendingSyncCount ?? app.pendingSyncCount;
 
   const {
     scopedJoints,

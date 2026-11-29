@@ -35,7 +35,7 @@ import { OptimisticConflictModal } from '../OptimisticConflictModal';
 import { EMPTY_FACILITY_FALLBACK } from '../../hooks';
 import { FACILITY_LOCATION_PRESETS } from '../../data/seedData';
 import type { FacilityGeoOverride } from '../../hooks/useServerSync';
-import { useAuth, useAppContext } from '../../context';
+import { useAuth, useAppContext, useSyncStatus } from '../../context';
 
 export interface AppModalsContainerProps {
   // Column Templates Modal
@@ -177,6 +177,7 @@ export interface AppModalsContainerProps {
 export const AppModalsContainer: React.FC<AppModalsContainerProps> = (props) => {
   const auth = useAuth();
   const app = useAppContext();
+  const sync = useSyncStatus();
 
   const currentUser = props.currentUser ?? auth.currentUser;
   const userAccounts = props.userAccounts ?? auth.userAccounts;
@@ -196,12 +197,12 @@ export const AppModalsContainer: React.FC<AppModalsContainerProps> = (props) => 
   const auditLogs = props.auditLogs ?? app.auditLogs;
   const selectedObjectName = props.selectedObjectName ?? app.selectedObjectName;
   const selectedRdCode = props.selectedRdCode ?? app.selectedRdCode;
-  const serverDbMeta = props.serverDbMeta ?? app.serverDbMeta;
-  const isDbConnected = props.isDbConnected ?? app.isDbConnected;
-  const isDbSyncing = props.isDbSyncing ?? app.isDbSyncing;
-  const pendingSyncCount = props.pendingSyncCount ?? app.pendingSyncCount;
-  const lastSyncError = props.lastSyncError ?? app.lastSyncError;
-  const onRetrySync = props.onRetrySync ?? app.onTriggerSync;
+  const serverDbMeta = props.serverDbMeta ?? sync.serverDbMeta;
+  const isDbConnected = props.isDbConnected ?? sync.isDbConnected;
+  const isDbSyncing = props.isDbSyncing ?? sync.isDbSyncing;
+  const pendingSyncCount = props.pendingSyncCount ?? sync.pendingSyncCount;
+  const lastSyncError = props.lastSyncError ?? sync.lastSyncError;
+  const onRetrySync = props.onRetrySync ?? sync.onTriggerSync;
   const labRequests = props.labRequests ?? app.labRequests;
 
   const {

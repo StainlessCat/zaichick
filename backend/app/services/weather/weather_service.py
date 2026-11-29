@@ -296,37 +296,45 @@ async def upsert_weather_daily_records(
     station_id: uuid.UUID,
     records: list[dict[str, Any]],
 ) -> int:
-    """Upsert temperature records into weather_daily on conflict (station_id, obs_date)."""
+    """Batch upsert temperature records into weather_daily on conflict (station_id, obs_date)."""
     if not records:
         return 0
 
     now = datetime.now(timezone.utc)
-    count = 0
+    deduped: dict[date, dict[str, Any]] = {}
     for r in records:
-        stmt = pg_insert(WeatherDaily).values(
-            id=uuid.uuid4(),
-            station_id=station_id,
-            obs_date=r["obs_date"],
-            t_min=r.get("t_min"),
-            t_max=r.get("t_max"),
-            t_mean=r.get("t_mean"),
-            source=r.get("source", "SYNOP_LIVE"),
-            updated_at=now,
-        ).on_conflict_do_update(
-            constraint="uq_station_obs_date",
-            set_={
-                "t_min": r.get("t_min"),
-                "t_max": r.get("t_max"),
-                "t_mean": r.get("t_mean"),
-                "source": r.get("source", "SYNOP_LIVE"),
-                "updated_at": now,
-            },
-        )
-        await session.execute(stmt)
-        count += 1
+        obs_date = r.get("obs_date")
+        if not obs_date:
+            continue
+        deduped[obs_date] = {
+            "id": uuid.uuid4(),
+            "station_id": station_id,
+            "obs_date": obs_date,
+            "t_min": r.get("t_min"),
+            "t_max": r.get("t_max"),
+            "t_mean": r.get("t_mean"),
+            "source": r.get("source", "SYNOP_LIVE"),
+            "updated_at": now,
+        }
 
+    if not deduped:
+        return 0
+
+    rows = list(deduped.values())
+    stmt = pg_insert(WeatherDaily).values(rows)
+    stmt = stmt.on_conflict_do_update(
+        constraint="uq_station_obs_date",
+        set_={
+            "t_min": stmt.excluded.t_min,
+            "t_max": stmt.excluded.t_max,
+            "t_mean": stmt.excluded.t_mean,
+            "source": stmt.excluded.source,
+            "updated_at": stmt.excluded.updated_at,
+        },
+    )
+    await session.execute(stmt)
     await session.commit()
-    return count
+    return len(rows)
 
 
 async def get_or_fetch_daily_weather(
@@ -441,10 +449,21 @@ async def refresh_station_weather(
     }
 
 
+def _site_local_today(longitude: float) -> date:
+    """Estimate site local date from longitude so eastern regions (UTC+5..+12) include today."""
+    offset_hours = max(-12, min(14, round(longitude / 15.0)))
+    local_date = (datetime.now(timezone.utc) + timedelta(hours=offset_hours)).date()
+    return max(date.today(), local_date)
+
+
 def make_coord_key(latitude: float, longitude: float) -> str:
     """Round coordinates to 0.05 deg (~5 km grid) for shared site weather caching."""
     lat_r = round(round(latitude / 0.05) * 0.05, 2)
     lon_r = round(round(longitude / 0.05) * 0.05, 2)
+    if lat_r == 0.0:
+        lat_r = 0.0
+    if lon_r == 0.0:
+        lon_r = 0.0
     return f"{lat_r:.2f}_{lon_r:.2f}"
 
 
@@ -455,43 +474,49 @@ async def upsert_site_weather_records(
     longitude: float,
     records: list[dict[str, Any]],
 ) -> int:
-    """Upsert coordinate-based daily temperature records into site_weather_daily."""
+    """Batch upsert coordinate-based daily temperature records into site_weather_daily."""
     if not records:
         return 0
 
     now_utc = datetime.now(timezone.utc)
-    count = 0
+    lat_rounded = round(latitude, 4)
+    lon_rounded = round(longitude, 4)
+    deduped: dict[date, dict[str, Any]] = {}
     for rec in records:
         obs_date = rec.get("obs_date")
         if not obs_date:
             continue
-        stmt = pg_insert(SiteWeatherDaily).values(
-            id=uuid.uuid4(),
-            coord_key=coord_key,
-            latitude=round(latitude, 4),
-            longitude=round(longitude, 4),
-            obs_date=obs_date,
-            t_min=rec.get("t_min"),
-            t_max=rec.get("t_max"),
-            t_mean=rec.get("t_mean"),
-            source=rec.get("source", "OPEN_METEO_LIVE"),
-            updated_at=now_utc,
-        )
-        stmt = stmt.on_conflict_do_update(
-            constraint="uq_site_weather_coord_date",
-            set_={
-                "t_min": stmt.excluded.t_min,
-                "t_max": stmt.excluded.t_max,
-                "t_mean": stmt.excluded.t_mean,
-                "source": stmt.excluded.source,
-                "updated_at": now_utc,
-            },
-        )
-        await session.execute(stmt)
-        count += 1
+        deduped[obs_date] = {
+            "id": uuid.uuid4(),
+            "coord_key": coord_key,
+            "latitude": lat_rounded,
+            "longitude": lon_rounded,
+            "obs_date": obs_date,
+            "t_min": rec.get("t_min"),
+            "t_max": rec.get("t_max"),
+            "t_mean": rec.get("t_mean"),
+            "source": rec.get("source", "OPEN_METEO_LIVE"),
+            "updated_at": now_utc,
+        }
 
+    if not deduped:
+        return 0
+
+    rows = list(deduped.values())
+    stmt = pg_insert(SiteWeatherDaily).values(rows)
+    stmt = stmt.on_conflict_do_update(
+        constraint="uq_site_weather_coord_date",
+        set_={
+            "t_min": stmt.excluded.t_min,
+            "t_max": stmt.excluded.t_max,
+            "t_mean": stmt.excluded.t_mean,
+            "source": stmt.excluded.source,
+            "updated_at": stmt.excluded.updated_at,
+        },
+    )
+    await session.execute(stmt)
     await session.commit()
-    return count
+    return len(rows)
 
 
 async def get_or_fetch_site_weather(
@@ -503,7 +528,7 @@ async def get_or_fetch_site_weather(
 ) -> list[SiteWeatherDaily]:
     """Retrieve site daily temperatures from own DB archive, backfilling via Open-Meteo."""
     coord_key = make_coord_key(latitude, longitude)
-    today = date.today()
+    today = _site_local_today(longitude)
     effective_to = min(date_to, today)
     if date_from > effective_to:
         return []
@@ -580,7 +605,12 @@ async def refresh_site_weather(
 ) -> dict[str, Any]:
     """Force refresh of current and recent temperatures for exact site coordinates."""
     coord_key = make_coord_key(latitude, longitude)
-    recent_records = await fetch_open_meteo_recent(latitude, longitude, past_days=past_days)
+    recent_records = await fetch_open_meteo_recent(
+        latitude,
+        longitude,
+        past_days=past_days,
+        raise_on_error=True,
+    )
     saved_count = await upsert_site_weather_records(
         session,
         coord_key,

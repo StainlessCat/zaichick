@@ -11,15 +11,26 @@ from app.main import app
 
 
 def test_prometheus_metrics_unit():
+    PrometheusMetrics.reset()
     PrometheusMetrics.record_request("GET", "/api/test", 200, 0.042)
     PrometheusMetrics.record_request("POST", "/api/joints/some-uuid", 201, 0.125)
+    PrometheusMetrics.record_request(
+        "GET",
+        "/api/facilities/11111111-2222-3333-4444-555555555555",
+        200,
+        0.010,
+    )
+    PrometheusMetrics.record_request("GET", '/bad"path\ninjected', 404, 0.005)
     rendered = PrometheusMetrics.render(sse_subscribers=3)
 
     assert "process_uptime_seconds" in rendered
     assert "sse_active_connections 3" in rendered
     assert 'http_requests_total{method="GET",path="/api/test",status="200"}' in rendered
     assert 'http_requests_total{method="POST",path="/api/joints/:id",status="201"}' in rendered
+    assert 'http_requests_total{method="GET",path="/api/facilities/:id",status="200"}' in rendered
+    assert r'path="/bad\"path\ninjected"' in rendered
     assert "http_request_duration_seconds_total" in rendered
+
 
 
 def test_json_log_formatter():
