@@ -363,6 +363,19 @@ export interface LRVItem {
   version?: number;
 }
 
+export interface NaksOpoGroupScope {
+  group: string; // Группа ТУ ОПО: НГДО, ОХНВП, СК, ГО, КО, ПТО, МО, ГДО
+  points: string[]; // Пункты перечня ТУ ОПО (напр. ['3', '4'], ['16'], ['1', '3'])
+}
+
+export interface NaksMaterialScope {
+  steelGroup: string; // Группа свариваемого материала (М01, М03, М03+М01, 1(М01), 2(М03) и т.д.)
+  minWallThicknessMm?: number; // Мин. толщина деталей, мм
+  maxWallThicknessMm?: number; // Макс. толщина деталей, мм (undefined = «и выше»)
+  minDiameterMm?: number; // Мин. наружный диаметр, мм
+  maxDiameterMm?: number; // Макс. наружный диаметр, мм (undefined = «и выше»)
+}
+
 export interface WelderNaksCert {
   weldingType: WeldingType; // Способ сварки (РАД, РД, РАД+РД, МП, АФ)
   certNumber: string; // Номер удостоверения НАКС
@@ -370,11 +383,116 @@ export interface WelderNaksCert {
   expiryDate?: string; // Срок действия
   admissionSheetNumber?: string; // Номер допускного листа
   admissionSheetDate?: string; // Дата допускного листа
-  minDiameterMm?: number; // Минимальный аттестованный диаметр трубы Ø, мм
-  maxDiameterMm?: number; // Максимальный аттестованный диаметр трубы Ø, мм
-  minWallThicknessMm?: number; // Минимальная аттестованная толщина стенки S, мм
-  maxWallThicknessMm?: number; // Максимальная аттестованная толщина стенки S, мм
-  steelGroups?: string[]; // Группы свариваемых сталей (М01, М03, М11 и др.)
+  minDiameterMm?: number; // Минимальный аттестованный диаметр трубы Ø, мм (общий / фолбэк)
+  maxDiameterMm?: number; // Максимальный аттестованный диаметр трубы Ø, мм (undefined = «и выше»)
+  minWallThicknessMm?: number; // Минимальная аттестованная толщина стенки S, мм (общий / фолбэк)
+  maxWallThicknessMm?: number; // Максимальная аттестованная толщина стенки S, мм (undefined = «и выше»)
+  steelGroups?: string[]; // Группы свариваемых сталей (М01, М03, М03+М01, М11 и др.)
+  isGazpromAttested?: boolean; // Аттестован с учётом «Положения об аттестации на объектах ПАО „Газпром“»
+  opoGroups?: NaksOpoGroupScope[]; // Группы ТУ ОПО и пункты
+  materialScopes?: NaksMaterialScope[]; // Раздельные допуски по Ø и S в разрезе групп сталей
+  lastWorkConfirmationDate?: string; // Стр. 4: дата последней отметки «Сведения о работе сварщика» (раз в 6 мес.)
+  seamTypes?: string[]; // Вид шва: СШ, УШ
+  detailTypes?: string[]; // Вид деталей: Т, Л, Л+Т, П
+  jointRootTypes?: string[]; // Вид соединения / корень: ос (бп), ос (сп), ос (оп), дс (бз), дс (зк)
+  weldingPositions?: string[]; // Положения при сварке: Н1, Н2, Г, В1, В2, Н45, П1, П2
+  electrodeCoatingTypes?: string[]; // Типы покрытий электродов (для РД): Б, А, Р, РА, РБ, РЦ, Ц
+  protocolNumber?: string; // № протокола аттестации НАКС
+  protocolDate?: string; // Дата протокола аттестации (YYYY-MM-DD / ДД.ММ.ГГ)
+  attestationCenter?: string; // Аттестационный центр (АЦ НАКС)
+  naksCheckUrl?: string; // Ссылка на проверку удостоверения в реестре НАКС (с QR-кода)
+}
+
+/**
+ * Результаты контроля качества конкретного контрольного сварного соединения (КСС) в Допускном листе
+ */
+export interface AdmissionSheetKssControl {
+  kssStamp: string; // Клеймо КСС (напр. ДС-13)
+  vikResult?: string; // Результат и № заключения ВИК
+  rkResult?: string; // Результат и № заключения РК
+  uzkResult?: string; // Результат и № заключения УЗК
+}
+
+/**
+ * Допускной лист сварщика по результатам сварки и контроля КСС (СТО Газпром 15-1.1-002-2023)
+ */
+export interface WelderAdmissionSheet {
+  id: string;
+  number: string; // № допускного листа (напр. А-11)
+  date?: string; // Дата оформления (YYYY-MM-DD)
+  objectName?: string; // Объект строительства (напр. КС-9 «Дальнереченская»)
+  naksCertNumber?: string; // № удостоверения НАКС, к которому привязан ДЛ
+
+  // Раздел 2: Данные о сварке (наплавке) КСС
+  weldingType: WeldingType; // Вид (способ) сварки КСС
+  ntdAndTechCards?: string; // Шифр НД по сварке и ОТК
+  kssStamps?: string; // Клейма КСС (напр. ДС-13; ДС-14)
+  kssMaterialGrade?: string; // Группа и класс прочности / марка стали КСС (напр. 2 (М03), К60)
+  kssDetailType?: string; // Вид свариваемых деталей (Т, Л, Л+Т)
+  kssSeamType?: string; // Тип шва (СШ, УШ)
+  kssWeldLayers?: string; // Слой шва (К, Зп, О)
+  kssDiameterMm?: number; // Диаметр КСС, мм
+  kssWallThicknessMm?: number; // Толщина стенки КСС, мм
+  kssJointType?: string; // Тип и вид соединения (С; ос(бп))
+  kssPosition?: string; // Положение при сварке КСС (В1, Н45 и т.д.)
+  kssEquipment?: string; // Сварочное оборудование
+  kssElectrodes?: string; // Вид покрытия и марка электродов
+  kssFillerWire?: string; // Марка присадочной проволоки
+  kssShieldingGas?: string; // Марка защитного газа, флюса и др.
+  kssNotes?: string; // Дополнительная информация о КСС
+
+  // Раздел 3: Контроль качества КСС
+  controlNtd?: string; // НД по контролю (напр. СТО Газпром 15-1.3-004-2023 изм. 1)
+  controlResults: AdmissionSheetKssControl[]; // Таблица заключений ВИК / РК / УЗК
+
+  // Раздел 4: Область распространения КСС
+  scopeWeldingType?: WeldingType; // Способ сварки в области распространения
+  scopeElementCombinations?: string[]; // Сочетания деталей: Т+Т, Т+СДТ, СДТ+СДТ, Т+ЗРА, СДТ+ЗРА
+  scopeSeamTypes?: string[]; // Типы швов: СШ, УШ
+  scopeWeldLayers?: string[]; // Слои шва: К, П, Зп, О
+  scopeSteelGroups?: string[]; // Группы свариваемых сталей: 1(М01), 2(М03), 1(М01)+2(М03)
+  scopeMaterialsText?: string; // Сварочные материалы в области распространения
+  scopeElectrodeCoatings?: string[]; // Типы покрытий электродов: Б, Р, РЦ и т.д.
+  scopeMinWallThicknessMm?: number; // Толщина деталей от, мм
+  scopeMaxWallThicknessMm?: number; // Толщина деталей до, мм (undefined = «и выше»)
+  scopeMinDiameterMm?: number; // Наружный диаметр от, мм
+  scopeMaxDiameterMm?: number; // Наружный диаметр до, мм (undefined = «и выше»)
+  scopePositions?: string[]; // Положения при сварке: В1, Н1 и т.д.
+  scopeJointRootTypes?: string[]; // Вид соединения: ос (бп), ос (сп), дс (зк)
+  scopeEquipmentText?: string; // Сварочное оборудование в области распространения
+  maxWallThicknessRatio?: number; // Допустимая разнотолщинность (по умолчанию 2.0)
+  requireInnerRootBackweldDn1000?: boolean; // Подварка корня изнутри для разнотолщинных стыков DN ≥ 1000
+
+  // Подписанты и утверждение
+  approverTitle?: string;
+  approverName?: string;
+  contractorRepTitle?: string;
+  contractorRepName?: string;
+  pilRepTitle?: string;
+  pilRepName?: string;
+  customerSkRepTitle?: string;
+  customerSkRepName?: string;
+}
+
+export type WelderDocumentType = 'NAKS_CERT' | 'ADMISSION_SHEET' | 'OTHER';
+
+/**
+ * Метаданные прикреплённого скана документа сварщика (удостоверение НАКС, допускной лист и др.)
+ */
+export interface WelderDocumentMeta {
+  id: string;
+  welderId: string;
+  docType: WelderDocumentType;
+  documentRef?: string; // Привязка к № удостоверения НАКС или № допускного листа
+  title?: string;
+  originalFilename: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  sha256Hash: string;
+  notes?: string;
+  uploadedById?: string | null;
+  uploadedByName?: string;
+  createdAt?: string;
 }
 
 /**
@@ -387,21 +505,27 @@ export interface WelderProfile {
   isBrigade?: boolean; // Признак бригадного клейма
   brigadeMembers?: string[]; // Клейма сварщиков, входящих в бригаду
   fullName: string; // ФИО сварщика (или состав бригады)
+  birthDate?: string; // Дата рождения сварщика (YYYY-MM-DD)
+  qualificationGrade?: string; // Разряд сварщика (напр. 5 разряд)
+  weldingExperience?: string; // Стаж работы по сварке (п. 1.3 допускного листа, напр. «18 месяцев»)
   certNumber: string; // № основного удостоверения НАКС (для совместимости)
   certIssueDate?: string; // Дата выдачи удостоверения (YYYY-MM-DD / ДД.ММ.ГГ)
   certExpiryDate?: string; // Срок действия удостоверения (YYYY-MM-DD / ДД.ММ.ГГ)
+  lastWorkConfirmationDate?: string; // Стр. 4: дата последней отметки о работе (каждые 6 мес.)
   attestationArea?: string; // Область аттестации (способ сварки, группа сталей, Ø и S, НТД)
-  admissionSheetNumber?: string; // № допускного листа
-  admissionSheetDate?: string; // Дата допускного листа (YYYY-MM-DD / ДД.ММ.ГГ)
+  admissionSheetNumber?: string; // № основного / последнего допускного листа (для совместимости)
+  admissionSheetDate?: string; // Дата основного / последнего допускного листа (YYYY-MM-DD / ДД.ММ.ГГ)
+  admissionSheets?: WelderAdmissionSheet[]; // Полный перечень допускных листов (КСС) сварщика с областью распространения
+  documents?: WelderDocumentMeta[]; // Прикреплённые сканы документов (НАКС, допускные листы, прочее)
   allowedMethods: WeldingType[];
-  naksCerts?: WelderNaksCert[]; // Перечень удостоверений НАКС по отдельным способам сварки
+  naksCerts?: WelderNaksCert[]; // Перечень удостоверений НАКС (поддерживается несколько корочек на один способ: ОПО, ПАО «Газпром» и др.)
   crewForeman: string; // Ответственное лицо (мастер, прораб)
   // Аттестационные параметры НАКС (для автоматической валидации параметров стыка)
-  steelGroups?: string[]; // Группы свариваемых сталей (напр. ['М01', 'М03', 'М11'])
+  steelGroups?: string[]; // Группы свариваемых сталей (напр. ['М01', 'М03', 'М03+М01', 'М11'])
   minDiameterMm?: number; // Мин. аттестованный диаметр, мм
-  maxDiameterMm?: number; // Макс. аттестованный диаметр, мм
+  maxDiameterMm?: number; // Макс. аттестованный диаметр, мм (undefined = «и выше»)
   minWallThicknessMm?: number; // Мин. аттестованная толщина стенки, мм
-  maxWallThicknessMm?: number; // Макс. аттестованная толщина стенки, мм
+  maxWallThicknessMm?: number; // Макс. аттестованная толщина стенки, мм (undefined = «и выше»)
   recordStatus?: RecordStatus;
   createdById?: string | null;
 }
@@ -460,6 +584,9 @@ export interface WeldingMaterialCertificate {
   certificateNumber: string; // № сертификата качества
   incomingControlAct: string; // № акта входного контроля
   incomingControlDate: string; // Дата проведения входного контроля (YYYY-MM-DD / ДД.ММ.ГГ)
+  electrodeCoatingType?: string; // Тип покрытия электрода: Б, Р, РЦ, Ц, А, РА, РБ
+  isGazpromApproved?: boolean; // Включён в Реестр сварочных материалов ПАО «Газпром»
+  gazpromRegistryNumber?: string; // № свидетельства / записи в Реестре ПАО «Газпром»
   status: 'Допущен в производство' | 'На испытании';
   recordStatus?: RecordStatus;
   createdById?: string | null;

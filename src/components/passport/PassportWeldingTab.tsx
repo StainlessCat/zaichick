@@ -34,6 +34,7 @@ import {
   Select,
 } from '../ui';
 import { WelderStampCombobox } from './WelderStampCombobox';
+import { PassportWelderAdmissionSummary } from './PassportWelderAdmissionSummary';
 
 export const WELDING_TYPE_OPTIONS: WeldingType[] = [
   'РАД',
@@ -84,6 +85,7 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
   personalWelders,
   brigadeProfiles,
   archivedStationTemp,
+  selectedTechCard,
   weldingTypeValidation,
   preheatValidation,
   handleSelectTechCard,
@@ -240,7 +242,15 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
                     const firstStamp = prev.welderStamp.split(/[\s,]+/)[0];
                     const w1 = findWelderByStamp(personalWelders, firstStamp, false);
                     const newCert = w1
-                      ? getWelderCertForMethod(w1, newMethod).certNumber || prev.welderCertNumber
+                      ? getWelderCertForMethod(w1, newMethod, {
+                          ntd: selectedTechCard?.ntd,
+                          steelGroup: selectedTechCard?.steelGroup,
+                          elem1Material: prev.elem1Material,
+                          elem2Material: prev.elem2Material,
+                          diameterMm: prev.diameterMm,
+                          wallThickness: prev.wallThickness,
+                          weldingDate: prev.weldingDate,
+                        }).certNumber || prev.welderCertNumber
                       : prev.welderCertNumber;
                     return {
                       ...prev,
@@ -407,15 +417,38 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
               findWelderByStamp(brigadeProfiles, brigadeStamp, true),
             ].filter(Boolean) as WelderProfile[];
 
-            const expiredWelders = selectedProfiles.filter((wp) => {
-              const s = checkNaksCertStatus(wp.certExpiryDate, form.weldingDate);
-              return s.badgeVariant === 'expired';
-            });
+            const matchedMat = weldingMaterialsList.find(
+              (m) => m.brandAndDiameter === form.weldingMaterials
+            );
+            const effectiveJointKind = form.jointKind || selectedTechCard?.jointKind;
 
-            const expiringWelders = selectedProfiles.filter((wp) => {
-              const s = checkNaksCertStatus(wp.certExpiryDate, form.weldingDate);
-              return s.badgeVariant === 'expiring';
-            });
+            const certContext = {
+              ntd: selectedTechCard?.ntd,
+              steelGroup: selectedTechCard?.steelGroup,
+              elem1Material: form.elem1Material,
+              elem2Material: form.elem2Material,
+              diameterMm: form.diameterMm,
+              wallThickness: form.wallThickness,
+              weldingDate: form.weldingDate,
+              jointKind: effectiveJointKind,
+              electrodeCoatingType: matchedMat?.electrodeCoatingType,
+            };
+
+            const expiredWelders = selectedProfiles
+              .map((wp) => {
+                const certInfo = getWelderCertForMethod(wp, form.weldingType, certContext);
+                const status = checkNaksCertStatus(certInfo.expiryDate, form.weldingDate);
+                return { wp, certInfo, status };
+              })
+              .filter((x) => x.status.badgeVariant === 'expired');
+
+            const expiringWelders = selectedProfiles
+              .map((wp) => {
+                const certInfo = getWelderCertForMethod(wp, form.weldingType, certContext);
+                const status = checkNaksCertStatus(certInfo.expiryDate, form.weldingDate);
+                return { wp, certInfo, status };
+              })
+              .filter((x) => x.status.badgeVariant === 'expiring');
 
             if (expiredWelders.length > 0) {
               return (
@@ -425,8 +458,8 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
                     <span className="font-bold">Внимание! Истек срок аттестации НАКС на дату сварки:</span>{' '}
                     {expiredWelders
                       .map(
-                        (w) =>
-                          `${w.stamp} (${w.fullName}) — до ${formatDateDDMMYY(w.certExpiryDate)}`
+                        ({ wp, certInfo }) =>
+                          `${wp.stamp} (${wp.fullName}) — до ${formatDateDDMMYY(certInfo.expiryDate)}`
                       )
                       .join('; ')}
                     . Сварка просроченным специалистом является грубым нарушением НТД!
@@ -443,9 +476,9 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
                     <span className="font-bold">Предупреждение:</span> Срок аттестации НАКС сварщика{' '}
                     {expiringWelders
                       .map(
-                        (w) =>
-                          `${w.stamp} (${w.fullName}) истекает ${formatDateDDMMYY(
-                            w.certExpiryDate
+                        ({ wp, certInfo }) =>
+                          `${wp.stamp} (${wp.fullName}) истекает ${formatDateDDMMYY(
+                            certInfo.expiryDate
                           )}`
                       )
                       .join('; ')}
@@ -455,13 +488,19 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
               );
             }
 
-            // Проверка соответствия области аттестации НАКС параметрам стыка (диаметр, толщина, способ)
+            // Проверка соответствия области аттестации НАКС параметрам стыка (контур Газпром/ОПО, диаметр, толщина, сталь, вид шва, покрытие, 6 мес. стаж)
             const naksIssues = selectedProfiles.flatMap((wp) => {
               const res = validateWelderNaksAttestation(wp, {
                 diameterMm: form.diameterMm,
                 wallThickness: form.wallThickness,
-                steelGroup: form.elem1Material,
+                steelGroup: selectedTechCard?.steelGroup,
+                elem1Material: form.elem1Material,
+                elem2Material: form.elem2Material,
                 weldingType: form.weldingType,
+                ntd: selectedTechCard?.ntd,
+                weldingDate: form.weldingDate,
+                jointKind: effectiveJointKind,
+                electrodeCoatingType: matchedMat?.electrodeCoatingType,
               });
               return res.warnings.map((w) => `${wp.stamp} (${wp.fullName}): ${w}`);
             });
@@ -484,6 +523,19 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
 
             return null;
           })()}
+
+          <PassportWelderAdmissionSummary
+            form={form}
+            selectedProfiles={
+              [
+                findWelderByStamp(personalWelders, welder1Stamp, false),
+                findWelderByStamp(personalWelders, welder2Stamp, false),
+                findWelderByStamp(brigadeProfiles, brigadeStamp, true),
+              ].filter(Boolean) as WelderProfile[]
+            }
+            selectedTechCard={selectedTechCard}
+            weldingMaterialsList={weldingMaterialsList}
+          />
         </div>
 
         {/* Строка 3: Температура подогрева и Сварочные материалы */}

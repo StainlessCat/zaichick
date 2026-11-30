@@ -143,7 +143,10 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
           m.weldingMethod.toLowerCase().includes(q) ||
           m.batchNumber.toLowerCase().includes(q) ||
           m.certificateNumber.toLowerCase().includes(q) ||
-          m.incomingControlAct.toLowerCase().includes(q);
+          m.incomingControlAct.toLowerCase().includes(q) ||
+          (m.electrodeCoatingType || '').toLowerCase().includes(q) ||
+          (m.gazpromRegistryNumber || '').toLowerCase().includes(q) ||
+          (m.isGazpromApproved && 'газпром'.includes(q));
         if (!matches) return false;
       }
       return true;
@@ -231,6 +234,11 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
       batchNumber: matForm.batchNumber.trim(),
       certificateNumber: matForm.certificateNumber.trim(),
       incomingControlAct: matForm.incomingControlAct.trim(),
+      electrodeCoatingType: matForm.electrodeCoatingType?.trim() || undefined,
+      isGazpromApproved: Boolean(
+        matForm.isGazpromApproved || matForm.gazpromRegistryNumber?.trim()
+      ),
+      gazpromRegistryNumber: matForm.gazpromRegistryNumber?.trim() || undefined,
     };
 
     setIsSaving(true);
@@ -532,9 +540,37 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                           width: getMaterialColWidth('brandAndDiameter'),
                           minWidth: getMaterialColWidth('brandAndDiameter'),
                         }}
-                        className="py-2.5 px-3 font-mono font-bold text-[#1e3799]"
+                        className="py-2.5 px-3"
                       >
-                        {m.brandAndDiameter}
+                        <div className="font-mono font-bold text-[#1e3799]">
+                          {m.brandAndDiameter}
+                        </div>
+                        {(m.electrodeCoatingType || m.isGazpromApproved || m.gazpromRegistryNumber) && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            {m.electrodeCoatingType && (
+                              <span className="inline-flex items-center px-1.5 py-0.25 rounded bg-slate-100 text-slate-700 border border-slate-300 font-mono text-[10px] font-semibold">
+                                Покрытие {m.electrodeCoatingType}
+                              </span>
+                            )}
+                            {(m.isGazpromApproved || m.gazpromRegistryNumber) && (
+                              <span
+                                title={
+                                  m.gazpromRegistryNumber
+                                    ? `Реестр ПАО «Газпром»: ${m.gazpromRegistryNumber}`
+                                    : 'Включён в Реестр сварочных материалов ПАО «Газпром»'
+                                }
+                                className="inline-flex items-center gap-1 px-1.5 py-0.25 rounded bg-sky-50 text-[#1e3799] border border-sky-200 text-[10px] font-semibold"
+                              >
+                                <ShieldCheck className="w-2.5 h-2.5 shrink-0" />
+                                <span>
+                                  {m.gazpromRegistryNumber
+                                    ? `Газпром · ${m.gazpromRegistryNumber}`
+                                    : 'Реестр Газпром'}
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td
                         style={{

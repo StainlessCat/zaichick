@@ -36,6 +36,7 @@ from app.models.welding_tech import (
     TechCard,
     TechCardPreheatRule,
     Welder,
+    WelderDocument,
     WelderNaksCert,
     WeldingMaterial,
 )
@@ -79,6 +80,7 @@ __all__ = [
     "WeatherStationAlias",
     "WeldJoint",
     "Welder",
+    "WelderDocument",
     "WelderNaksCert",
     "WeldingMaterial",
     "WeldingMaterialStatusEnum",

@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import (
     ElementCombinationEnum,
@@ -14,6 +14,84 @@ from app.models.enums import (
     WeldingMaterialTypeEnum,
     WeldingTypeEnum,
 )
+
+
+class NaksOpoGroupScope(BaseModel):
+    group: str = Field(min_length=1, max_length=32)
+    points: list[str] = Field(default_factory=list)
+
+
+class NaksMaterialScope(BaseModel):
+    steel_group: str = Field(min_length=1, max_length=64)
+    min_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    min_diameter_mm: float | None = Field(default=None, ge=0.0)
+    max_diameter_mm: float | None = Field(default=None, ge=0.0)
+
+
+class AdmissionSheetKssControl(BaseModel):
+    kss_stamp: str = Field(min_length=1, max_length=64)
+    vik_result: str | None = Field(default=None, max_length=255)
+    rk_result: str | None = Field(default=None, max_length=255)
+    uzk_result: str | None = Field(default=None, max_length=255)
+
+
+class WelderAdmissionSheet(BaseModel):
+    id: str = Field(min_length=1, max_length=128)
+    number: str = Field(min_length=1, max_length=128)
+    date: date | None = None
+    object_name: str | None = Field(default=None, max_length=512)
+    naks_cert_number: str | None = Field(default=None, max_length=128)
+
+    # Раздел 2: Данные о сварке КСС
+    welding_type: WeldingTypeEnum = WeldingTypeEnum.RD
+    ntd_and_tech_cards: str | None = Field(default=None, max_length=1024)
+    kss_stamps: str | None = Field(default=None, max_length=255)
+    kss_material_grade: str | None = Field(default=None, max_length=255)
+    kss_detail_type: str | None = Field(default=None, max_length=64)
+    kss_seam_type: str | None = Field(default=None, max_length=32)
+    kss_weld_layers: str | None = Field(default=None, max_length=64)
+    kss_diameter_mm: float | None = Field(default=None, ge=0.0)
+    kss_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    kss_joint_type: str | None = Field(default=None, max_length=128)
+    kss_position: str | None = Field(default=None, max_length=64)
+    kss_equipment: str | None = Field(default=None, max_length=255)
+    kss_electrodes: str | None = Field(default=None, max_length=255)
+    kss_filler_wire: str | None = Field(default=None, max_length=255)
+    kss_shielding_gas: str | None = Field(default=None, max_length=255)
+    kss_notes: str | None = Field(default=None, max_length=512)
+
+    # Раздел 3: Контроль качества КСС
+    control_ntd: str | None = Field(default=None, max_length=255)
+    control_results: list[AdmissionSheetKssControl] = Field(default_factory=list)
+
+    # Раздел 4: Область распространения КСС
+    scope_welding_type: WeldingTypeEnum | None = None
+    scope_element_combinations: list[str] | None = None
+    scope_seam_types: list[str] | None = None
+    scope_weld_layers: list[str] | None = None
+    scope_steel_groups: list[str] | None = None
+    scope_materials_text: str | None = Field(default=None, max_length=512)
+    scope_electrode_coatings: list[str] | None = None
+    scope_min_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    scope_max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    scope_min_diameter_mm: float | None = Field(default=None, ge=0.0)
+    scope_max_diameter_mm: float | None = Field(default=None, ge=0.0)
+    scope_positions: list[str] | None = None
+    scope_joint_root_types: list[str] | None = None
+    scope_equipment_text: str | None = Field(default=None, max_length=512)
+    max_wall_thickness_ratio: float | None = Field(default=2.0, ge=1.0)
+    require_inner_root_backweld_dn1000: bool = True
+
+    # Подписанты и утверждение
+    approver_title: str | None = Field(default=None, max_length=255)
+    approver_name: str | None = Field(default=None, max_length=255)
+    contractor_rep_title: str | None = Field(default=None, max_length=255)
+    contractor_rep_name: str | None = Field(default=None, max_length=255)
+    pil_rep_title: str | None = Field(default=None, max_length=255)
+    pil_rep_name: str | None = Field(default=None, max_length=255)
+    customer_sk_rep_title: str | None = Field(default=None, max_length=255)
+    customer_sk_rep_name: str | None = Field(default=None, max_length=255)
 
 
 class WelderNaksCertIn(BaseModel):
@@ -28,6 +106,32 @@ class WelderNaksCertIn(BaseModel):
     min_wall_thickness_mm: float | None = None
     max_wall_thickness_mm: float | None = None
     steel_groups: list[str] | None = None
+    is_gazprom_attested: bool = False
+    opo_groups: list[NaksOpoGroupScope] | None = None
+    material_scopes: list[NaksMaterialScope] | None = None
+    last_work_confirmation_date: date | None = None
+    seam_types: list[str] | None = None
+    detail_types: list[str] | None = None
+    joint_root_types: list[str] | None = None
+    welding_positions: list[str] | None = None
+    electrode_coating_types: list[str] | None = None
+    protocol_number: str | None = Field(default=None, max_length=128)
+    protocol_date: date | None = None
+    attestation_center: str | None = Field(default=None, max_length=255)
+    naks_check_url: str | None = Field(default=None, max_length=512)
+
+    @field_validator("naks_check_url")
+    @classmethod
+    def _validate_naks_check_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        lower = cleaned.lower()
+        if not (lower.startswith("https://") or lower.startswith("http://")):
+            raise ValueError("Ссылка проверки НАКС должна начинаться с https:// или http://")
+        return cleaned
 
 
 class WelderNaksCertOut(WelderNaksCertIn):
@@ -36,18 +140,43 @@ class WelderNaksCertOut(WelderNaksCertIn):
     welder_id: uuid.UUID
 
 
+WelderDocumentType = Literal["NAKS_CERT", "ADMISSION_SHEET", "OTHER"]
+
+
+class WelderDocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    welder_id: uuid.UUID
+    doc_type: WelderDocumentType
+    document_ref: str | None = None
+    title: str | None = None
+    original_filename: str
+    mime_type: str
+    file_size_bytes: int
+    sha256_hash: str
+    notes: str | None = None
+    uploaded_by_id: uuid.UUID | None = None
+    uploaded_by_name: str | None = None
+    created_at: datetime | None = None
+
+
 class WelderCreate(BaseModel):
     legacy_id: str | None = None
     stamp: str = Field(min_length=1, max_length=64)
     is_brigade: bool = False
     brigade_members: list[str] | None = None
     full_name: str = Field(min_length=1, max_length=255)
+    birth_date: date | None = None
+    qualification_grade: str | None = Field(default=None, max_length=64)
+    welding_experience: str | None = Field(default=None, max_length=128)
     cert_number: str = ""
     cert_issue_date: date | None = None
     cert_expiry_date: date | None = None
+    last_work_confirmation_date: date | None = None
     attestation_area: str | None = None
     admission_sheet_number: str | None = None
     admission_sheet_date: date | None = None
+    admission_sheets: list[WelderAdmissionSheet] | None = None
     allowed_methods: list[str] = Field(default_factory=list)
     crew_foreman: str = ""
     steel_groups: list[str] | None = None
@@ -65,12 +194,17 @@ class WelderUpdate(BaseModel):
     is_brigade: bool | None = None
     brigade_members: list[str] | None = None
     full_name: str | None = None
+    birth_date: date | None = None
+    qualification_grade: str | None = Field(default=None, max_length=64)
+    welding_experience: str | None = Field(default=None, max_length=128)
     cert_number: str | None = None
     cert_issue_date: date | None = None
     cert_expiry_date: date | None = None
+    last_work_confirmation_date: date | None = None
     attestation_area: str | None = None
     admission_sheet_number: str | None = None
     admission_sheet_date: date | None = None
+    admission_sheets: list[WelderAdmissionSheet] | None = None
     allowed_methods: list[str] | None = None
     crew_foreman: str | None = None
     steel_groups: list[str] | None = None
@@ -90,12 +224,17 @@ class WelderOut(BaseModel):
     is_brigade: bool
     brigade_members: list[str] | None = None
     full_name: str
+    birth_date: date | None = None
+    qualification_grade: str | None = None
+    welding_experience: str | None = None
     cert_number: str
     cert_issue_date: date | None = None
     cert_expiry_date: date | None = None
+    last_work_confirmation_date: date | None = None
     attestation_area: str | None = None
     admission_sheet_number: str | None = None
     admission_sheet_date: date | None = None
+    admission_sheets: list[WelderAdmissionSheet] | None = None
     allowed_methods: list[str] = Field(default_factory=list)
     crew_foreman: str
     steel_groups: list[str] | None = None
@@ -108,6 +247,7 @@ class WelderOut(BaseModel):
     created_by_id: uuid.UUID | None = None
     version: int
     naks_certs: list[WelderNaksCertOut] = Field(default_factory=list)
+    documents: list[WelderDocumentOut] = Field(default_factory=list)
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -211,6 +351,9 @@ class WeldingMaterialCreate(BaseModel):
     certificate_number: str = ""
     incoming_control_act: str = ""
     incoming_control_date: date | None = None
+    electrode_coating_type: str | None = Field(default=None, max_length=16)
+    is_gazprom_approved: bool = False
+    gazprom_registry_number: str | None = Field(default=None, max_length=128)
     status: WeldingMaterialStatusEnum = WeldingMaterialStatusEnum.ADMITTED
     sort_order: int = 0
 
@@ -224,6 +367,9 @@ class WeldingMaterialUpdate(BaseModel):
     certificate_number: str | None = None
     incoming_control_act: str | None = None
     incoming_control_date: date | None = None
+    electrode_coating_type: str | None = Field(default=None, max_length=16)
+    is_gazprom_approved: bool | None = None
+    gazprom_registry_number: str | None = Field(default=None, max_length=128)
     status: WeldingMaterialStatusEnum | None = None
     sort_order: int | None = None
 
@@ -239,6 +385,9 @@ class WeldingMaterialOut(BaseModel):
     certificate_number: str
     incoming_control_act: str
     incoming_control_date: date | None = None
+    electrode_coating_type: str | None = None
+    is_gazprom_approved: bool = False
+    gazprom_registry_number: str | None = None
     status: WeldingMaterialStatusEnum
     sort_order: int
     record_status: RecordStatusEnum = RecordStatusEnum.DRAFT

@@ -11,12 +11,13 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
     func,
 )
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -45,13 +46,18 @@ class Welder(Base):
     is_brigade: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     brigade_members: Mapped[list[str] | None] = mapped_column(ARRAY(String(64)), nullable=True)
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    qualification_grade: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    welding_experience: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
     cert_number: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     cert_issue_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     cert_expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_work_confirmation_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     attestation_area: Mapped[str | None] = mapped_column(Text, nullable=True)
     admission_sheet_number: Mapped[str | None] = mapped_column(String(128), nullable=True)
     admission_sheet_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    admission_sheets: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
 
     allowed_methods: Mapped[list[str]] = mapped_column(
         ARRAY(String(32)), nullable=False, default=list
@@ -90,6 +96,48 @@ class Welder(Base):
     naks_certs: Mapped[list[WelderNaksCert]] = relationship(
         back_populates="welder", cascade="all, delete-orphan"
     )
+    documents: Mapped[list[WelderDocument]] = relationship(
+        back_populates="welder",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="WelderDocument.created_at.desc()",
+    )
+
+
+class WelderDocument(Base):
+    """Binary scan attachment (NAKS certificate, admission sheet, or other document) linked to a Welder."""
+
+    __tablename__ = "welder_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    welder_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("welders.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    doc_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    document_ref: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    title: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(128), nullable=False)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    file_data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    uploaded_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    uploaded_by_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    welder: Mapped[Welder] = relationship(back_populates="documents")
 
 
 class WelderNaksCert(Base):
@@ -119,6 +167,19 @@ class WelderNaksCert(Base):
     min_wall_thickness_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     max_wall_thickness_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     steel_groups: Mapped[list[str] | None] = mapped_column(ARRAY(String(32)), nullable=True)
+    is_gazprom_attested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    opo_groups: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
+    material_scopes: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
+    last_work_confirmation_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    seam_types: Mapped[list[str] | None] = mapped_column(ARRAY(String(16)), nullable=True)
+    detail_types: Mapped[list[str] | None] = mapped_column(ARRAY(String(16)), nullable=True)
+    joint_root_types: Mapped[list[str] | None] = mapped_column(ARRAY(String(32)), nullable=True)
+    welding_positions: Mapped[list[str] | None] = mapped_column(ARRAY(String(16)), nullable=True)
+    electrode_coating_types: Mapped[list[str] | None] = mapped_column(ARRAY(String(16)), nullable=True)
+    protocol_number: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    protocol_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    attestation_center: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    naks_check_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
 
     welder: Mapped[Welder] = relationship(back_populates="naks_certs")
 
@@ -232,6 +293,9 @@ class WeldingMaterial(Base):
     certificate_number: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     incoming_control_act: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     incoming_control_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    electrode_coating_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    is_gazprom_approved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    gazprom_registry_number: Mapped[str | None] = mapped_column(String(128), nullable=True)
     status: Mapped[WeldingMaterialStatusEnum] = mapped_column(
         pg_enum(WeldingMaterialStatusEnum, "welding_material_status_enum"),
         nullable=False,

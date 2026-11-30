@@ -22,6 +22,7 @@ from app.models.user import User
 from app.models.welding_tech import (
     Inspector,
     Welder,
+    WelderDocument,
     WelderNaksCert,
     WeldingMaterial,
 )
@@ -65,7 +66,10 @@ async def list_welders(
     _: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> PaginatedResponse[WelderOut]:
-    stmt = select(Welder).options(selectinload(Welder.naks_certs))
+    stmt = select(Welder).options(
+        selectinload(Welder.naks_certs),
+        selectinload(Welder.documents).defer(WelderDocument.file_data),
+    )
     if search:
         pat = f"%{search.strip()}%"
         stmt = stmt.where(
@@ -137,12 +141,25 @@ async def create_welder(
         is_brigade=payload.is_brigade,
         brigade_members=list(payload.brigade_members) if payload.brigade_members is not None else None,
         full_name=payload.full_name.strip(),
+        birth_date=payload.birth_date,
+        qualification_grade=(
+            payload.qualification_grade.strip() if payload.qualification_grade else None
+        ),
+        welding_experience=(
+            payload.welding_experience.strip() if payload.welding_experience else None
+        ),
         cert_number=payload.cert_number.strip(),
         cert_issue_date=payload.cert_issue_date,
         cert_expiry_date=payload.cert_expiry_date,
+        last_work_confirmation_date=payload.last_work_confirmation_date,
         attestation_area=payload.attestation_area,
         admission_sheet_number=payload.admission_sheet_number,
         admission_sheet_date=payload.admission_sheet_date,
+        admission_sheets=(
+            [s.model_dump(mode="json") for s in payload.admission_sheets]
+            if payload.admission_sheets is not None
+            else None
+        ),
         allowed_methods=list(payload.allowed_methods),
         crew_foreman=payload.crew_foreman.strip(),
         steel_groups=list(payload.steel_groups) if payload.steel_groups is not None else None,
@@ -172,9 +189,27 @@ async def create_welder(
             min_wall_thickness_mm=c.min_wall_thickness_mm,
             max_wall_thickness_mm=c.max_wall_thickness_mm,
             steel_groups=list(c.steel_groups) if c.steel_groups is not None else None,
+            is_gazprom_attested=bool(c.is_gazprom_attested),
+            opo_groups=[g.model_dump() for g in c.opo_groups] if c.opo_groups is not None else None,
+            material_scopes=[m.model_dump() for m in c.material_scopes]
+            if c.material_scopes is not None
+            else None,
+            last_work_confirmation_date=c.last_work_confirmation_date,
+            seam_types=list(c.seam_types) if c.seam_types is not None else None,
+            detail_types=list(c.detail_types) if c.detail_types is not None else None,
+            joint_root_types=list(c.joint_root_types) if c.joint_root_types is not None else None,
+            welding_positions=list(c.welding_positions) if c.welding_positions is not None else None,
+            electrode_coating_types=(
+                list(c.electrode_coating_types) if c.electrode_coating_types is not None else None
+            ),
+            protocol_number=c.protocol_number.strip() if c.protocol_number else None,
+            protocol_date=c.protocol_date,
+            attestation_center=c.attestation_center.strip() if c.attestation_center else None,
+            naks_check_url=c.naks_check_url.strip() if c.naks_check_url else None,
         )
         for c in payload.naks_certs
     ]
+    welder.documents = []
     session.add(welder)
     await session.flush()
 
@@ -211,7 +246,12 @@ async def update_welder(
 ) -> WelderOut:
     welder = (
         await session.execute(
-            select(Welder).options(selectinload(Welder.naks_certs)).where(Welder.id == welder_id)
+            select(Welder)
+            .options(
+                selectinload(Welder.naks_certs),
+                selectinload(Welder.documents).defer(WelderDocument.file_data),
+            )
+            .where(Welder.id == welder_id)
         )
     ).scalar_one_or_none()
     if welder is None:
@@ -256,7 +296,9 @@ async def update_welder(
 
     old_snap = orm_snapshot(welder, WelderOut)
 
-    apply_patch_fields(welder, patch_data, skip={"naks_certs"})
+    apply_patch_fields(welder, patch_data, skip={"naks_certs", "admission_sheets"})
+    if payload.admission_sheets is not None:
+        welder.admission_sheets = [s.model_dump(mode="json") for s in payload.admission_sheets]
     if payload.naks_certs is not None:
         welder.naks_certs = [
             WelderNaksCert(
@@ -273,6 +315,27 @@ async def update_welder(
                 min_wall_thickness_mm=c.min_wall_thickness_mm,
                 max_wall_thickness_mm=c.max_wall_thickness_mm,
                 steel_groups=list(c.steel_groups) if c.steel_groups is not None else None,
+                is_gazprom_attested=bool(c.is_gazprom_attested),
+                opo_groups=[g.model_dump() for g in c.opo_groups]
+                if c.opo_groups is not None
+                else None,
+                material_scopes=[m.model_dump() for m in c.material_scopes]
+                if c.material_scopes is not None
+                else None,
+                last_work_confirmation_date=c.last_work_confirmation_date,
+                seam_types=list(c.seam_types) if c.seam_types is not None else None,
+                detail_types=list(c.detail_types) if c.detail_types is not None else None,
+                joint_root_types=list(c.joint_root_types) if c.joint_root_types is not None else None,
+                welding_positions=list(c.welding_positions) if c.welding_positions is not None else None,
+                electrode_coating_types=(
+                    list(c.electrode_coating_types)
+                    if c.electrode_coating_types is not None
+                    else None
+                ),
+                protocol_number=c.protocol_number.strip() if c.protocol_number else None,
+                protocol_date=c.protocol_date,
+                attestation_center=c.attestation_center.strip() if c.attestation_center else None,
+                naks_check_url=c.naks_check_url.strip() if c.naks_check_url else None,
             )
             for c in payload.naks_certs
         ]
@@ -422,6 +485,13 @@ async def create_material(
         certificate_number=payload.certificate_number.strip(),
         incoming_control_act=payload.incoming_control_act.strip(),
         incoming_control_date=payload.incoming_control_date,
+        electrode_coating_type=(
+            payload.electrode_coating_type.strip() if payload.electrode_coating_type else None
+        ),
+        is_gazprom_approved=bool(payload.is_gazprom_approved),
+        gazprom_registry_number=(
+            payload.gazprom_registry_number.strip() if payload.gazprom_registry_number else None
+        ),
         status=payload.status,
         sort_order=payload.sort_order,
         record_status=RecordStatusEnum.DRAFT,

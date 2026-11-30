@@ -7,6 +7,9 @@ import type {
   LrvElementCategory,
   ProjectLineItem,
   TechCardItem,
+  WelderAdmissionSheet,
+  WelderDocumentMeta,
+  WelderDocumentType,
   WelderNaksCert,
   WelderProfile,
   WeldingMaterialCertificate,
@@ -269,10 +272,207 @@ export function mapLrvToUpdatePayload(item: LRVItem): Record<string, unknown> {
   };
 }
 
+function mapAdmissionSheetDto(raw: unknown, idx: number): WelderAdmissionSheet {
+  const s = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const ctrlRaw = Array.isArray(s.control_results)
+    ? s.control_results
+    : Array.isArray(s.controlResults)
+      ? s.controlResults
+      : [];
+  const strArr = (a: unknown, b: unknown): string[] | undefined => {
+    const arr = Array.isArray(a) ? a : Array.isArray(b) ? b : null;
+    return arr ? arr.map(String).filter(Boolean) : undefined;
+  };
+  const numOpt = (a: unknown, b: unknown): number | undefined => {
+    const v = a != null ? a : b;
+    if (v == null || v === '') return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
+  const strOpt = (a: unknown, b: unknown): string | undefined => {
+    const v = a != null ? a : b;
+    return v ? String(v) : undefined;
+  };
+
+  return {
+    id: String(s.id || `dl-${idx + 1}`),
+    number: String(s.number || ''),
+    date: strOpt(s.date, undefined),
+    objectName: strOpt(s.object_name, s.objectName),
+    naksCertNumber: strOpt(s.naks_cert_number, s.naksCertNumber),
+    weldingType: String(s.welding_type || s.weldingType || 'РД') as WeldingType,
+    ntdAndTechCards: strOpt(s.ntd_and_tech_cards, s.ntdAndTechCards),
+    kssStamps: strOpt(s.kss_stamps, s.kssStamps),
+    kssMaterialGrade: strOpt(s.kss_material_grade, s.kssMaterialGrade),
+    kssDetailType: strOpt(s.kss_detail_type, s.kssDetailType),
+    kssSeamType: strOpt(s.kss_seam_type, s.kssSeamType),
+    kssWeldLayers: strOpt(s.kss_weld_layers, s.kssWeldLayers),
+    kssDiameterMm: numOpt(s.kss_diameter_mm, s.kssDiameterMm),
+    kssWallThicknessMm: numOpt(s.kss_wall_thickness_mm, s.kssWallThicknessMm),
+    kssJointType: strOpt(s.kss_joint_type, s.kssJointType),
+    kssPosition: strOpt(s.kss_position, s.kssPosition),
+    kssEquipment: strOpt(s.kss_equipment, s.kssEquipment),
+    kssElectrodes: strOpt(s.kss_electrodes, s.kssElectrodes),
+    kssFillerWire: strOpt(s.kss_filler_wire, s.kssFillerWire),
+    kssShieldingGas: strOpt(s.kss_shielding_gas, s.kssShieldingGas),
+    kssNotes: strOpt(s.kss_notes, s.kssNotes),
+    controlNtd: strOpt(s.control_ntd, s.controlNtd),
+    controlResults: ctrlRaw.map((entry) => {
+      const r = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+      return {
+        kssStamp: String(r.kss_stamp || r.kssStamp || ''),
+        vikResult: strOpt(r.vik_result, r.vikResult),
+        rkResult: strOpt(r.rk_result, r.rkResult),
+        uzkResult: strOpt(r.uzk_result, r.uzkResult),
+      };
+    }),
+    scopeWeldingType: (s.scope_welding_type || s.scopeWeldingType)
+      ? (String(s.scope_welding_type || s.scopeWeldingType) as WeldingType)
+      : undefined,
+    scopeElementCombinations: strArr(s.scope_element_combinations, s.scopeElementCombinations),
+    scopeSeamTypes: strArr(s.scope_seam_types, s.scopeSeamTypes),
+    scopeWeldLayers: strArr(s.scope_weld_layers, s.scopeWeldLayers),
+    scopeSteelGroups: strArr(s.scope_steel_groups, s.scopeSteelGroups),
+    scopeMaterialsText: strOpt(s.scope_materials_text, s.scopeMaterialsText),
+    scopeElectrodeCoatings: strArr(s.scope_electrode_coatings, s.scopeElectrodeCoatings),
+    scopeMinWallThicknessMm: numOpt(s.scope_min_wall_thickness_mm, s.scopeMinWallThicknessMm),
+    scopeMaxWallThicknessMm: numOpt(s.scope_max_wall_thickness_mm, s.scopeMaxWallThicknessMm),
+    scopeMinDiameterMm: numOpt(s.scope_min_diameter_mm, s.scopeMinDiameterMm),
+    scopeMaxDiameterMm: numOpt(s.scope_max_diameter_mm, s.scopeMaxDiameterMm),
+    scopePositions: strArr(s.scope_positions, s.scopePositions),
+    scopeJointRootTypes: strArr(s.scope_joint_root_types, s.scopeJointRootTypes),
+    scopeEquipmentText: strOpt(s.scope_equipment_text, s.scopeEquipmentText),
+    maxWallThicknessRatio: numOpt(s.max_wall_thickness_ratio, s.maxWallThicknessRatio),
+    requireInnerRootBackweldDn1000:
+      s.require_inner_root_backweld_dn1000 != null
+        ? Boolean(s.require_inner_root_backweld_dn1000)
+        : s.requireInnerRootBackweldDn1000 != null
+          ? Boolean(s.requireInnerRootBackweldDn1000)
+          : true,
+    approverTitle: strOpt(s.approver_title, s.approverTitle),
+    approverName: strOpt(s.approver_name, s.approverName),
+    contractorRepTitle: strOpt(s.contractor_rep_title, s.contractorRepTitle),
+    contractorRepName: strOpt(s.contractor_rep_name, s.contractorRepName),
+    pilRepTitle: strOpt(s.pil_rep_title, s.pilRepTitle),
+    pilRepName: strOpt(s.pil_rep_name, s.pilRepName),
+    customerSkRepTitle: strOpt(s.customer_sk_rep_title, s.customerSkRepTitle),
+    customerSkRepName: strOpt(s.customer_sk_rep_name, s.customerSkRepName),
+  };
+}
+
+function mapAdmissionSheetToPayload(s: WelderAdmissionSheet): Record<string, unknown> {
+  return {
+    id: s.id,
+    number: s.number,
+    date: asIsoDateOrNull(s.date),
+    object_name: asNullableStr(s.objectName),
+    naks_cert_number: asNullableStr(s.naksCertNumber),
+    welding_type: s.weldingType || 'РД',
+    ntd_and_tech_cards: asNullableStr(s.ntdAndTechCards),
+    kss_stamps: asNullableStr(s.kssStamps),
+    kss_material_grade: asNullableStr(s.kssMaterialGrade),
+    kss_detail_type: asNullableStr(s.kssDetailType),
+    kss_seam_type: asNullableStr(s.kssSeamType),
+    kss_weld_layers: asNullableStr(s.kssWeldLayers),
+    kss_diameter_mm: s.kssDiameterMm ?? null,
+    kss_wall_thickness_mm: s.kssWallThicknessMm ?? null,
+    kss_joint_type: asNullableStr(s.kssJointType),
+    kss_position: asNullableStr(s.kssPosition),
+    kss_equipment: asNullableStr(s.kssEquipment),
+    kss_electrodes: asNullableStr(s.kssElectrodes),
+    kss_filler_wire: asNullableStr(s.kssFillerWire),
+    kss_shielding_gas: asNullableStr(s.kssShieldingGas),
+    kss_notes: asNullableStr(s.kssNotes),
+    control_ntd: asNullableStr(s.controlNtd),
+    control_results: (s.controlResults || [])
+      .filter((r) => Boolean(r.kssStamp && r.kssStamp.trim()))
+      .map((r) => ({
+        kss_stamp: r.kssStamp.trim(),
+        vik_result: asNullableStr(r.vikResult),
+        rk_result: asNullableStr(r.rkResult),
+        uzk_result: asNullableStr(r.uzkResult),
+      })),
+    scope_welding_type: s.scopeWeldingType || s.weldingType || 'РД',
+    scope_element_combinations:
+      s.scopeElementCombinations && s.scopeElementCombinations.length > 0
+        ? s.scopeElementCombinations
+        : null,
+    scope_seam_types:
+      s.scopeSeamTypes && s.scopeSeamTypes.length > 0 ? s.scopeSeamTypes : null,
+    scope_weld_layers:
+      s.scopeWeldLayers && s.scopeWeldLayers.length > 0 ? s.scopeWeldLayers : null,
+    scope_steel_groups:
+      s.scopeSteelGroups && s.scopeSteelGroups.length > 0 ? s.scopeSteelGroups : null,
+    scope_materials_text: asNullableStr(s.scopeMaterialsText),
+    scope_electrode_coatings:
+      s.scopeElectrodeCoatings && s.scopeElectrodeCoatings.length > 0
+        ? s.scopeElectrodeCoatings
+        : null,
+    scope_min_wall_thickness_mm: s.scopeMinWallThicknessMm ?? null,
+    scope_max_wall_thickness_mm: s.scopeMaxWallThicknessMm ?? null,
+    scope_min_diameter_mm: s.scopeMinDiameterMm ?? null,
+    scope_max_diameter_mm: s.scopeMaxDiameterMm ?? null,
+    scope_positions:
+      s.scopePositions && s.scopePositions.length > 0 ? s.scopePositions : null,
+    scope_joint_root_types:
+      s.scopeJointRootTypes && s.scopeJointRootTypes.length > 0
+        ? s.scopeJointRootTypes
+        : null,
+    scope_equipment_text: asNullableStr(s.scopeEquipmentText),
+    max_wall_thickness_ratio: s.maxWallThicknessRatio ?? 2.0,
+    require_inner_root_backweld_dn1000: s.requireInnerRootBackweldDn1000 ?? true,
+    approver_title: asNullableStr(s.approverTitle),
+    approver_name: asNullableStr(s.approverName),
+    contractor_rep_title: asNullableStr(s.contractorRepTitle),
+    contractor_rep_name: asNullableStr(s.contractorRepName),
+    pil_rep_title: asNullableStr(s.pilRepTitle),
+    pil_rep_name: asNullableStr(s.pilRepName),
+    customer_sk_rep_title: asNullableStr(s.customerSkRepTitle),
+    customer_sk_rep_name: asNullableStr(s.customerSkRepName),
+  };
+}
+
+export function mapWelderDocumentDto(
+  dto: Record<string, unknown>
+): WelderDocumentMeta {
+  const rawType = String(dto.doc_type || dto.docType || 'OTHER').toUpperCase();
+  const docType: WelderDocumentType =
+    rawType === 'NAKS_CERT' || rawType === 'ADMISSION_SHEET' ? rawType : 'OTHER';
+  return {
+    id: String(dto.id || ''),
+    welderId: String(dto.welder_id || dto.welderId || ''),
+    docType,
+    documentRef: dto.document_ref
+      ? String(dto.document_ref)
+      : dto.documentRef
+        ? String(dto.documentRef)
+        : undefined,
+    title: dto.title ? String(dto.title) : undefined,
+    originalFilename: String(dto.original_filename || dto.originalFilename || 'scan'),
+    mimeType: String(dto.mime_type || dto.mimeType || 'application/octet-stream'),
+    fileSizeBytes: Number(dto.file_size_bytes ?? dto.fileSizeBytes ?? 0),
+    sha256Hash: String(dto.sha256_hash || dto.sha256Hash || ''),
+    notes: dto.notes ? String(dto.notes) : undefined,
+    uploadedById: dto.uploaded_by_id ? String(dto.uploaded_by_id) : null,
+    uploadedByName: dto.uploaded_by_name
+      ? String(dto.uploaded_by_name)
+      : dto.uploadedByName
+        ? String(dto.uploadedByName)
+        : undefined,
+    createdAt: dto.created_at
+      ? String(dto.created_at)
+      : dto.createdAt
+        ? String(dto.createdAt)
+        : undefined,
+  };
+}
+
 export function mapWelderDto(dto: Record<string, unknown>): WelderProfile {
   const certsRaw = Array.isArray(dto.naks_certs) ? dto.naks_certs : [];
   const naksCerts: WelderNaksCert[] = certsRaw.map((c) => {
     const rec = c as Record<string, unknown>;
+    const rawOpo = Array.isArray(rec.opo_groups) ? rec.opo_groups : undefined;
+    const rawScopes = Array.isArray(rec.material_scopes) ? rec.material_scopes : undefined;
     return {
       weldingType: String(rec.welding_type || 'РД') as WeldingType,
       certNumber: String(rec.cert_number || ''),
@@ -291,6 +491,66 @@ export function mapWelderDto(dto: Record<string, unknown>): WelderProfile {
       maxWallThicknessMm:
         rec.max_wall_thickness_mm != null ? Number(rec.max_wall_thickness_mm) : undefined,
       steelGroups: Array.isArray(rec.steel_groups) ? rec.steel_groups.map(String) : undefined,
+      isGazpromAttested: Boolean(rec.is_gazprom_attested),
+      opoGroups: rawOpo
+        ? rawOpo.map((g) => {
+            const gr = g as Record<string, unknown>;
+            return {
+              group: String(gr.group || ''),
+              points: Array.isArray(gr.points) ? gr.points.map(String) : [],
+            };
+          })
+        : undefined,
+      materialScopes: rawScopes
+        ? rawScopes.map((ms) => {
+            const mr = ms as Record<string, unknown>;
+            return {
+              steelGroup: String(mr.steel_group || mr.steelGroup || ''),
+              minWallThicknessMm:
+                mr.min_wall_thickness_mm != null
+                  ? Number(mr.min_wall_thickness_mm)
+                  : mr.minWallThicknessMm != null
+                    ? Number(mr.minWallThicknessMm)
+                    : undefined,
+              maxWallThicknessMm:
+                mr.max_wall_thickness_mm != null
+                  ? Number(mr.max_wall_thickness_mm)
+                  : mr.maxWallThicknessMm != null
+                    ? Number(mr.maxWallThicknessMm)
+                    : undefined,
+              minDiameterMm:
+                mr.min_diameter_mm != null
+                  ? Number(mr.min_diameter_mm)
+                  : mr.minDiameterMm != null
+                    ? Number(mr.minDiameterMm)
+                    : undefined,
+              maxDiameterMm:
+                mr.max_diameter_mm != null
+                  ? Number(mr.max_diameter_mm)
+                  : mr.maxDiameterMm != null
+                    ? Number(mr.maxDiameterMm)
+                    : undefined,
+            };
+          })
+        : undefined,
+      lastWorkConfirmationDate: rec.last_work_confirmation_date
+        ? String(rec.last_work_confirmation_date)
+        : undefined,
+      seamTypes: Array.isArray(rec.seam_types) ? rec.seam_types.map(String) : undefined,
+      detailTypes: Array.isArray(rec.detail_types) ? rec.detail_types.map(String) : undefined,
+      jointRootTypes: Array.isArray(rec.joint_root_types)
+        ? rec.joint_root_types.map(String)
+        : undefined,
+      weldingPositions: Array.isArray(rec.welding_positions)
+        ? rec.welding_positions.map(String)
+        : undefined,
+      electrodeCoatingTypes: Array.isArray(rec.electrode_coating_types)
+        ? rec.electrode_coating_types.map(String)
+        : undefined,
+      protocolNumber: rec.protocol_number ? String(rec.protocol_number) : undefined,
+      protocolDate: rec.protocol_date ? String(rec.protocol_date) : undefined,
+      attestationCenter: rec.attestation_center ? String(rec.attestation_center) : undefined,
+      naksCheckUrl: rec.naks_check_url ? String(rec.naks_check_url) : undefined,
     };
   });
   return {
@@ -302,9 +562,15 @@ export function mapWelderDto(dto: Record<string, unknown>): WelderProfile {
       ? dto.brigade_members.map(String)
       : undefined,
     fullName: String(dto.full_name || ''),
+    birthDate: dto.birth_date ? String(dto.birth_date) : undefined,
+    qualificationGrade: dto.qualification_grade ? String(dto.qualification_grade) : undefined,
+    weldingExperience: dto.welding_experience ? String(dto.welding_experience) : undefined,
     certNumber: String(dto.cert_number || ''),
     certIssueDate: dto.cert_issue_date ? String(dto.cert_issue_date) : undefined,
     certExpiryDate: dto.cert_expiry_date ? String(dto.cert_expiry_date) : undefined,
+    lastWorkConfirmationDate: dto.last_work_confirmation_date
+      ? String(dto.last_work_confirmation_date)
+      : undefined,
     attestationArea: dto.attestation_area ? String(dto.attestation_area) : undefined,
     admissionSheetNumber: dto.admission_sheet_number
       ? String(dto.admission_sheet_number)
@@ -312,6 +578,14 @@ export function mapWelderDto(dto: Record<string, unknown>): WelderProfile {
     admissionSheetDate: dto.admission_sheet_date
       ? String(dto.admission_sheet_date)
       : undefined,
+    admissionSheets: Array.isArray(dto.admission_sheets)
+      ? dto.admission_sheets.map((s, idx) => mapAdmissionSheetDto(s, idx))
+      : undefined,
+    documents: Array.isArray(dto.documents)
+      ? dto.documents
+          .filter((d): d is Record<string, unknown> => Boolean(d && typeof d === 'object'))
+          .map(mapWelderDocumentDto)
+      : [],
     allowedMethods: Array.isArray(dto.allowed_methods)
       ? (dto.allowed_methods.map(String) as WeldingType[])
       : [],
@@ -339,12 +613,20 @@ export function mapWelderToPayload(
     is_brigade: Boolean(w.isBrigade),
     brigade_members: w.brigadeMembers || null,
     full_name: w.fullName,
+    birth_date: asIsoDateOrNull(w.birthDate),
+    qualification_grade: asNullableStr(w.qualificationGrade),
+    welding_experience: asNullableStr(w.weldingExperience),
     cert_number: w.certNumber || '',
     cert_issue_date: asIsoDateOrNull(w.certIssueDate),
     cert_expiry_date: asIsoDateOrNull(w.certExpiryDate),
+    last_work_confirmation_date: asIsoDateOrNull(w.lastWorkConfirmationDate),
     attestation_area: asNullableStr(w.attestationArea),
     admission_sheet_number: asNullableStr(w.admissionSheetNumber),
     admission_sheet_date: asIsoDateOrNull(w.admissionSheetDate),
+    admission_sheets:
+      w.admissionSheets && w.admissionSheets.length > 0
+        ? w.admissionSheets.map(mapAdmissionSheetToPayload)
+        : null,
     allowed_methods: w.allowedMethods || [],
     crew_foreman: w.crewForeman || '',
     steel_groups: w.steelGroups || null,
@@ -364,6 +646,38 @@ export function mapWelderToPayload(
       min_wall_thickness_mm: c.minWallThicknessMm ?? null,
       max_wall_thickness_mm: c.maxWallThicknessMm ?? null,
       steel_groups: c.steelGroups || null,
+      is_gazprom_attested: Boolean(c.isGazpromAttested),
+      opo_groups:
+        c.opoGroups && c.opoGroups.length > 0
+          ? c.opoGroups.map((g) => ({
+              group: g.group,
+              points: g.points || [],
+            }))
+          : null,
+      material_scopes:
+        c.materialScopes && c.materialScopes.length > 0
+          ? c.materialScopes.map((ms) => ({
+              steel_group: ms.steelGroup,
+              min_wall_thickness_mm: ms.minWallThicknessMm ?? null,
+              max_wall_thickness_mm: ms.maxWallThicknessMm ?? null,
+              min_diameter_mm: ms.minDiameterMm ?? null,
+              max_diameter_mm: ms.maxDiameterMm ?? null,
+            }))
+          : null,
+      last_work_confirmation_date: asIsoDateOrNull(c.lastWorkConfirmationDate),
+      seam_types: c.seamTypes && c.seamTypes.length > 0 ? c.seamTypes : null,
+      detail_types: c.detailTypes && c.detailTypes.length > 0 ? c.detailTypes : null,
+      joint_root_types: c.jointRootTypes && c.jointRootTypes.length > 0 ? c.jointRootTypes : null,
+      welding_positions:
+        c.weldingPositions && c.weldingPositions.length > 0 ? c.weldingPositions : null,
+      electrode_coating_types:
+        c.electrodeCoatingTypes && c.electrodeCoatingTypes.length > 0
+          ? c.electrodeCoatingTypes
+          : null,
+      protocol_number: asNullableStr(c.protocolNumber),
+      protocol_date: asIsoDateOrNull(c.protocolDate),
+      attestation_center: asNullableStr(c.attestationCenter),
+      naks_check_url: asNullableStr(c.naksCheckUrl),
     })),
   };
 }
@@ -439,6 +753,13 @@ export function mapMaterialDto(dto: Record<string, unknown>): WeldingMaterialCer
     certificateNumber: String(dto.certificate_number || ''),
     incomingControlAct: String(dto.incoming_control_act || ''),
     incomingControlDate: dto.incoming_control_date ? String(dto.incoming_control_date) : '',
+    electrodeCoatingType: dto.electrode_coating_type
+      ? String(dto.electrode_coating_type)
+      : undefined,
+    isGazpromApproved: Boolean(dto.is_gazprom_approved),
+    gazpromRegistryNumber: dto.gazprom_registry_number
+      ? String(dto.gazprom_registry_number)
+      : undefined,
     status:
       dto.status === 'На испытании'
         ? 'На испытании'
@@ -461,6 +782,9 @@ export function mapMaterialToPayload(
     certificate_number: mat.certificateNumber || '',
     incoming_control_act: mat.incomingControlAct || '',
     incoming_control_date: asIsoDateOrNull(mat.incomingControlDate),
+    electrode_coating_type: asNullableStr(mat.electrodeCoatingType),
+    is_gazprom_approved: Boolean(mat.isGazpromApproved),
+    gazprom_registry_number: asNullableStr(mat.gazpromRegistryNumber),
     status: mat.status,
   };
 }

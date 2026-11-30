@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { usePersistentState } from '../hooks/usePersistentState';
 import {
+  ClipboardCheck,
   FileCheck2,
   Lock,
   PackageCheck,
@@ -8,11 +9,13 @@ import {
 } from 'lucide-react';
 import {
   TechCardItem,
+  WelderDocumentMeta,
   WelderProfile,
   WeldingMaterialCertificate,
   WeldJoint,
 } from '../types/welding';
 import { WeldersDirectoryView } from './tech/WeldersDirectoryView';
+import { AdmissionSheetsDirectoryView } from './tech/AdmissionSheetsDirectoryView';
 import { TechCardsDirectoryView } from './tech/TechCardsDirectoryView';
 import { MaterialsDirectoryView } from './tech/MaterialsDirectoryView';
 import { useAuth, useAppContext } from '../context';
@@ -35,7 +38,7 @@ export interface WeldingTechViewProps {
   currentUserRoleLabel?: string;
 }
 
-export type TechTab = 'welders' | 'tech_cards' | 'materials';
+export type TechTab = 'welders' | 'admission_sheets' | 'tech_cards' | 'materials';
 
 export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
   const auth = useAuth();
@@ -63,9 +66,35 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
     [joints, techCards, welders, materials]
   );
 
+  const totalAdmissionSheets = useMemo(
+    () => welders.reduce((sum, w) => sum + (w.admissionSheets?.length || 0), 0),
+    [welders]
+  );
+
+  const facilityNames = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (app.derivedFacilities || [])
+            .map((f) => f.name)
+            .filter((name): name is string => Boolean(name && name.trim()))
+        )
+      ),
+    [app.derivedFacilities]
+  );
+
+  const handleWelderDocumentsChanged = useCallback(
+    (welderId: string, docs: WelderDocumentMeta[]) => {
+      app.setWelders((prev) =>
+        prev.map((w) => (w.id === welderId ? { ...w, documents: docs } : w))
+      );
+    },
+    [app.setWelders]
+  );
+
   return (
     <div className="space-y-4">
-      {/* Верхняя панель с переключателями 3 подразделов технологии сварки */}
+      {/* Верхняя панель с переключателями подразделов технологии сварки */}
       <div className="bg-white rounded-xl border border-slate-200 px-3 py-2.5 shadow-2xs flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-lg border border-slate-200">
           <button
@@ -87,6 +116,28 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
               }`}
             >
               {welders.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('admission_sheets')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'admission_sheets'
+                ? 'bg-[#1e3799] text-white shadow-2xs'
+                : 'text-slate-700 hover:bg-white'
+            }`}
+          >
+            <ClipboardCheck className="w-3.5 h-3.5" />
+            <span>Допускные листы</span>
+            <span
+              className={`px-1.5 py-0.25 rounded text-[10px] font-mono font-bold ${
+                activeTab === 'admission_sheets'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-200/80 text-slate-700'
+              }`}
+            >
+              {totalAdmissionSheets}
             </span>
           </button>
 
@@ -157,12 +208,25 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
           usageCounts={usageCounts.welderCounts}
           onSaveWelder={onSaveWelder}
           onDeleteWelder={onDeleteWelder}
+          onWelderDocumentsChanged={handleWelderDocumentsChanged}
           canEdit={canEdit}
           currentUserRoleLabel={currentUserRoleLabel}
         />
       )}
 
-      {/* ВКЛАДКА 2: ТЕХНОЛОГИЧЕСКИЕ КАРТЫ */}
+      {/* ВКЛАДКА 2: ДОПУСКНЫЕ ЛИСТЫ КСС */}
+      {activeTab === 'admission_sheets' && (
+        <AdmissionSheetsDirectoryView
+          welders={welders}
+          facilityNames={facilityNames}
+          defaultObjectName={app.selectedObjectName}
+          onSaveWelder={onSaveWelder}
+          onWelderDocumentsChanged={handleWelderDocumentsChanged}
+          canEdit={canEdit}
+        />
+      )}
+
+      {/* ВКЛАДКА 3: ТЕХНОЛОГИЧЕСКИЕ КАРТЫ */}
       {activeTab === 'tech_cards' && (
         <TechCardsDirectoryView
           techCards={techCards}

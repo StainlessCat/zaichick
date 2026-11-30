@@ -9,12 +9,17 @@ import {
 import { validateJointMaterialIncomingControl } from '../jointMaterialValidator';
 import {
   buildUniqueLineId,
+  checkWorkConfirmationStatus,
   detectLrvElementType,
   formatDateDDMMYY,
   isSecondRepairForbidden,
   normalizeDateToISO,
   normalizeStampString,
   parseDecimalNumber,
+  requiresGazpromAttestation,
+  selectBestWelderNaksCert,
+  validateWelderAdmissionSheetScope,
+  validateWelderNaksAttestation,
 } from '../weldingLogic';
 import {
   JointValidationSummary,
@@ -341,14 +346,45 @@ export function validateWeldJointComprehensive(params: {
           .filter(Boolean)
       : [];
 
+  const matchedLineForNaks = projectLineList.find(
+    (l) =>
+      (joint.uniqueLineId && l.uniqueLineId === joint.uniqueLineId) ||
+      (joint.lineNumber && l.lineNumber === joint.lineNumber)
+  );
+  const selectedTcForNaks = techCards.find((tc) => tc.number === joint.techCardNumber);
+  const effectiveNtdForNaks = selectedTcForNaks?.ntd || matchedLineForNaks?.weldingNtd || '';
+  const matchedMaterialForNaks = weldingMaterials.find(
+    (m) => m.brandAndDiameter === joint.weldingMaterials
+  );
+  const effectiveJointKindForNaks = joint.jointKind || selectedTcForNaks?.jointKind;
+
   for (const stamp of activeStamps) {
     const welder = welders.find(
       (w) => normalizeStampString(w.stamp) === normalizeStampString(stamp)
     );
     if (!welder) continue;
 
-    if (wIso && welder.certExpiryDate) {
-      const expIso = normalizeDateToISO(welder.certExpiryDate);
+    const specificCert = selectBestWelderNaksCert(welder, joint.weldingType, {
+      ntd: effectiveNtdForNaks,
+      steelGroup: selectedTcForNaks?.steelGroup,
+      elem1Material: joint.elem1Material,
+      elem2Material: joint.elem2Material,
+      diameterMm: Number(joint.diameterMm) || 0,
+      wallThickness: Number(joint.wallThickness) || 0,
+      weldingDate: wIso || undefined,
+      jointKind: effectiveJointKindForNaks,
+      electrodeCoatingType: matchedMaterialForNaks?.electrodeCoatingType,
+    });
+    const activeCertNum = specificCert?.certNumber || welder.certNumber;
+    const activeExpDate = specificCert?.expiryDate || welder.certExpiryDate;
+    const activeIssDate = specificCert?.issueDate || welder.certIssueDate;
+    const activeAdmDate = specificCert?.admissionSheetDate || welder.admissionSheetDate;
+    const activeAdmNum = specificCert?.admissionSheetNumber || welder.admissionSheetNumber;
+    const activeConfDate =
+      specificCert?.lastWorkConfirmationDate || welder.lastWorkConfirmationDate;
+
+    if (wIso && activeExpDate) {
+      const expIso = normalizeDateToISO(activeExpDate);
       if (expIso && wIso > expIso) {
         issues.push({
           id: `chr-naks-expired-${stamp}`,
@@ -356,13 +392,13 @@ export function validateWeldJointComprehensive(params: {
           severity: 'error',
           field: 'welderStamp',
           title: `Истек срок удостоверения НАКС (${welder.stamp})`,
-          message: `На дату сварки (${formatDateDDMMYY(wIso)}) срок действия удостоверения НАКС № ${welder.certNumber} у сварщика ${welder.fullName} истек (${formatDateDDMMYY(expIso)}).`,
+          message: `На дату сварки (${formatDateDDMMYY(wIso)}) срок действия удостоверения НАКС № ${activeCertNum} у сварщика ${welder.fullName} истек (${formatDateDDMMYY(expIso)}).`,
         });
       }
     }
 
-    if (wIso && welder.certIssueDate) {
-      const issIso = normalizeDateToISO(welder.certIssueDate);
+    if (wIso && activeIssDate) {
+      const issIso = normalizeDateToISO(activeIssDate);
       if (issIso && wIso < issIso) {
         issues.push({
           id: `chr-naks-not-issued-${stamp}`,
@@ -370,13 +406,52 @@ export function validateWeldJointComprehensive(params: {
           severity: 'error',
           field: 'welderStamp',
           title: `Дата сварки раньше выдачи НАКС (${welder.stamp})`,
-          message: `Дата сварки (${formatDateDDMMYY(wIso)}) раньше даты выдачи удостоверения НАКС № ${welder.certNumber} (${formatDateDDMMYY(issIso)}).`,
+          message: `Дата сварки (${formatDateDDMMYY(wIso)}) раньше даты выдачи удостоверения НАКС № ${activeCertNum} (${formatDateDDMMYY(issIso)}).`,
         });
       }
     }
 
-    if (wIso && welder.admissionSheetDate) {
-      const admIso = normalizeDateToISO(welder.admissionSheetDate);
+    const admSheetCheck = validateWelderAdmissionSheetScope(welder, {
+      weldingType: joint.weldingType,
+      weldingDate: wIso || undefined,
+      objectName: joint.objectName,
+      diameterMm: Number(joint.diameterMm) || 0,
+      wallThickness: Number(joint.wallThickness) || 0,
+      elem1WallThickness: elem1Wall,
+      elem2WallThickness: elem2Wall,
+      steelGroup: selectedTcForNaks?.steelGroup,
+      elem1Material: joint.elem1Material,
+      elem2Material: joint.elem2Material,
+      elem1Name: joint.elem1Name,
+      elem2Name: joint.elem2Name,
+      jointKind: effectiveJointKindForNaks,
+      weldingPosition: joint.weldingPosition,
+      electrodeCoatingType: matchedMaterialForNaks?.electrodeCoatingType,
+    });
+
+    if (admSheetCheck.hasStructuredSheets) {
+      for (const err of admSheetCheck.errors) {
+        issues.push({
+          id: `chr-admission-sheet-${err.code}-${stamp}`,
+          category: 'chronology',
+          severity: 'error',
+          field: err.field,
+          title: err.title,
+          message: err.message,
+        });
+      }
+      for (const warn of admSheetCheck.warnings) {
+        issues.push({
+          id: `tech-adm-${warn.code}-${stamp}`,
+          category: 'tech',
+          severity: 'warning',
+          field: warn.field,
+          title: warn.title,
+          message: warn.message,
+        });
+      }
+    } else if (wIso && activeAdmDate) {
+      const admIso = normalizeDateToISO(activeAdmDate);
       if (admIso && wIso < admIso) {
         issues.push({
           id: `chr-admission-sheet-${stamp}`,
@@ -384,7 +459,21 @@ export function validateWeldJointComprehensive(params: {
           severity: 'error',
           field: 'welderStamp',
           title: `Сварка раньше даты допускного листа (${welder.stamp})`,
-          message: `Дата сварки (${formatDateDDMMYY(wIso)}) раньше оформления допускного листа № ${welder.admissionSheetNumber || 'б/н'} от ${formatDateDDMMYY(admIso)}.`,
+          message: `Дата сварки (${formatDateDDMMYY(wIso)}) раньше оформления допускного листа № ${activeAdmNum || 'б/н'} от ${formatDateDDMMYY(admIso)}.`,
+        });
+      }
+    }
+
+    if (wIso && activeConfDate) {
+      const confStatus = checkWorkConfirmationStatus(activeConfDate, activeIssDate, wIso);
+      if (confStatus.status === 'expired') {
+        issues.push({
+          id: `chr-naks-work-conf-${stamp}`,
+          category: 'chronology',
+          severity: 'warning',
+          field: 'welderStamp',
+          title: `Просрочено подтверждение работы 6 мес. (${welder.stamp})`,
+          message: `Удостоверение НАКС № ${activeCertNum}: ${confStatus.message}.`,
         });
       }
     }
@@ -404,6 +493,42 @@ export function validateWeldJointComprehensive(params: {
         title: `Способ сварки не входит в допуск НАКС (${welder.stamp})`,
         message: `Сварщик ${welder.fullName} (${welder.stamp}) аттестован на [${welder.allowedMethods.join(', ')}], но для стыка указан вид сварки «${joint.weldingType}».`,
       });
+    }
+
+    // Блок 2.3: Проверка области аттестации НАКС (контур Газпром/ОПО, группы сталей, открытые границы Ø/S, вид шва, покрытие)
+    const naksScopeCheck = validateWelderNaksAttestation(welder, {
+      diameterMm: Number(joint.diameterMm) || 0,
+      wallThickness: Number(joint.wallThickness) || 0,
+      steelGroup: selectedTcForNaks?.steelGroup,
+      elem1Material: joint.elem1Material,
+      elem2Material: joint.elem2Material,
+      weldingType: joint.weldingType,
+      ntd: effectiveNtdForNaks,
+      weldingDate: wIso || undefined,
+      jointKind: effectiveJointKindForNaks,
+      electrodeCoatingType: matchedMaterialForNaks?.electrodeCoatingType,
+    });
+    if (
+      !naksScopeCheck.isContourValid ||
+      !naksScopeCheck.isDiameterValid ||
+      !naksScopeCheck.isThicknessValid ||
+      !naksScopeCheck.isSteelGroupValid ||
+      !naksScopeCheck.isSeamTypeValid ||
+      !naksScopeCheck.isCoatingTypeValid ||
+      !naksScopeCheck.isPositionValid
+    ) {
+      for (let wi = 0; wi < naksScopeCheck.warnings.length; wi++) {
+        const wMsg = naksScopeCheck.warnings[wi];
+        if (wMsg.includes('6-месячное подтверждение') || wMsg.includes('Способ сварки')) continue;
+        issues.push({
+          id: `tech-naks-scope-${stamp}-${wi}`,
+          category: 'tech',
+          severity: 'warning',
+          field: wMsg.includes('покрытия электрода') ? 'weldingMaterials' : 'welderStamp',
+          title: `Несоответствие области аттестации НАКС (${welder.stamp})`,
+          message: wMsg,
+        });
+      }
     }
   }
 
@@ -438,6 +563,25 @@ export function validateWeldJointComprehensive(params: {
           field: 'weldingMaterials',
           title: 'Сварка раньше даты входного контроля СМ',
           message: `Дата сварки стыка (${formatDateDDMMYY(wIso)}) раньше даты акта входного контроля сварочных материалов № ${matchedMaterial.incomingControlAct} от ${formatDateDDMMYY(vkIso)}.`,
+        });
+      }
+    }
+    if (requiresGazpromAttestation(effectiveNtdForNaks)) {
+      const directoryTracksGazprom = weldingMaterials.some(
+        (m) => Boolean(m.isGazpromApproved) || Boolean(m.gazpromRegistryNumber?.trim())
+      );
+      if (
+        directoryTracksGazprom &&
+        !matchedMaterial.isGazpromApproved &&
+        !matchedMaterial.gazpromRegistryNumber?.trim()
+      ) {
+        issues.push({
+          id: 'tech-mat-gazprom-registry',
+          category: 'tech',
+          severity: 'warning',
+          field: 'weldingMaterials',
+          title: 'Сварочный материал не отмечен в Реестре ПАО «Газпром»',
+          message: `Для НТД «${effectiveNtdForNaks}» требуются сварочные материалы из Реестра ПАО «Газпром». У материала «${matchedMaterial.brandAndDiameter}» отсутствует отметка о включении в Реестр.`,
         });
       }
     }

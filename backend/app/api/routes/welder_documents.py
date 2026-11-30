@@ -1,0 +1,236 @@
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
+
+from app.api.deps import (
+    get_client_ip,
+    get_current_user,
+    get_db_session,
+    require_dept_access,
+)
+from app.models.enums import DepartmentEnum, SystemRoleEnum
+from app.models.user import User
+from app.models.welding_tech import Welder, WelderDocument
+from app.schemas.domain import WelderDocumentOut
+from app.services.audit_service import record_audit_log
+from app.services.crud_helpers import orm_snapshot
+from app.services.event_bus import event_bus
+from app.services.rbac import assert_can_mutate_record
+from app.services.welder_documents_service import (
+    ALLOWED_EXTENSIONS_BY_MIME,
+    build_content_disposition,
+    compute_sha256,
+    normalize_doc_type,
+    read_scan_upload_with_limit,
+)
+
+router = APIRouter(prefix="/api/naks", tags=["naks-documents"])
+NAKS_ALLOWED_DEPTS = (DepartmentEnum.OGS,)
+
+
+@router.get("/welders/{welder_id}/documents", response_model=list[WelderDocumentOut])
+async def list_welder_documents(
+    welder_id: uuid.UUID,
+    doc_type: str | None = Query(default=None),
+    document_ref: str | None = Query(default=None),
+    _: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> list[WelderDocumentOut]:
+    welder_exists = (
+        await session.execute(select(Welder.id).where(Welder.id == welder_id))
+    ).scalar_one_or_none()
+    if welder_exists is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сварщик не найден.")
+
+    stmt = (
+        select(WelderDocument)
+        .options(defer(WelderDocument.file_data))
+        .where(WelderDocument.welder_id == welder_id)
+    )
+    if doc_type:
+        stmt = stmt.where(WelderDocument.doc_type == normalize_doc_type(doc_type))
+    if document_ref:
+        stmt = stmt.where(WelderDocument.document_ref == document_ref.strip())
+
+    rows = list(
+        (await session.execute(stmt.order_by(WelderDocument.created_at.desc())))
+        .scalars()
+        .all()
+    )
+    return [WelderDocumentOut.model_validate(r) for r in rows]
+
+
+@router.post(
+    "/welders/{welder_id}/documents",
+    response_model=WelderDocumentOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_welder_document(
+    welder_id: uuid.UUID,
+    request: Request,
+    file: UploadFile = File(...),
+    doc_type: str = Form(default="NAKS_CERT"),
+    document_ref: str | None = Form(default=None),
+    title: str | None = Form(default=None),
+    notes: str | None = Form(default=None),
+    current_user: User = Depends(require_dept_access(NAKS_ALLOWED_DEPTS, SystemRoleEnum.DEPT_ADMIN)),
+    session: AsyncSession = Depends(get_db_session),
+) -> WelderDocumentOut:
+    welder = (
+        await session.execute(select(Welder).where(Welder.id == welder_id))
+    ).scalar_one_or_none()
+    if welder is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сварщик не найден.")
+
+    assert_can_mutate_record(
+        user=current_user,
+        record=welder,
+        allowed_departments=NAKS_ALLOWED_DEPTS,
+        operation="update",
+        is_directory=True,
+    )
+
+    clean_doc_type = normalize_doc_type(doc_type)
+    raw_bytes, verified_mime, safe_filename = await read_scan_upload_with_limit(file)
+
+    clean_ref = document_ref.strip()[:128] if document_ref and document_ref.strip() else None
+    clean_title = title.strip()[:255] if title and title.strip() else None
+    clean_notes = notes.strip()[:2000] if notes and notes.strip() else None
+
+    doc = WelderDocument(
+        id=uuid.uuid4(),
+        welder_id=welder.id,
+        doc_type=clean_doc_type,
+        document_ref=clean_ref,
+        title=clean_title,
+        original_filename=safe_filename,
+        mime_type=verified_mime,
+        file_size_bytes=len(raw_bytes),
+        sha256_hash=compute_sha256(raw_bytes),
+        file_data=raw_bytes,
+        notes=clean_notes,
+        uploaded_by_id=current_user.id,
+        uploaded_by_name=current_user.full_name or current_user.login,
+        created_at=datetime.now(timezone.utc),
+    )
+    session.add(doc)
+    await session.flush()
+
+    snapshot = orm_snapshot(doc, WelderDocumentOut)
+    await record_audit_log(
+        session,
+        action="CREATE",
+        entity_type="welder_document",
+        entity_id=str(doc.id),
+        user=current_user,
+        new_data=snapshot,
+        ip_address=get_client_ip(request),
+        summary=(
+            f"Прикреплён скан «{doc.original_filename}» ({clean_doc_type}) "
+            f"для сварщика «{welder.stamp}»"
+        ),
+    )
+    await event_bus.emit_delta(
+        session,
+        event="naks.welder_document.created",
+        entity_type="welder_document",
+        entity_id=doc.id,
+        version=welder.version,
+        updated_by=current_user.login,
+        data=snapshot,
+    )
+    return WelderDocumentOut.model_validate(doc)
+
+
+@router.get("/documents/{doc_id}/content")
+async def get_welder_document_content(
+    doc_id: uuid.UUID,
+    download: bool = Query(default=False),
+    _: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> Response:
+    doc = (
+        await session.execute(select(WelderDocument).where(WelderDocument.id == doc_id))
+    ).scalar_one_or_none()
+    if doc is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Скан документа не найден.")
+
+    is_safe_mime = doc.mime_type in ALLOWED_EXTENSIONS_BY_MIME
+    effective_download = download or not is_safe_mime
+    media_type = doc.mime_type if is_safe_mime else "application/octet-stream"
+
+    headers = {
+        "Content-Disposition": build_content_disposition(
+            doc.original_filename, download=effective_download
+        ),
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+    }
+    if effective_download:
+        headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
+
+    return Response(
+        content=doc.file_data,
+        media_type=media_type,
+        headers=headers,
+    )
+
+
+@router.delete("/documents/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_welder_document(
+    doc_id: uuid.UUID,
+    request: Request,
+    current_user: User = Depends(require_dept_access(NAKS_ALLOWED_DEPTS, SystemRoleEnum.DEPT_ADMIN)),
+    session: AsyncSession = Depends(get_db_session),
+) -> None:
+    doc = (
+        await session.execute(
+            select(WelderDocument)
+            .options(defer(WelderDocument.file_data))
+            .where(WelderDocument.id == doc_id)
+        )
+    ).scalar_one_or_none()
+    if doc is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Скан документа не найден.")
+
+    welder = (
+        await session.execute(select(Welder).where(Welder.id == doc.welder_id))
+    ).scalar_one_or_none()
+
+    assert_can_mutate_record(
+        user=current_user,
+        record=welder,
+        allowed_departments=NAKS_ALLOWED_DEPTS,
+        operation="update",
+        is_directory=True,
+    )
+
+    old_snap = orm_snapshot(doc, WelderDocumentOut)
+    welder_stamp = welder.stamp if welder is not None else str(doc.welder_id)
+    welder_version = welder.version if welder is not None else 1
+    await session.delete(doc)
+    await record_audit_log(
+        session,
+        action="DELETE",
+        entity_type="welder_document",
+        entity_id=str(doc_id),
+        user=current_user,
+        old_data=old_snap,
+        ip_address=get_client_ip(request),
+        summary=f"Удалён скан «{doc.original_filename}» сварщика «{welder_stamp}»",
+    )
+    await event_bus.emit_delta(
+        session,
+        event="naks.welder_document.deleted",
+        entity_type="welder_document",
+        entity_id=doc_id,
+        version=welder_version,
+        updated_by=current_user.login,
+        data={"id": str(doc_id), "welder_id": str(doc.welder_id)},
+    )

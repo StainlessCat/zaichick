@@ -1,7 +1,16 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Check, Loader2, Plus, Search, Trash2, Users, X } from 'lucide-react';
-import { WelderNaksCert, WelderProfile, WeldingType } from '../../types/welding';
-import { checkNaksCertStatus, formatDateDDMMYY } from '../../utils/weldingLogic';
+import { Award, CalendarClock, Check, Loader2, Paperclip, Plus, Search, Sparkles, Trash2, Users, X } from 'lucide-react';
+import { WelderDocumentType, WelderNaksCert, WelderProfile, WeldingType } from '../../types/welding';
+import {
+  buildAttestationAreaSummary,
+  checkNaksCertStatus,
+  checkWorkConfirmationStatus,
+  formatDateDDMMYY,
+  formatDateDDMMYYYY,
+  isWelderPersistedUuid,
+  WELDER_QUALIFICATION_GRADES,
+} from '../../utils/weldingLogic';
+import { WelderNaksCertCard } from './WelderNaksCertCard';
 
 export interface WelderEditModalProps {
   welderModal: {
@@ -38,6 +47,11 @@ export interface WelderEditModalProps {
   onUpdateNaksCert: (index: number, patch: Partial<WelderNaksCert>) => void;
   onRemoveNaksCert: (index: number) => void;
   onDeleteWelder?: (stamp: string) => Promise<{ ok: boolean; error?: string } | void> | void;
+  onOpenDocumentsModal?: (options?: {
+    docType?: WelderDocumentType;
+    documentRef?: string;
+    filter?: 'ALL' | WelderDocumentType;
+  }) => void;
   allWeldingMethods: WeldingType[];
   standardSteelGroups: string[];
 }
@@ -67,6 +81,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
   onUpdateNaksCert: updateNaksCert,
   onRemoveNaksCert: removeNaksCert,
   onDeleteWelder,
+  onOpenDocumentsModal,
   allWeldingMethods: ALL_WELDING_METHODS,
   standardSteelGroups: STANDARD_STEEL_GROUPS,
 }) => {
@@ -305,6 +320,70 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
           </div>
         </div>
 
+        {!welderModal.isBrigade && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="flex justify-between font-medium text-slate-700 mb-1">
+                <span>Дата рождения</span>
+                <span className="font-mono text-[#1e3799]">
+                  {formatDateDDMMYYYY(welderForm.birthDate)}
+                </span>
+              </label>
+              <input
+                type="date"
+                value={welderForm.birthDate || ''}
+                onChange={(e) =>
+                  setWelderForm((prev) => ({
+                    ...prev,
+                    birthDate: e.target.value,
+                  }))
+                }
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">
+                Разряд сварщика
+              </label>
+              <input
+                type="text"
+                list="welder-qualification-grades"
+                value={welderForm.qualificationGrade || ''}
+                onChange={(e) =>
+                  setWelderForm((prev) => ({
+                    ...prev,
+                    qualificationGrade: e.target.value,
+                  }))
+                }
+                placeholder="Напр.: 5 разряд"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+              <datalist id="welder-qualification-grades">
+                {WELDER_QUALIFICATION_GRADES.map((grade) => (
+                  <option key={grade} value={grade} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">
+                Стаж работы по сварке
+              </label>
+              <input
+                type="text"
+                value={welderForm.weldingExperience || ''}
+                onChange={(e) =>
+                  setWelderForm((prev) => ({
+                    ...prev,
+                    weldingExperience: e.target.value,
+                  }))
+                }
+                placeholder="Напр.: 18 месяцев"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label className="block font-medium text-slate-700 mb-1">
@@ -378,16 +457,33 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
         </div>
 
         <div>
-          <label className="block font-medium text-slate-700 mb-1">
-            Область аттестации
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="block font-medium text-slate-700">
+              Область аттестации
+            </label>
+            {(welderForm.naksCerts || []).length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const summary = buildAttestationAreaSummary(welderForm.naksCerts);
+                  if (summary) {
+                    setWelderForm((prev) => ({ ...prev, attestationArea: summary }));
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-200 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
+              >
+                <Sparkles className="w-3 h-3" />
+                <span>Заполнить из удостоверений</span>
+              </button>
+            )}
+          </div>
           <input
             type="text"
             value={welderForm.attestationArea || ''}
             onChange={(e) =>
               setWelderForm((prev) => ({ ...prev, attestationArea: e.target.value }))
             }
-            placeholder="Напр.: РАД, РД · НГДО п. 3, 4 · М01 · Ø57–530 мм, S 4.0–20.0 мм"
+            placeholder="Напр.: РД · ПАО «Газпром» · НГДО пп. 3, 4 · М01 Ø≥28.5, S≥3; М03 Ø≥265, S≥10"
             className="w-full px-3 py-2 border border-slate-300 rounded-md"
           />
         </div>
@@ -504,7 +600,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                   const val = e.target.value ? parseFloat(e.target.value) : undefined;
                   setWelderForm((prev) => ({ ...prev, maxDiameterMm: val }));
                 }}
-                placeholder="530"
+                placeholder="и выше"
                 className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
               />
             </div>
@@ -520,7 +616,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                   const val = e.target.value ? parseFloat(e.target.value) : undefined;
                   setWelderForm((prev) => ({ ...prev, minWallThicknessMm: val }));
                 }}
-                placeholder="4.0"
+                placeholder="3.0"
                 className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
               />
             </div>
@@ -536,18 +632,75 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                   const val = e.target.value ? parseFloat(e.target.value) : undefined;
                   setWelderForm((prev) => ({ ...prev, maxWallThicknessMm: val }));
                 }}
-                placeholder="20.0"
+                placeholder="и выше"
                 className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
               />
             </div>
           </div>
+
+          <div className="pt-1 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+            <div>
+              <label className="flex items-center justify-between text-[10px] font-semibold text-slate-600 mb-0.5">
+                <span className="inline-flex items-center gap-1">
+                  <CalendarClock className="w-3 h-3 text-slate-400" />
+                  Подтверждение работы раз в 6 мес.
+                </span>
+                {(() => {
+                  const st = checkWorkConfirmationStatus(
+                    welderForm.lastWorkConfirmationDate,
+                    welderForm.certIssueDate
+                  );
+                  return st.dueDateIso ? (
+                    <span className="font-mono text-[#1e3799]">
+                      до {formatDateDDMMYY(st.dueDateIso)}
+                    </span>
+                  ) : null;
+                })()}
+              </label>
+              <input
+                type="date"
+                value={welderForm.lastWorkConfirmationDate || ''}
+                onChange={(e) =>
+                  setWelderForm((prev) => ({
+                    ...prev,
+                    lastWorkConfirmationDate: e.target.value,
+                  }))
+                }
+                className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
+              />
+            </div>
+            <div className="text-[11px] text-slate-500">
+              {(() => {
+                const st = checkWorkConfirmationStatus(
+                  welderForm.lastWorkConfirmationDate,
+                  welderForm.certIssueDate
+                );
+                if (st.status === 'unknown') {
+                  return 'Укажите дату последней отметки со стр. 4 удостоверения НАКС.';
+                }
+                return (
+                  <span
+                    className={
+                      st.status === 'expired'
+                        ? 'font-semibold text-rose-700'
+                        : st.status === 'expiring'
+                          ? 'font-semibold text-amber-700'
+                          : 'font-medium text-emerald-700'
+                    }
+                  >
+                    {st.message}
+                  </span>
+                );
+              })()}
+            </div>
+          </div>
         </div>
 
-        {/* Удостоверения НАКС по отдельным способам сварки */}
+        {/* Удостоверения НАКС (поддерживается несколько корочек на один способ: ОПО, ПАО «Газпром» и др.) */}
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="font-bold text-[#1e3799]">
-              Удостоверения НАКС по отдельным способам сварки
+              Удостоверения НАКС сварщика
             </span>
             <button
               type="button"
@@ -561,177 +714,19 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
 
           {(welderForm.naksCerts || []).length === 0 ? (
             <div className="px-3 py-2 rounded-lg bg-slate-50 border border-dashed border-slate-300 text-[11px] text-slate-500">
-              Если у сварщика несколько удостоверений НАКС на разные способы сварки, добавьте их здесь для раздельной проверки сроков и допусков.
+              Добавьте удостоверения НАКС для раздельной проверки ОПО и ПАО «Газпром», допусков по группам сталей и 6-месячного подтверждения работы.
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {(welderForm.naksCerts || []).map((cert, idx) => (
-                <div
+                <WelderNaksCertCard
                   key={idx}
-                  className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-[110px_1fr_130px_130px_auto] gap-2 items-end">
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        Способ
-                      </label>
-                      <select
-                        value={cert.weldingType}
-                        onChange={(e) =>
-                          updateNaksCert(idx, {
-                            weldingType: e.target.value as WeldingType,
-                          })
-                        }
-                        className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
-                      >
-                        {ALL_WELDING_METHODS.map((m) => (
-                          <option key={m} value={m}>
-                            {m}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        № удостоверения НАКС *
-                      </label>
-                      <input
-                        type="text"
-                        value={cert.certNumber}
-                        onChange={(e) =>
-                          updateNaksCert(idx, { certNumber: e.target.value })
-                        }
-                        placeholder="УР-1АЦ-I-04512"
-                        className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        Выдано
-                      </label>
-                      <input
-                        type="date"
-                        value={cert.issueDate || ''}
-                        onChange={(e) =>
-                          updateNaksCert(idx, { issueDate: e.target.value })
-                        }
-                        className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        Действует до
-                      </label>
-                      <input
-                        type="date"
-                        value={cert.expiryDate || ''}
-                        onChange={(e) =>
-                          updateNaksCert(idx, { expiryDate: e.target.value })
-                        }
-                        className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removeNaksCert(idx)}
-                      className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                      title="Удалить удостоверение"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
-                    <div className="col-span-2 sm:col-span-2">
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        № допускного листа
-                      </label>
-                      <input
-                        type="text"
-                        value={cert.admissionSheetNumber || ''}
-                        onChange={(e) =>
-                          updateNaksCert(idx, {
-                            admissionSheetNumber: e.target.value,
-                          })
-                        }
-                        placeholder="ДЛ-045/26-01"
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        Ø от, мм
-                      </label>
-                      <input
-                        type="number"
-                        step="any"
-                        value={cert.minDiameterMm ?? ''}
-                        onChange={(e) =>
-                          updateNaksCert(idx, {
-                            minDiameterMm: e.target.value
-                              ? parseFloat(e.target.value)
-                              : undefined,
-                          })
-                        }
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        Ø до, мм
-                      </label>
-                      <input
-                        type="number"
-                        step="any"
-                        value={cert.maxDiameterMm ?? ''}
-                        onChange={(e) =>
-                          updateNaksCert(idx, {
-                            maxDiameterMm: e.target.value
-                              ? parseFloat(e.target.value)
-                              : undefined,
-                          })
-                        }
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        S от, мм
-                      </label>
-                      <input
-                        type="number"
-                        step="any"
-                        value={cert.minWallThicknessMm ?? ''}
-                        onChange={(e) =>
-                          updateNaksCert(idx, {
-                            minWallThicknessMm: e.target.value
-                              ? parseFloat(e.target.value)
-                              : undefined,
-                          })
-                        }
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        S до, мм
-                      </label>
-                      <input
-                        type="number"
-                        step="any"
-                        value={cert.maxWallThicknessMm ?? ''}
-                        onChange={(e) =>
-                          updateNaksCert(idx, {
-                            maxWallThicknessMm: e.target.value
-                              ? parseFloat(e.target.value)
-                              : undefined,
-                          })
-                        }
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                    </div>
-                  </div>
-                </div>
+                  index={idx}
+                  cert={cert}
+                  allWeldingMethods={ALL_WELDING_METHODS}
+                  onChange={(patch) => updateNaksCert(idx, patch)}
+                  onRemove={() => removeNaksCert(idx)}
+                />
               ))}
             </div>
           )}
@@ -797,6 +792,59 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
             )}
           </div>
         </div>
+
+        {!welderModal.isBrigade && (
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Paperclip className="w-4 h-4 text-[#1e3799] shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-slate-900">
+                  Сканы удостоверений НАКС и допускных листов
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {welderModal.item && isWelderPersistedUuid(welderModal.item.id)
+                    ? `Прикреплено файлов: ${(welderModal.item.documents || []).length}`
+                    : 'Сохраните карточку сварщика, чтобы прикреплять сканы PDF и фото'}
+                </div>
+              </div>
+            </div>
+            {welderModal.item &&
+              isWelderPersistedUuid(welderModal.item.id) &&
+              onOpenDocumentsModal && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenDocumentsModal({
+                        docType: 'NAKS_CERT',
+                        documentRef:
+                          welderForm.naksCerts?.[0]?.certNumber || welderForm.certNumber || '',
+                        filter: 'NAKS_CERT',
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-sky-300 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Paperclip className="w-3.5 h-3.5" />
+                    <span>Сканы НАКС</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onOpenDocumentsModal({
+                        docType: 'ADMISSION_SHEET',
+                        documentRef: welderForm.admissionSheetNumber || '',
+                        filter: 'ADMISSION_SHEET',
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Paperclip className="w-3.5 h-3.5" />
+                    <span>Сканы допускных листов</span>
+                  </button>
+                </div>
+              )}
+          </div>
+        )}
 
         <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200">
           <div>

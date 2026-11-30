@@ -546,9 +546,29 @@ export function useJointPassportForm({
     weldingMaterials: weldingMaterialsList,
   });
 
+  const matchedLineForCert = projectLineList.find(
+    (l) =>
+      (form.uniqueLineId && l.uniqueLineId === form.uniqueLineId) ||
+      (form.lineNumber && l.lineNumber === form.lineNumber)
+  );
+  const effectiveNtd = selectedTechCard?.ntd || matchedLineForCert?.weldingNtd || '';
+
   const applyWeldersPair = (nextW1: string, nextW2: string, nextBrigade: string) => {
     const stamps = [nextW1, nextW2].filter(Boolean);
-    const resolved = resolveWeldersSelection(stamps, nextBrigade, welders, form.weldingType);
+    const matchedMat = weldingMaterialsList.find(
+      (m) => m.brandAndDiameter === form.weldingMaterials
+    );
+    const resolved = resolveWeldersSelection(stamps, nextBrigade, welders, form.weldingType, {
+      ntd: effectiveNtd,
+      steelGroup: selectedTechCard?.steelGroup,
+      elem1Material: form.elem1Material,
+      elem2Material: form.elem2Material,
+      diameterMm: Number(form.diameterMm) || 0,
+      wallThickness: Number(form.wallThickness) || 0,
+      weldingDate: form.weldingDate,
+      jointKind: form.jointKind || selectedTechCard?.jointKind,
+      electrodeCoatingType: matchedMat?.electrodeCoatingType,
+    });
     setForm((prev) => ({
       ...prev,
       welderStamp: resolved.welderStamp,

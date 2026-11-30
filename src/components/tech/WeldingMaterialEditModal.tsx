@@ -3,6 +3,7 @@ import {
   Check,
   Loader2,
   PackageCheck,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
@@ -10,7 +11,11 @@ import {
   WeldingMaterialCertificate,
   WeldingType,
 } from '../../types/welding';
-import { formatDateDDMMYY } from '../../utils/weldingLogic';
+import {
+  formatDateDDMMYY,
+  inferElectrodeCoatingFromBrand,
+  NAKS_ELECTRODE_COATINGS,
+} from '../../utils/weldingLogic';
 
 export interface WeldingMaterialEditModalProps {
   matModal: {
@@ -247,6 +252,105 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
               />
+            </div>
+          </div>
+
+          {/* Тип покрытия электрода и Реестр ПАО «Газпром» */}
+          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
+            {(matForm.materialType === 'Электроды покрытые' ||
+              matForm.weldingMethod === 'РД' ||
+              matForm.weldingMethod === 'РАД+РД') && (
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="font-medium text-slate-700">
+                    Тип покрытия электрода
+                  </label>
+                  {(() => {
+                    const suggested = inferElectrodeCoatingFromBrand(
+                      matForm.brandAndDiameter
+                    );
+                    if (!suggested || matForm.electrodeCoatingType === suggested) {
+                      return null;
+                    }
+                    return (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMatForm((prev) => ({
+                            ...prev,
+                            electrodeCoatingType: suggested,
+                          }))
+                        }
+                        className="text-[11px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
+                      >
+                        Определить по марке: {suggested}
+                      </button>
+                    );
+                  })()}
+                </div>
+                <select
+                  value={matForm.electrodeCoatingType || ''}
+                  onChange={(e) =>
+                    setMatForm((prev) => ({
+                      ...prev,
+                      electrodeCoatingType: e.target.value || undefined,
+                    }))
+                  }
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-mono"
+                >
+                  <option value="">— Не указан —</option>
+                  {NAKS_ELECTRODE_COATINGS.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} — {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-md bg-white border border-slate-300 hover:border-sky-400 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={Boolean(matForm.isGazpromApproved)}
+                  onChange={(e) =>
+                    setMatForm((prev) => ({
+                      ...prev,
+                      isGazpromApproved: e.target.checked,
+                    }))
+                  }
+                  className="rounded border-slate-300 text-[#1e3799] focus:ring-[#1e3799] cursor-pointer"
+                />
+                <ShieldCheck
+                  className={`w-4 h-4 shrink-0 ${
+                    matForm.isGazpromApproved ? 'text-sky-700' : 'text-slate-400'
+                  }`}
+                />
+                <span className="font-semibold text-slate-800">
+                  Реестр ПАО «Газпром»
+                </span>
+              </label>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  № записи в Реестре ПАО «Газпром»
+                </label>
+                <input
+                  type="text"
+                  value={matForm.gazpromRegistryNumber || ''}
+                  onChange={(e) =>
+                    setMatForm((prev) => ({
+                      ...prev,
+                      gazpromRegistryNumber: e.target.value,
+                      isGazpromApproved: e.target.value.trim()
+                        ? true
+                        : prev.isGazpromApproved,
+                    }))
+                  }
+                  placeholder="Напр.: СГ-01234-2025"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md font-mono"
+                />
+              </div>
             </div>
           </div>
 

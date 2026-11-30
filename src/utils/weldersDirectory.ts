@@ -1,4 +1,8 @@
 import { WelderProfile } from '../types/welding';
+import {
+  selectBestWelderNaksCert,
+  WelderCertSelectionContext,
+} from './naksScopeUtils';
 
 export interface WelderCertMethodInfo {
   certNumber: string;
@@ -6,6 +10,8 @@ export interface WelderCertMethodInfo {
   expiryDate?: string;
   admissionSheetNumber?: string;
   admissionSheetDate?: string;
+  lastWorkConfirmationDate?: string;
+  isGazpromAttested?: boolean;
 }
 
 /**
@@ -81,6 +87,12 @@ export function searchWeldersByStampOrName(
     if (w.fullName.toLowerCase().includes(lowerQuery)) return true;
     if (w.certNumber.toLowerCase().includes(lowerQuery)) return true;
     if (
+      w.naksCerts &&
+      w.naksCerts.some((c) => c.certNumber.toLowerCase().includes(lowerQuery))
+    ) {
+      return true;
+    }
+    if (
       w.brigadeMembers &&
       w.brigadeMembers.some(
         (m) =>
@@ -114,60 +126,100 @@ export function searchWeldersByStampOrName(
 }
 
 /**
- * Получает реквизиты удостоверения НАКС сварщика для конкретного способа сварки (РАД, РД, МП, АФ).
- * На разные области аттестации сварщик получает отдельные удостоверения НАКС.
+ * Получает реквизиты удостоверения НАКС сварщика для конкретного способа сварки и контекста стыка
+ * (поддерживает несколько удостоверений на один способ: ОПО, ПАО «Газпром» и др.).
  */
 export function getWelderCertForMethod(
   welder: WelderProfile,
-  weldingType?: string
+  weldingType?: string,
+  context?: WelderCertSelectionContext
 ): WelderCertMethodInfo {
   const method = (weldingType || '').trim();
 
   if (welder.naksCerts && welder.naksCerts.length > 0) {
     if (method) {
-      // 1. Прямое совпадение способа сварки
-      const exact = welder.naksCerts.find(
-        (c) => c.weldingType.toLowerCase() === method.toLowerCase()
-      );
-      if (exact && exact.certNumber) {
+      // 1. Комбинированный способ (РАД+РД), когда у сварщика отдельные удостоверения на РАД и РД (и нет единого РАД+РД)
+      const exactBest = selectBestWelderNaksCert(welder, method, context);
+      if (
+        exactBest &&
+        exactBest.certNumber &&
+        exactBest.weldingType.toLowerCase() === method.toLowerCase()
+      ) {
         return {
-          certNumber: exact.certNumber,
-          issueDate: exact.issueDate || welder.certIssueDate,
-          expiryDate: exact.expiryDate || welder.certExpiryDate,
-          admissionSheetNumber: exact.admissionSheetNumber || welder.admissionSheetNumber,
-          admissionSheetDate: exact.admissionSheetDate || welder.admissionSheetDate,
+          certNumber: exactBest.certNumber,
+          issueDate: exactBest.issueDate || welder.certIssueDate,
+          expiryDate: exactBest.expiryDate || welder.certExpiryDate,
+          admissionSheetNumber:
+            exactBest.admissionSheetNumber || welder.admissionSheetNumber,
+          admissionSheetDate:
+            exactBest.admissionSheetDate || welder.admissionSheetDate,
+          lastWorkConfirmationDate:
+            exactBest.lastWorkConfirmationDate || welder.lastWorkConfirmationDate,
+          isGazpromAttested: Boolean(exactBest.isGazpromAttested),
         };
       }
 
-      // 2. Если комбинированный способ (РАД+РД), а у сварщика отдельные удостоверения на РАД и РД
       if (method.includes('+')) {
-        const parts = method.split('+').map((p) => p.trim().toLowerCase());
-        const matched = welder.naksCerts.filter((c) =>
-          parts.includes(c.weldingType.toLowerCase())
+        const parts = method.split('+').map((p) => p.trim());
+        const matchedPerPart = parts
+          .map((part) => selectBestWelderNaksCert(welder, part, context))
+          .filter((c): c is NonNullable<typeof c> => Boolean(c && c.certNumber));
+        // Дедуплицируем по номеру удостоверения
+        const uniqueMatched = matchedPerPart.filter(
+          (c, idx, arr) => arr.findIndex((x) => x.certNumber === c.certNumber) === idx
         );
-        if (matched.length > 0) {
+        if (uniqueMatched.length > 0) {
           return {
-            certNumber: matched.map((m) => `${m.weldingType}: ${m.certNumber}`).join('; '),
-            issueDate: matched[0].issueDate || welder.certIssueDate,
-            expiryDate: matched[0].expiryDate || welder.certExpiryDate,
+            certNumber: uniqueMatched
+              .map((m) => `${m.weldingType}: ${m.certNumber}`)
+              .join('; '),
+            issueDate: uniqueMatched[0].issueDate || welder.certIssueDate,
+            expiryDate: uniqueMatched[0].expiryDate || welder.certExpiryDate,
             admissionSheetNumber:
-              matched.map((m) => m.admissionSheetNumber).filter(Boolean).join('; ') ||
-              welder.admissionSheetNumber,
-            admissionSheetDate: matched[0].admissionSheetDate || welder.admissionSheetDate,
+              uniqueMatched
+                .map((m) => m.admissionSheetNumber)
+                .filter(Boolean)
+                .join('; ') || welder.admissionSheetNumber,
+            admissionSheetDate:
+              uniqueMatched[0].admissionSheetDate || welder.admissionSheetDate,
+            lastWorkConfirmationDate:
+              uniqueMatched[0].lastWorkConfirmationDate ||
+              welder.lastWorkConfirmationDate,
+            isGazpromAttested: uniqueMatched.every((m) => Boolean(m.isGazpromAttested)),
           };
         }
       }
+
+      if (exactBest && exactBest.certNumber) {
+        return {
+          certNumber: exactBest.certNumber,
+          issueDate: exactBest.issueDate || welder.certIssueDate,
+          expiryDate: exactBest.expiryDate || welder.certExpiryDate,
+          admissionSheetNumber:
+            exactBest.admissionSheetNumber || welder.admissionSheetNumber,
+          admissionSheetDate:
+            exactBest.admissionSheetDate || welder.admissionSheetDate,
+          lastWorkConfirmationDate:
+            exactBest.lastWorkConfirmationDate || welder.lastWorkConfirmationDate,
+          isGazpromAttested: Boolean(exactBest.isGazpromAttested),
+        };
+      }
     }
 
-    // 3. Если способ не совпал или не передан, берем первое удостоверение из списка
-    const first = welder.naksCerts[0];
-    if (first && first.certNumber) {
+    // 2. Если способ не совпал или не передан — берём наиболее подходящее (или первое) удостоверение
+    const fallbackBest = selectBestWelderNaksCert(welder, undefined, context) || welder.naksCerts[0];
+    if (fallbackBest && fallbackBest.certNumber) {
       return {
-        certNumber: first.certNumber,
-        issueDate: first.issueDate || welder.certIssueDate,
-        expiryDate: first.expiryDate || welder.certExpiryDate,
-        admissionSheetNumber: first.admissionSheetNumber || welder.admissionSheetNumber,
-        admissionSheetDate: first.admissionSheetDate || welder.admissionSheetDate,
+        certNumber: fallbackBest.certNumber,
+        issueDate: fallbackBest.issueDate || welder.certIssueDate,
+        expiryDate: fallbackBest.expiryDate || welder.certExpiryDate,
+        admissionSheetNumber:
+          fallbackBest.admissionSheetNumber || welder.admissionSheetNumber,
+        admissionSheetDate:
+          fallbackBest.admissionSheetDate || welder.admissionSheetDate,
+        lastWorkConfirmationDate:
+          fallbackBest.lastWorkConfirmationDate || welder.lastWorkConfirmationDate,
+        isGazpromAttested: Boolean(fallbackBest.isGazpromAttested),
       };
     }
   }
@@ -179,5 +231,6 @@ export function getWelderCertForMethod(
     expiryDate: welder.certExpiryDate,
     admissionSheetNumber: welder.admissionSheetNumber,
     admissionSheetDate: welder.admissionSheetDate,
+    lastWorkConfirmationDate: welder.lastWorkConfirmationDate,
   };
 }

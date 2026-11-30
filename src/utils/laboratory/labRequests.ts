@@ -116,7 +116,8 @@ export function getJointLabRequestStatus(
  */
 export function validateJointForLabRequestSubmission(
   joint: WeldJoint,
-  welders: WelderProfile[] = []
+  welders: WelderProfile[] = [],
+  ntd?: string
 ): { canSubmit: boolean; reasons: string[] } {
   const reasons: string[] = [];
 
@@ -156,6 +157,15 @@ export function validateJointForLabRequestSubmission(
       }
     }
 
+    const jointCertContext = {
+      ntd,
+      elem1Material: joint.elem1Material,
+      elem2Material: joint.elem2Material,
+      diameterMm: joint.diameterMm,
+      wallThickness: joint.wallThickness,
+      weldingDate: joint.weldingDate || undefined,
+    };
+
     for (const st of stampsToCheck) {
       const profile =
         findWelderByStamp(welders, st, false) ||
@@ -166,7 +176,7 @@ export function validateJointForLabRequestSubmission(
         continue;
       }
 
-      const certInfo = getWelderCertForMethod(profile, joint.weldingType);
+      const certInfo = getWelderCertForMethod(profile, joint.weldingType, jointCertContext);
       const certStatus = checkNaksCertStatus(
         certInfo.expiryDate,
         joint.weldingDate || undefined
@@ -178,7 +188,11 @@ export function validateJointForLabRequestSubmission(
       const naksCheck = validateWelderNaksAttestation(profile, {
         diameterMm: joint.diameterMm,
         wallThickness: joint.wallThickness,
+        elem1Material: joint.elem1Material,
+        elem2Material: joint.elem2Material,
         weldingType: joint.weldingType,
+        ntd,
+        weldingDate: joint.weldingDate || undefined,
       });
       if (!naksCheck.isValid || naksCheck.errors.length > 0 || naksCheck.warnings.length > 0) {
         for (const err of naksCheck.errors) {

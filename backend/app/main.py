@@ -29,6 +29,7 @@ from app.api.routes.templates import router as templates_router
 from app.api.routes.test_circuits import router as test_circuits_router
 from app.api.routes.users import router as users_router
 from app.api.routes.weather import router as weather_router
+from app.api.routes.welder_documents import router as welder_documents_router
 from app.api.routes.welding_journals import router as welding_journals_router
 from app.api.routes.wps import router as wps_router
 from app.api.deps import get_current_user
@@ -130,6 +131,7 @@ app.include_router(lines_router)
 app.include_router(lrv_router)
 app.include_router(wps_router)
 app.include_router(naks_router)
+app.include_router(welder_documents_router)
 app.include_router(joints_router)
 app.include_router(test_circuits_router)
 app.include_router(executive_docs_router)

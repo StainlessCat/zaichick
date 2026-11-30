@@ -13,11 +13,13 @@ import type {
   TechCardItem,
   TestCircuit,
   TestCircuitDetail,
+  WelderDocumentMeta,
+  WelderDocumentType,
   WelderProfile,
   WeldingMaterialCertificate,
   WeldJoint,
 } from '../types/welding';
-import { apiRequest } from './client';
+import { apiDownloadBlob, apiRequest } from './client';
 import {
   mapAuditLogDto,
   mapCircuitAssignmentResultDto,
@@ -44,6 +46,7 @@ import {
   mapTestCircuitDto,
   mapTestCircuitToCreatePayload,
   mapTestCircuitToUpdatePayload,
+  mapWelderDocumentDto,
   mapWelderDto,
   mapWelderToPayload,
 } from './mappers';
@@ -480,6 +483,134 @@ export const zaychickApi = {
 
   async deleteWelder(welderId: string): Promise<void> {
     await apiRequest(`/api/naks/welders/${welderId}`, { method: 'DELETE' });
+  },
+
+  async listWelderDocuments(
+    welderId: string,
+    filters?: { docType?: WelderDocumentType; documentRef?: string }
+  ): Promise<WelderDocumentMeta[]> {
+    const params = new URLSearchParams();
+    if (filters?.docType) params.set('doc_type', filters.docType);
+    if (filters?.documentRef) params.set('document_ref', filters.documentRef);
+    const qs = params.toString();
+    const rows = await apiRequest<Record<string, unknown>[]>(
+      `/api/naks/welders/${encodeURIComponent(welderId)}/documents${qs ? `?${qs}` : ''}`
+    );
+    return Array.isArray(rows) ? rows.map(mapWelderDocumentDto) : [];
+  },
+
+  async uploadWelderDocument(
+    welderId: string,
+    payload: {
+      file: File;
+      docType: WelderDocumentType;
+      documentRef?: string;
+      title?: string;
+      notes?: string;
+    }
+  ): Promise<WelderDocumentMeta> {
+    const form = new FormData();
+    form.append('file', payload.file);
+    form.append('doc_type', payload.docType);
+    if (payload.documentRef?.trim()) {
+      form.append('document_ref', payload.documentRef.trim());
+    }
+    if (payload.title?.trim()) {
+      form.append('title', payload.title.trim());
+    }
+    if (payload.notes?.trim()) {
+      form.append('notes', payload.notes.trim());
+    }
+    const dto = await apiRequest<Record<string, unknown>>(
+      `/api/naks/welders/${encodeURIComponent(welderId)}/documents`,
+      {
+        method: 'POST',
+        body: form,
+      }
+    );
+    return mapWelderDocumentDto(dto);
+  },
+
+  async fetchWelderDocumentBlob(
+    docId: string,
+    fallbackFilename: string,
+    download = false
+  ): Promise<{ blob: Blob; filename: string; headers: Headers }> {
+    const qs = download ? '?download=true' : '';
+    return apiDownloadBlob(
+      `/api/naks/documents/${encodeURIComponent(docId)}/content${qs}`,
+      fallbackFilename
+    );
+  },
+
+  async deleteWelderDocument(docId: string): Promise<void> {
+    await apiRequest(`/api/naks/documents/${encodeURIComponent(docId)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async listWelderDocuments(
+    welderId: string,
+    filters?: { docType?: WelderDocumentType; documentRef?: string }
+  ): Promise<WelderDocumentMeta[]> {
+    const params = new URLSearchParams();
+    if (filters?.docType) params.set('doc_type', filters.docType);
+    if (filters?.documentRef) params.set('document_ref', filters.documentRef);
+    const qs = params.toString();
+    const rows = await apiRequest<Record<string, unknown>[]>(
+      `/api/naks/welders/${encodeURIComponent(welderId)}/documents${qs ? `?${qs}` : ''}`
+    );
+    return Array.isArray(rows) ? rows.map(mapWelderDocumentDto) : [];
+  },
+
+  async uploadWelderDocument(
+    welderId: string,
+    payload: {
+      file: File;
+      docType: WelderDocumentType;
+      documentRef?: string;
+      title?: string;
+      notes?: string;
+    }
+  ): Promise<WelderDocumentMeta> {
+    const form = new FormData();
+    form.append('file', payload.file);
+    form.append('doc_type', payload.docType);
+    if (payload.documentRef?.trim()) {
+      form.append('document_ref', payload.documentRef.trim());
+    }
+    if (payload.title?.trim()) {
+      form.append('title', payload.title.trim());
+    }
+    if (payload.notes?.trim()) {
+      form.append('notes', payload.notes.trim());
+    }
+    const dto = await apiRequest<Record<string, unknown>>(
+      `/api/naks/welders/${encodeURIComponent(welderId)}/documents`,
+      {
+        method: 'POST',
+        body: form,
+      }
+    );
+    return mapWelderDocumentDto(dto);
+  },
+
+  async fetchWelderDocumentBlob(
+    docId: string,
+    fallbackFilename: string,
+    download = false
+  ): Promise<{ blob: Blob; filename: string; headers: Headers }> {
+    const qs = download ? '?download=true' : '';
+    return apiDownloadBlob(
+      `/api/naks/documents/${encodeURIComponent(docId)}/content${qs}`,
+      fallbackFilename
+    );
+  },
+
+  async deleteWelderDocument(docId: string): Promise<void> {
+    await apiRequest(`/api/naks/documents/${encodeURIComponent(docId)}`, {
+      method: 'DELETE',
+    });
   },
 
   async listTechCards(): Promise<TechCardItem[]> {

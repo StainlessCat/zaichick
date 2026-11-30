@@ -7,6 +7,20 @@ from datetime import date
 from typing import Any
 
 from app.models.enums import ControlResultEnum, NdtMethodEnum
+from app.services.admission_sheet_validation import (
+    validate_welder_admission_sheet_scope,
+)
+from app.services.naks_scope_validation import (
+    add_six_months,
+    does_steel_group_match,
+    get_cert_steel_groups,
+    joint_kind_to_seam_code,
+    normalize_coating_code,
+    requires_gazprom_attestation,
+    resolve_cert_bounds_for_steel,
+    resolve_joint_steel_group_key,
+    select_best_naks_cert,
+)
 from app.services.pipe_calc import (
     detect_lrv_element_type,
     get_max_weld_ends_for_element,
@@ -123,44 +137,85 @@ def validate_welder_naks_attestation(
     wall_thickness: float,
     welding_type: str | None = None,
     steel_group: str | None = None,
+    elem1_material: str | None = None,
+    elem2_material: str | None = None,
+    ntd: str | None = None,
+    welding_date: date | None = None,
+    joint_kind: str | None = None,
+    electrode_coating_type: str | None = None,
+    welding_position: str | None = None,
 ) -> list[ValidationIssue]:
-    """Validate NAKS scope (diameter, wall thickness, steel group, welding method)."""
+    """Validate NAKS scope (Gazprom/OPO contour, per-steel-group diameter & wall thickness with open upper bounds, steel group, seam type, electrode coating, welding position)."""
     issues: list[ValidationIssue] = []
     if welder is None:
         return issues
 
-    area = getattr(welder, "attestation_area", "") or ""
-    naks_certs = list(getattr(welder, "naks_certs", None) or [])
-    weld_method = (welding_type or "").strip()
-
-    specific_cert = None
-    if weld_method and naks_certs:
-        for cert in naks_certs:
-            cw = _enum_str(getattr(cert, "welding_type", None))
-            if cw == weld_method or (weld_method in ("РАД", "РД") and cw == "РАД+РД"):
-                specific_cert = cert
-                break
+    joint_steel_key = resolve_joint_steel_group_key(
+        steel_group=steel_group,
+        elem1_material=elem1_material,
+        elem2_material=elem2_material,
+    )
+    specific_cert = select_best_naks_cert(
+        welder,
+        welding_type=welding_type,
+        ntd=ntd,
+        joint_steel_key=joint_steel_key,
+        diameter_mm=diameter_mm,
+        wall_thickness=wall_thickness,
+        welding_date=welding_date,
+        joint_kind=joint_kind,
+        electrode_coating_type=electrode_coating_type,
+        welding_position=welding_position,
+    )
 
     stamp = getattr(welder, "stamp", "")
-
-    # 1. Diameter bounds
-    min_d = (
-        getattr(specific_cert, "min_diameter_mm", None)
-        if specific_cert and getattr(specific_cert, "min_diameter_mm", None) is not None
-        else getattr(welder, "min_diameter_mm", None)
+    cert_hint = (
+        f" по удостоверению {getattr(specific_cert, 'cert_number', '')}"
+        if specific_cert is not None and getattr(specific_cert, "cert_number", None)
+        else ""
     )
-    max_d = (
-        getattr(specific_cert, "max_diameter_mm", None)
-        if specific_cert and getattr(specific_cert, "max_diameter_mm", None) is not None
-        else getattr(welder, "max_diameter_mm", None)
-    )
-    if min_d is None or max_d is None:
-        d_match = re.search(r"Ø\s*(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)", area, re.IGNORECASE)
-        if d_match:
-            min_d, max_d = float(d_match.group(1)), float(d_match.group(2))
 
-    if min_d is not None and max_d is not None and diameter_mm > 0:
-        if diameter_mm < float(min_d) or diameter_mm > float(max_d):
+    # 0. Gazprom contour check (when NTD requires ПАО «Газпром» and welder uses structured OPO/Gazprom certs)
+    if requires_gazprom_attestation(ntd) and specific_cert is not None:
+        naks_certs = list(getattr(welder, "naks_certs", None) or [])
+        has_structured_contours = any(
+            bool(getattr(c, "is_gazprom_attested", False))
+            or bool(getattr(c, "opo_groups", None))
+            for c in naks_certs
+        )
+        if has_structured_contours and not bool(getattr(specific_cert, "is_gazprom_attested", False)):
+            issues.append(
+                ValidationIssue(
+                    id=f"naks-gazprom-{stamp}",
+                    category="tech",
+                    severity="warning",
+                    field="welder_stamp",
+                    title=f"Нет допуска ПАО «Газпром» ({stamp})",
+                    message=(
+                        f"Для НТД «{ntd}» требуется аттестация с учётом требований ПАО «Газпром». "
+                        f"У сварщика {stamp} подобрано общепромышленное удостоверение "
+                        f"{getattr(specific_cert, 'cert_number', '')}."
+                    ),
+                )
+            )
+
+    min_d, max_d, min_s, max_s, scope_label = resolve_cert_bounds_for_steel(
+        specific_cert, welder, joint_steel_key
+    )
+    steel_hint = f" для {scope_label}" if scope_label else ""
+
+    # 1. Diameter bounds (independent min and max — supports open upper bound «от X и выше»)
+    if diameter_mm > 0:
+        d_below = min_d is not None and diameter_mm < float(min_d)
+        d_above = max_d is not None and diameter_mm > float(max_d)
+        if d_below or d_above:
+            range_str = (
+                f"от Ø{min_d:g} мм и выше"
+                if min_d is not None and max_d is None
+                else f"до Ø{max_d:g} мм"
+                if min_d is None and max_d is not None
+                else f"Ø{min_d:g}–{max_d:g} мм"
+            )
             issues.append(
                 ValidationIssue(
                     id=f"naks-diam-{stamp}",
@@ -170,29 +225,23 @@ def validate_welder_naks_attestation(
                     title=f"Диаметр вне области аттестации НАКС ({stamp})",
                     message=(
                         f"Диаметр стыка Ø{diameter_mm:g} мм выходит за границы аттестации "
-                        f"НАКС сварщика {stamp} (Ø{min_d:g}–{max_d:g} мм)."
+                        f"НАКС сварщика {stamp} ({range_str}{steel_hint}){cert_hint}."
                     ),
                 )
             )
 
-    # 2. Wall thickness bounds
-    min_s = (
-        getattr(specific_cert, "min_wall_thickness_mm", None)
-        if specific_cert and getattr(specific_cert, "min_wall_thickness_mm", None) is not None
-        else getattr(welder, "min_wall_thickness_mm", None)
-    )
-    max_s = (
-        getattr(specific_cert, "max_wall_thickness_mm", None)
-        if specific_cert and getattr(specific_cert, "max_wall_thickness_mm", None) is not None
-        else getattr(welder, "max_wall_thickness_mm", None)
-    )
-    if min_s is None or max_s is None:
-        s_match = re.search(r"S\s*(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)", area, re.IGNORECASE)
-        if s_match:
-            min_s, max_s = float(s_match.group(1)), float(s_match.group(2))
-
-    if min_s is not None and max_s is not None and wall_thickness > 0:
-        if wall_thickness < float(min_s) or wall_thickness > float(max_s):
+    # 2. Wall thickness bounds (independent min and max — supports open upper bound «от X и выше»)
+    if wall_thickness > 0:
+        s_below = min_s is not None and wall_thickness < float(min_s)
+        s_above = max_s is not None and wall_thickness > float(max_s)
+        if s_below or s_above:
+            range_str = (
+                f"от S{min_s:g} мм и выше"
+                if min_s is not None and max_s is None
+                else f"до S{max_s:g} мм"
+                if min_s is None and max_s is not None
+                else f"S{min_s:g}–{max_s:g} мм"
+            )
             issues.append(
                 ValidationIssue(
                     id=f"naks-wall-{stamp}",
@@ -202,23 +251,16 @@ def validate_welder_naks_attestation(
                     title=f"Толщина стенки вне области аттестации НАКС ({stamp})",
                     message=(
                         f"Толщина стенки S{wall_thickness:g} мм выходит за границы аттестации "
-                        f"НАКС сварщика {stamp} (S{min_s:g}–{max_s:g} мм)."
+                        f"НАКС сварщика {stamp} ({range_str}{steel_hint}){cert_hint}."
                     ),
                 )
             )
 
-    # 3. Steel group scope
-    joint_steel = (steel_group or "").upper().strip()
-    if joint_steel:
-        raw_groups = (
-            getattr(specific_cert, "steel_groups", None)
-            if specific_cert and getattr(specific_cert, "steel_groups", None)
-            else getattr(welder, "steel_groups", None)
-            or re.findall(r"[МM]\d{2}", area, re.IGNORECASE)
-        )
-        allowed_groups = [str(g).upper().strip() for g in raw_groups if g]
+    # 3. Steel group scope (strict canonical match — prevents false approval on dissimilar M03+M01)
+    if joint_steel_key:
+        allowed_groups = get_cert_steel_groups(specific_cert, welder)
         if allowed_groups:
-            if not any(g in joint_steel or joint_steel in g for g in allowed_groups):
+            if not any(does_steel_group_match(joint_steel_key, g) for g in allowed_groups):
                 issues.append(
                     ValidationIssue(
                         id=f"naks-steel-{stamp}",
@@ -227,11 +269,79 @@ def validate_welder_naks_attestation(
                         field="welder_stamp",
                         title=f"Группа стали вне области НАКС ({stamp})",
                         message=(
-                            f"Группа стали стыка ({steel_group}) не входит в аттестованные "
-                            f"группы сварщика {stamp} ({', '.join(allowed_groups)})."
+                            f"Группа стали стыка ({steel_group or joint_steel_key}) не входит в аттестованные "
+                            f"группы сварщика {stamp} ({', '.join(allowed_groups)}){cert_hint}."
                         ),
                     )
                 )
+
+    # 4. Seam type check (СШ / УШ)
+    req_seam = joint_kind_to_seam_code(joint_kind)
+    cert_seams = [
+        str(s).strip().upper()
+        for s in (getattr(specific_cert, "seam_types", None) or [])
+        if s
+    ]
+    if req_seam and cert_seams and req_seam not in cert_seams:
+        issues.append(
+            ValidationIssue(
+                id=f"naks-seam-{stamp}",
+                category="tech",
+                severity="warning",
+                field="welder_stamp",
+                title=f"Вид шва вне области НАКС ({stamp})",
+                message=(
+                    f"Вид шва стыка ({req_seam}) не входит в допуск сварщика {stamp} "
+                    f"({', '.join(cert_seams)}){cert_hint}."
+                ),
+            )
+        )
+
+    # 5. Electrode coating type check (Б, Р, РЦ, Ц...) for РД / РАД+РД
+    req_coating = normalize_coating_code(electrode_coating_type)
+    weld_method_str = (welding_type or "").strip()
+    is_rd_method = not weld_method_str or "РД" in weld_method_str
+    cert_coatings = [
+        normalize_coating_code(c)
+        for c in (getattr(specific_cert, "electrode_coating_types", None) or [])
+        if c
+    ]
+    if is_rd_method and req_coating and cert_coatings and req_coating not in cert_coatings:
+        issues.append(
+            ValidationIssue(
+                id=f"naks-coating-{stamp}",
+                category="tech",
+                severity="warning",
+                field="welding_materials",
+                title=f"Тип покрытия электрода вне области НАКС ({stamp})",
+                message=(
+                    f"Тип покрытия электрода «{req_coating}» не входит в область аттестации "
+                    f"сварщика {stamp} ({', '.join(cert_coatings)}){cert_hint}."
+                ),
+            )
+        )
+
+    # 6. Welding position check (В1, Г, Н1, Н2, Н45, П1, П2)
+    req_pos = (welding_position or "").strip().upper()
+    cert_positions = [
+        str(p).strip().upper()
+        for p in (getattr(specific_cert, "welding_positions", None) or [])
+        if p
+    ]
+    if req_pos and cert_positions and req_pos not in cert_positions:
+        issues.append(
+            ValidationIssue(
+                id=f"naks-pos-{stamp}",
+                category="tech",
+                severity="warning",
+                field="welder_stamp",
+                title=f"Положение сварки вне области НАКС ({stamp})",
+                message=(
+                    f"Положение сварки «{req_pos}» не входит в область аттестации "
+                    f"сварщика {stamp} ({', '.join(cert_positions)}){cert_hint}."
+                ),
+            )
+        )
 
     return issues
 
@@ -473,6 +583,18 @@ def validate_weld_joint_comprehensive(
         None,
     )
 
+    effective_ntd = (
+        getattr(selected_tc, "ntd", None)
+        or (getattr(matched_line, "welding_ntd", None) if matched_line is not None else None)
+    )
+    elem1_mat = getattr(joint, "elem1_material", None)
+    elem2_mat = getattr(joint, "elem2_material", None)
+    joint_steel_key = resolve_joint_steel_group_key(
+        steel_group=getattr(selected_tc, "steel_group", None),
+        elem1_material=elem1_mat,
+        elem2_material=elem2_mat,
+    )
+
     for stamp in active_stamps:
         welder = next(
             (w for w in welders if normalize_stamp(w.stamp) == normalize_stamp(stamp)),
@@ -481,7 +603,26 @@ def validate_weld_joint_comprehensive(
         if welder is None:
             continue
 
-        exp_date = getattr(welder, "cert_expiry_date", None)
+        specific_cert = select_best_naks_cert(
+            welder,
+            welding_type=welding_type,
+            ntd=effective_ntd,
+            joint_steel_key=joint_steel_key,
+            diameter_mm=diam,
+            wall_thickness=wall,
+            welding_date=w_date,
+        )
+        cert_num = (
+            getattr(specific_cert, "cert_number", None)
+            if specific_cert is not None and getattr(specific_cert, "cert_number", None)
+            else welder.cert_number
+        )
+
+        exp_date = (
+            getattr(specific_cert, "expiry_date", None)
+            if specific_cert is not None and getattr(specific_cert, "expiry_date", None) is not None
+            else getattr(welder, "cert_expiry_date", None)
+        )
         if w_date and exp_date and w_date > exp_date:
             issues.append(
                 ValidationIssue(
@@ -492,12 +633,16 @@ def validate_weld_joint_comprehensive(
                     title=f"Истек срок удостоверения НАКС ({welder.stamp})",
                     message=(
                         f"На дату сварки ({_fmt_date(w_date)}) срок действия НАКС № "
-                        f"{welder.cert_number} сварщика {welder.full_name} истёк ({_fmt_date(exp_date)})."
+                        f"{cert_num} сварщика {welder.full_name} истёк ({_fmt_date(exp_date)})."
                     ),
                 )
             )
 
-        iss_date = getattr(welder, "cert_issue_date", None)
+        iss_date = (
+            getattr(specific_cert, "issue_date", None)
+            if specific_cert is not None and getattr(specific_cert, "issue_date", None) is not None
+            else getattr(welder, "cert_issue_date", None)
+        )
         if w_date and iss_date and w_date < iss_date:
             issues.append(
                 ValidationIssue(
@@ -508,26 +653,97 @@ def validate_weld_joint_comprehensive(
                     title=f"Дата сварки раньше выдачи НАКС ({welder.stamp})",
                     message=(
                         f"Дата сварки ({_fmt_date(w_date)}) раньше даты выдачи НАКС № "
-                        f"{welder.cert_number} ({_fmt_date(iss_date)})."
+                        f"{cert_num} ({_fmt_date(iss_date)})."
                     ),
                 )
             )
 
-        adm_date = getattr(welder, "admission_sheet_date", None)
-        if w_date and adm_date and w_date < adm_date:
-            issues.append(
-                ValidationIssue(
-                    id=f"chr-admission-sheet-{stamp}",
-                    category="chronology",
-                    severity="error",
-                    field="welder_stamp",
-                    title=f"Сварка раньше даты допускного листа ({welder.stamp})",
-                    message=(
-                        f"Дата сварки ({_fmt_date(w_date)}) раньше оформления допускного листа № "
-                        f"{getattr(welder, 'admission_sheet_number', None) or 'б/н'} ({_fmt_date(adm_date)})."
-                    ),
+        wm_name_for_adm = getattr(joint, "welding_materials", "") or ""
+        matched_mat_for_adm = next(
+            (m for m in welding_materials if m.brand_and_diameter == wm_name_for_adm), None
+        )
+        joint_kind_for_adm = _enum_str(getattr(joint, "joint_kind", None)) or _enum_str(
+            getattr(selected_tc, "joint_kind", None)
+        )
+        has_structured_sheets, adm_issue_dicts = validate_welder_admission_sheet_scope(
+            welder,
+            welding_type=welding_type,
+            welding_date=w_date,
+            object_name=getattr(joint, "object_name", None),
+            diameter_mm=diam,
+            wall_thickness=wall,
+            elem1_wall_thickness=elem1_wall,
+            elem2_wall_thickness=elem2_wall,
+            steel_group=getattr(selected_tc, "steel_group", None),
+            elem1_material=elem1_mat,
+            elem2_material=elem2_mat,
+            elem1_name=getattr(joint, "elem1_name", None),
+            elem2_name=getattr(joint, "elem2_name", None),
+            joint_kind=joint_kind_for_adm,
+            welding_position=getattr(joint, "welding_position", None),
+            electrode_coating_type=getattr(matched_mat_for_adm, "electrode_coating_type", None),
+        )
+        if has_structured_sheets:
+            for item in adm_issue_dicts:
+                issues.append(
+                    ValidationIssue(
+                        id=item["id"],
+                        category=item["category"],
+                        severity=item["severity"],
+                        field=item["field"],
+                        title=item["title"],
+                        message=item["message"],
+                    )
                 )
+        else:
+            adm_date = (
+                getattr(specific_cert, "admission_sheet_date", None)
+                if specific_cert is not None and getattr(specific_cert, "admission_sheet_date", None) is not None
+                else getattr(welder, "admission_sheet_date", None)
             )
+            adm_num = (
+                getattr(specific_cert, "admission_sheet_number", None)
+                if specific_cert is not None and getattr(specific_cert, "admission_sheet_number", None)
+                else getattr(welder, "admission_sheet_number", None)
+            )
+            if w_date and adm_date and w_date < adm_date:
+                issues.append(
+                    ValidationIssue(
+                        id=f"chr-admission-sheet-{stamp}",
+                        category="chronology",
+                        severity="error",
+                        field="welder_stamp",
+                        title=f"Сварка раньше даты допускного листа ({welder.stamp})",
+                        message=(
+                            f"Дата сварки ({_fmt_date(w_date)}) раньше оформления допускного листа № "
+                            f"{adm_num or 'б/н'} ({_fmt_date(adm_date)})."
+                        ),
+                    )
+                )
+
+        # 6-month continuous work confirmation check (стр. 4 удостоверения НАКС)
+        conf_date = (
+            getattr(specific_cert, "last_work_confirmation_date", None)
+            if specific_cert is not None and getattr(specific_cert, "last_work_confirmation_date", None) is not None
+            else getattr(welder, "last_work_confirmation_date", None)
+        )
+        if w_date and conf_date:
+            due_date = add_six_months(conf_date)
+            if w_date > due_date:
+                issues.append(
+                    ValidationIssue(
+                        id=f"chr-naks-work-conf-{stamp}",
+                        category="chronology",
+                        severity="warning",
+                        field="welder_stamp",
+                        title=f"Просрочено подтверждение работы 6 мес. ({welder.stamp})",
+                        message=(
+                            f"На дату сварки ({_fmt_date(w_date)}) истёк 6-месячный срок отметки о работе "
+                            f"по удостоверению НАКС № {cert_num} (отметка от {_fmt_date(conf_date)}, "
+                            f"действовала до {_fmt_date(due_date)})."
+                        ),
+                    )
+                )
 
         if welding_type and not check_welder_method_compliance(welder, welding_type):
             allowed = ", ".join(getattr(welder, "allowed_methods", []) or [])
@@ -545,6 +761,13 @@ def validate_weld_joint_comprehensive(
                 )
             )
 
+        wm_name_for_naks = getattr(joint, "welding_materials", "") or ""
+        matched_mat_for_naks = next(
+            (m for m in welding_materials if m.brand_and_diameter == wm_name_for_naks), None
+        )
+        joint_kind_str = _enum_str(getattr(joint, "joint_kind", None)) or _enum_str(
+            getattr(selected_tc, "joint_kind", None)
+        )
         issues.extend(
             validate_welder_naks_attestation(
                 welder,
@@ -552,6 +775,12 @@ def validate_weld_joint_comprehensive(
                 wall_thickness=wall,
                 welding_type=welding_type,
                 steel_group=getattr(selected_tc, "steel_group", None),
+                elem1_material=elem1_mat,
+                elem2_material=elem2_mat,
+                ntd=effective_ntd,
+                welding_date=w_date,
+                joint_kind=joint_kind_str,
+                electrode_coating_type=getattr(matched_mat_for_naks, "electrode_coating_type", None),
             )
         )
 
@@ -588,6 +817,30 @@ def validate_weld_joint_comprehensive(
                     ),
                 )
             )
+        if requires_gazprom_attestation(effective_ntd):
+            directory_tracks_gazprom = any(
+                bool(getattr(m, "is_gazprom_approved", False))
+                or bool(getattr(m, "gazprom_registry_number", None))
+                for m in welding_materials
+            )
+            if (
+                directory_tracks_gazprom
+                and not bool(getattr(matched_mat, "is_gazprom_approved", False))
+                and not bool(getattr(matched_mat, "gazprom_registry_number", None))
+            ):
+                issues.append(
+                    ValidationIssue(
+                        id="tech-mat-gazprom-registry",
+                        category="tech",
+                        severity="warning",
+                        field="welding_materials",
+                        title="Сварочный материал не отмечен в Реестре ПАО «Газпром»",
+                        message=(
+                            f"Для НТД «{effective_ntd}» требуются сварочные материалы из Реестра ПАО «Газпром». "
+                            f"У материала «{matched_mat.brand_and_diameter}» отсутствует отметка о включении в Реестр."
+                        ),
+                    )
+                )
 
     # BLOCK 2: WPS / TechCard & preheat
     if selected_tc is not None:

@@ -1,13 +1,25 @@
 import React from 'react';
 import {
   Edit3,
+  ExternalLink,
   Lock,
+  Paperclip,
   RotateCcw,
   Trash2,
   Users,
 } from 'lucide-react';
-import { WelderProfile } from '../../types/welding';
-import { formatDateDDMMYY, NaksCertStatusInfo } from '../../utils/weldingLogic';
+import { WelderDocumentType, WelderProfile } from '../../types/welding';
+import {
+  checkWorkConfirmationStatus,
+  formatAdmissionSheetScopeSummary,
+  formatDateDDMMYY,
+  formatDateDDMMYYYY,
+  formatOpoGroups,
+  getWelderDocumentsForAdmissionSheet,
+  getWelderDocumentsForNaksCert,
+  NaksCertStatusInfo,
+  sanitizeSafeHttpUrl,
+} from '../../utils/weldingLogic';
 import { TableColumnFilterHeader } from '../TableColumnFilterPopover';
 import { ColumnResizeHandle } from '../../utils/useResizableColumns';
 
@@ -34,6 +46,14 @@ export interface WeldersTableProps {
   isSaving: boolean;
   onDeleteWelder?: (stamp: string) => Promise<{ ok: boolean; error?: string } | void> | void;
   onOpenWelderModal: (item: WelderProfile, isBrigade: boolean) => void;
+  onOpenDocumentsModal: (
+    welder: WelderProfile,
+    options?: {
+      docType?: WelderDocumentType;
+      documentRef?: string;
+      filter?: 'ALL' | WelderDocumentType;
+    }
+  ) => void;
   onResetAllFilters: () => void;
   getEffectiveWelderCertStatus: (w: WelderProfile) => NaksCertStatusInfo;
   onSetIsSaving: React.Dispatch<React.SetStateAction<boolean>>;
@@ -62,6 +82,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
   isSaving,
   onDeleteWelder,
   onOpenWelderModal: openWelderModal,
+  onOpenDocumentsModal,
   onResetAllFilters: resetAllWelderFilters,
   getEffectiveWelderCertStatus,
   onSetIsSaving: setIsSaving,
@@ -272,7 +293,19 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                 }}
                 className="py-2.5 px-3 font-semibold text-slate-900"
               >
-                {w.fullName}
+                <div>{w.fullName}</div>
+                {!w.isBrigade &&
+                  (w.qualificationGrade || w.weldingExperience || w.birthDate) && (
+                    <div className="mt-0.5 text-[10px] font-normal text-slate-500">
+                      {[
+                        w.qualificationGrade || '',
+                        w.weldingExperience ? `стаж ${w.weldingExperience}` : '',
+                        w.birthDate ? formatDateDDMMYYYY(w.birthDate) : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  )}
               </td>
               <td
                 style={{
@@ -283,17 +316,82 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
               >
                 {hasMultiCerts ? (
                   <div className="space-y-1">
-                    {w.naksCerts!.map((c, idx) => (
-                      <div
-                        key={`${c.weldingType}-${c.certNumber}-${idx}`}
-                        className="flex items-center gap-1.5 text-[11px]"
-                      >
-                        <span className="px-1.5 py-0.25 rounded bg-slate-100 border border-slate-200 text-[#1e3799] font-bold text-[10px] shrink-0">
-                          {c.weldingType}
-                        </span>
-                        <span className="truncate">{c.certNumber}</span>
-                      </div>
-                    ))}
+                    {w.naksCerts!.map((c, idx) => {
+                      const opoStr = formatOpoGroups(c.opoGroups);
+                      const safeCheckUrl = sanitizeSafeHttpUrl(c.naksCheckUrl);
+                      const metaLine = [
+                        c.protocolNumber
+                          ? `Прот. ${c.protocolNumber}${c.protocolDate ? ` от ${formatDateDDMMYY(c.protocolDate)}` : ''}`
+                          : '',
+                        c.attestationCenter || '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ');
+                      return (
+                        <div
+                          key={`${c.weldingType}-${c.certNumber}-${idx}`}
+                          className="space-y-0.5"
+                        >
+                          <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                            <span className="px-1.5 py-0.25 rounded bg-slate-100 border border-slate-200 text-[#1e3799] font-bold text-[10px] shrink-0">
+                              {c.weldingType}
+                            </span>
+                            {c.isGazpromAttested && (
+                              <span className="px-1 py-0.25 rounded bg-sky-100 text-[#1e3799] border border-sky-300 font-sans font-bold text-[9px] shrink-0">
+                                Газпром
+                              </span>
+                            )}
+                            <span className="truncate">{c.certNumber}</span>
+                            {(() => {
+                              const certScans = getWelderDocumentsForNaksCert(w, c.certNumber);
+                              if (certScans.length === 0) return null;
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onOpenDocumentsModal(w, {
+                                      docType: 'NAKS_CERT',
+                                      documentRef: c.certNumber,
+                                      filter: 'NAKS_CERT',
+                                    })
+                                  }
+                                  title={`Открыть сканы удостоверения ${c.certNumber}`}
+                                  className="inline-flex items-center gap-0.5 px-1 py-0.25 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 font-sans font-semibold text-[9px] hover:bg-emerald-100 cursor-pointer shrink-0"
+                                >
+                                  <Paperclip className="w-2.5 h-2.5" />
+                                  <span>{certScans.length}</span>
+                                </button>
+                              );
+                            })()}
+                            {safeCheckUrl && (
+                              <a
+                                href={safeCheckUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Проверить удостоверение в реестре НАКС"
+                                aria-label={`Проверить ${c.certNumber} в реестре НАКС`}
+                                className="inline-flex items-center p-0.5 rounded text-[#1e3799] hover:bg-sky-100 shrink-0"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                          {opoStr && (
+                            <div className="text-[10px] font-sans text-slate-500 pl-0.5 truncate">
+                              {opoStr}
+                            </div>
+                          )}
+                          {metaLine && (
+                            <div
+                              className="text-[10px] font-sans text-slate-400 pl-0.5 truncate"
+                              title={metaLine}
+                            >
+                              {metaLine}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <span>{w.certNumber || '—'}</span>
@@ -330,6 +428,45 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                     {certStatus.message}
                   </span>
                 )}
+                {(() => {
+                  const confStatuses =
+                    hasMultiCerts
+                      ? w.naksCerts!
+                          .filter((c) => Boolean(c.lastWorkConfirmationDate))
+                          .map((c) =>
+                            checkWorkConfirmationStatus(
+                              c.lastWorkConfirmationDate,
+                              c.issueDate
+                            )
+                          )
+                      : w.lastWorkConfirmationDate
+                        ? [
+                            checkWorkConfirmationStatus(
+                              w.lastWorkConfirmationDate,
+                              w.certIssueDate
+                            ),
+                          ]
+                        : [];
+                  const worstConf =
+                    confStatuses.find((s) => s.status === 'expired') ||
+                    confStatuses.find((s) => s.status === 'expiring');
+                  if (!worstConf) return null;
+                  return (
+                    <div className="mt-1">
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold border ${
+                          worstConf.status === 'expired'
+                            ? 'bg-rose-50 text-rose-700 border-rose-300'
+                            : 'bg-amber-50 text-amber-800 border-amber-300'
+                        }`}
+                      >
+                        {worstConf.status === 'expired'
+                          ? `Стаж 6 мес. просрочен до ${formatDateDDMMYY(worstConf.dueDateIso)}`
+                          : `Стаж 6 мес. до ${formatDateDDMMYY(worstConf.dueDateIso)}`}
+                      </span>
+                    </div>
+                  );
+                })()}
               </td>
               <td
                 style={{
@@ -365,12 +502,58 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                   width: getWelderColWidth('admissionSheet'),
                   minWidth: getWelderColWidth('admissionSheet'),
                 }}
-                className="py-2.5 px-3 font-mono text-slate-800 whitespace-nowrap"
+                className="py-2.5 px-3 font-mono text-slate-800"
               >
-                {w.admissionSheetNumber || '—'}{' '}
-                {w.admissionSheetDate
-                  ? `от ${formatDateDDMMYY(w.admissionSheetDate)}`
-                  : ''}
+                {w.admissionSheets && w.admissionSheets.length > 0 ? (
+                  <div className="space-y-1">
+                    {w.admissionSheets.map((s) => {
+                      const summary = formatAdmissionSheetScopeSummary(s);
+                      const sheetScans = getWelderDocumentsForAdmissionSheet(w, s);
+                      return (
+                        <div key={s.id} className="leading-tight">
+                          <div className="flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-slate-900">
+                            <span>
+                              № {s.number}
+                              {s.date ? ` от ${formatDateDDMMYY(s.date)}` : ''}
+                            </span>
+                            {sheetScans.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenDocumentsModal(w, {
+                                    docType: 'ADMISSION_SHEET',
+                                    documentRef: s.number,
+                                    filter: 'ADMISSION_SHEET',
+                                  })
+                                }
+                                title={`Открыть сканы допускного листа № ${s.number}`}
+                                className="inline-flex items-center gap-0.5 px-1 py-0.25 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 font-sans font-semibold text-[9px] hover:bg-emerald-100 cursor-pointer shrink-0"
+                              >
+                                <Paperclip className="w-2.5 h-2.5" />
+                                <span>{sheetScans.length}</span>
+                              </button>
+                            )}
+                          </div>
+                          {summary && (
+                            <div
+                              className="text-[10px] font-sans text-slate-500 truncate max-w-[210px]"
+                              title={summary}
+                            >
+                              {summary}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <span className="whitespace-nowrap">
+                    {w.admissionSheetNumber || '—'}{' '}
+                    {w.admissionSheetDate
+                      ? `от ${formatDateDDMMYY(w.admissionSheetDate)}`
+                      : ''}
+                  </span>
+                )}
               </td>
               <td
                 style={{
@@ -407,11 +590,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                 }}
                 className="py-2.5 px-3 text-center whitespace-nowrap"
               >
-                {!canEdit ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                    <Lock className="w-3.5 h-3.5" />
-                  </span>
-                ) : confirmDeleteWelderStamp === w.stamp ? (
+                {confirmDeleteWelderStamp === w.stamp ? (
                   <div className="inline-flex items-center gap-1">
                     <button
                       type="button"
@@ -433,23 +612,54 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                   </div>
                 ) : (
                   <div className="inline-flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openWelderModal(w, Boolean(w.isBrigade))}
-                      className="p-1.5 rounded text-slate-500 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
-                      title="Редактировать данные сварщика или бригады"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    {onDeleteWelder && (
+                    {!w.isBrigade && (
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteWelderStamp(w.stamp)}
-                        className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                        title={`Удалить клеймо «${w.stamp}»`}
+                        onClick={() => onOpenDocumentsModal(w)}
+                        className={`relative p-1.5 rounded cursor-pointer ${
+                          (w.documents?.length || 0) > 0
+                            ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                            : 'text-slate-500 hover:text-[#1e3799] hover:bg-sky-50'
+                        }`}
+                        title={
+                          (w.documents?.length || 0) > 0
+                            ? `Сканы документов сварщика: ${w.documents?.length}`
+                            : 'Сканы документов сварщика'
+                        }
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Paperclip className="w-4 h-4" />
+                        {(w.documents?.length || 0) > 0 && (
+                          <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-mono font-bold leading-[14px] text-center">
+                            {w.documents!.length}
+                          </span>
+                        )}
                       </button>
+                    )}
+                    {!canEdit ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 ml-0.5">
+                        <Lock className="w-3.5 h-3.5" />
+                      </span>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openWelderModal(w, Boolean(w.isBrigade))}
+                          className="p-1.5 rounded text-slate-500 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
+                          title="Редактировать данные сварщика или бригады"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        {onDeleteWelder && (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteWelderStamp(w.stamp)}
+                            className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                            title={`Удалить клеймо «${w.stamp}»`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 )}

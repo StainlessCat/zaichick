@@ -1,6 +1,19 @@
 import { WelderNaksCert, WelderProfile, WeldJoint } from '../types/welding';
 import { formatDateDDMMYY, normalizeDateToISO } from './dates';
 import { findWelderByStamp, getWelderCertForMethod } from './weldersDirectory';
+import {
+  checkWorkConfirmationStatus,
+  doesSteelGroupMatchAllowed,
+  formatNumericBoundRange,
+  getCertSteelGroups,
+  jointKindToSeamCode,
+  normalizeElectrodeCoatingCode,
+  requiresGazpromAttestation,
+  resolveCertBoundsForSteel,
+  resolveJointSteelGroupKey,
+  selectBestWelderNaksCert,
+  WelderCertSelectionContext,
+} from './naksScopeUtils';
 
 export interface NaksCertStatusInfo {
   status: 'valid' | 'expiring' | 'expired' | 'unknown';
@@ -320,6 +333,12 @@ export interface WelderNaksComplianceCheck {
   isThicknessValid: boolean;
   isSteelGroupValid: boolean;
   isMethodValid: boolean;
+  isContourValid: boolean;
+  isWorkConfirmationValid: boolean;
+  isSeamTypeValid: boolean;
+  isCoatingTypeValid: boolean;
+  isPositionValid: boolean;
+  matchedCert?: WelderNaksCert;
   warnings: string[];
   errors: string[];
 }
@@ -330,7 +349,14 @@ export function validateWelderNaksAttestation(
     diameterMm: number;
     wallThickness: number;
     steelGroup?: string;
+    elem1Material?: string;
+    elem2Material?: string;
     weldingType?: string;
+    ntd?: string;
+    weldingDate?: string;
+    jointKind?: string;
+    electrodeCoatingType?: string;
+    weldingPosition?: string;
   }
 ): WelderNaksComplianceCheck {
   if (!welder) {
@@ -340,6 +366,11 @@ export function validateWelderNaksAttestation(
       isThicknessValid: false,
       isSteelGroupValid: false,
       isMethodValid: false,
+      isContourValid: false,
+      isWorkConfirmationValid: false,
+      isSeamTypeValid: false,
+      isCoatingTypeValid: false,
+      isPositionValid: false,
       warnings: [],
       errors: ['Сварщик не найден или не выбран'],
     };
@@ -348,76 +379,99 @@ export function validateWelderNaksAttestation(
   const warnings: string[] = [];
   const errors: string[] = [];
 
-  // Парсинг параметров из attestationArea, если структурированные поля не заполнены
-  const area = welder.attestationArea || '';
+  const jointSteelKey = resolveJointSteelGroupKey({
+    steelGroup: joint.steelGroup,
+    elem1Material: joint.elem1Material,
+    elem2Material: joint.elem2Material,
+  });
 
-  // Если указан способ сварки, находим конкретное удостоверение НАКС на этот способ
-  const specificCert: WelderNaksCert | undefined = joint.weldingType && welder.naksCerts
-    ? welder.naksCerts.find(
-        (c) =>
-          c.weldingType === joint.weldingType ||
-          (joint.weldingType === 'РАД' && c.weldingType === 'РАД+РД') ||
-          (joint.weldingType === 'РД' && c.weldingType === 'РАД+РД')
-      )
-    : undefined;
+  // Подбираем наиболее подходящее удостоверение среди всех корочек на данный способ сварки
+  const specificCert = selectBestWelderNaksCert(welder, joint.weldingType, {
+    ntd: joint.ntd,
+    steelGroup: joint.steelGroup,
+    elem1Material: joint.elem1Material,
+    elem2Material: joint.elem2Material,
+    diameterMm: joint.diameterMm,
+    wallThickness: joint.wallThickness,
+    weldingDate: joint.weldingDate,
+    jointKind: joint.jointKind,
+    electrodeCoatingType: joint.electrodeCoatingType,
+    weldingPosition: joint.weldingPosition,
+  });
 
-  // 1. Диаметр (приоритет: поля конкретного удостоверения НАКС на способ)
-  let minD = specificCert?.minDiameterMm ?? welder.minDiameterMm;
-  let maxD = specificCert?.maxDiameterMm ?? welder.maxDiameterMm;
-  if (minD === undefined || maxD === undefined) {
-    const dMatch = area.match(/Ø\s*(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)/i);
-    if (dMatch) {
-      minD = parseFloat(dMatch[1]);
-      maxD = parseFloat(dMatch[2]);
+  const certHint = specificCert
+    ? ` по удостоверению ${specificCert.certNumber} (${specificCert.weldingType})`
+    : '';
+
+  // 0. Проверка контура ПАО «Газпром» (если НТД требует СТО Газпром и у сварщика заведены структурированные удостоверения)
+  let isContourValid = true;
+  if (requiresGazpromAttestation(joint.ntd) && specificCert) {
+    const hasStructuredContours = (welder.naksCerts || []).some(
+      (c) => Boolean(c.isGazpromAttested) || Boolean(c.opoGroups && c.opoGroups.length > 0)
+    );
+    if (hasStructuredContours && !specificCert.isGazpromAttested) {
+      isContourValid = false;
+      warnings.push(
+        `Для НТД «${joint.ntd}» требуется аттестация с учётом требований ПАО «Газпром». Подобранное удостоверение ${specificCert.certNumber} не имеет допуска ПАО «Газпром».`
+      );
     }
   }
 
+  // Эффективные границы Ø и S (с учётом группы стали в materialScopes и открытого верха «и выше»)
+  const bounds = resolveCertBoundsForSteel(specificCert, welder, jointSteelKey);
+  const steelHint = bounds.matchedSteelGroupLabel
+    ? ` для ${bounds.matchedSteelGroupLabel}`
+    : '';
+
+  // 1. Диаметр (независимая проверка нижней и верхней границ — поддерживает «от X и выше»)
   let isDiameterValid = true;
-  if (minD !== undefined && maxD !== undefined && joint.diameterMm > 0) {
-    if (joint.diameterMm < minD || joint.diameterMm > maxD) {
+  if (joint.diameterMm > 0) {
+    const dBelow =
+      bounds.minDiameterMm !== undefined && joint.diameterMm < bounds.minDiameterMm;
+    const dAbove =
+      bounds.maxDiameterMm !== undefined && joint.diameterMm > bounds.maxDiameterMm;
+    if (dBelow || dAbove) {
       isDiameterValid = false;
-      const certHint = specificCert ? ` по удостоверению ${specificCert.certNumber} (${specificCert.weldingType})` : '';
-      warnings.push(`Диаметр стыка Ø${joint.diameterMm} мм выходит за границы аттестации НАКС сварщика (Ø${minD}–${maxD} мм)${certHint}.`);
+      const rangeStr = formatNumericBoundRange(bounds.minDiameterMm, bounds.maxDiameterMm);
+      warnings.push(
+        `Диаметр стыка Ø${joint.diameterMm} мм выходит за границы аттестации НАКС сварщика (Ø ${rangeStr}${steelHint})${certHint}.`
+      );
     }
   }
 
-  // 2. Толщина стенки (приоритет: поля конкретного удостоверения НАКС на способ)
-  let minS = specificCert?.minWallThicknessMm ?? welder.minWallThicknessMm;
-  let maxS = specificCert?.maxWallThicknessMm ?? welder.maxWallThicknessMm;
-  if (minS === undefined || maxS === undefined) {
-    const sMatch = area.match(/S\s*(\d+(?:\.\d+)?)\s*[-–—]\s*(\d+(?:\.\d+)?)/i);
-    if (sMatch) {
-      minS = parseFloat(sMatch[1]);
-      maxS = parseFloat(sMatch[2]);
-    }
-  }
-
+  // 2. Толщина стенки (независимая проверка нижней и верхней границ — поддерживает «от X и выше»)
   let isThicknessValid = true;
-  if (minS !== undefined && maxS !== undefined && joint.wallThickness > 0) {
-    if (joint.wallThickness < minS || joint.wallThickness > maxS) {
+  if (joint.wallThickness > 0) {
+    const sBelow =
+      bounds.minWallThicknessMm !== undefined &&
+      joint.wallThickness < bounds.minWallThicknessMm;
+    const sAbove =
+      bounds.maxWallThicknessMm !== undefined &&
+      joint.wallThickness > bounds.maxWallThicknessMm;
+    if (sBelow || sAbove) {
       isThicknessValid = false;
-      const certHint = specificCert ? ` по удостоверению ${specificCert.certNumber} (${specificCert.weldingType})` : '';
-      warnings.push(`Толщина стенки S${joint.wallThickness} мм выходит за границы аттестации НАКС сварщика (S${minS}–${maxS} мм)${certHint}.`);
+      const rangeStr = formatNumericBoundRange(
+        bounds.minWallThicknessMm,
+        bounds.maxWallThicknessMm
+      );
+      warnings.push(
+        `Толщина стенки S${joint.wallThickness} мм выходит за границы аттестации НАКС сварщика (S ${rangeStr}${steelHint})${certHint}.`
+      );
     }
   }
 
-  // 3. Группа стали (приоритет: поля конкретного удостоверения НАКС)
+  // 3. Группа стали (строгое каноническое сопоставление — не пропускает М01 на разнородный стык М03+М01)
   let isSteelGroupValid = true;
-  const jointSteel = (joint.steelGroup || '').toUpperCase().trim();
-  if (jointSteel) {
-    const rawGroups = (specificCert?.steelGroups && specificCert.steelGroups.length > 0)
-      ? specificCert.steelGroups
-      : (welder.steelGroups && welder.steelGroups.length > 0)
-      ? welder.steelGroups
-      : (area.match(/М\d{2}|M\d{2}/gi) || []);
-    const allowedGroups = rawGroups.map((g: string) => g.toUpperCase().trim());
-
+  if (jointSteelKey) {
+    const allowedGroups = getCertSteelGroups(specificCert, welder);
     if (allowedGroups.length > 0) {
-      const match = allowedGroups.some((g: string) => jointSteel.includes(g) || g.includes(jointSteel));
+      const match = allowedGroups.some((g) => doesSteelGroupMatchAllowed(jointSteelKey, g));
       if (!match) {
         isSteelGroupValid = false;
-        const certHint = specificCert ? ` по удостоверению ${specificCert.certNumber}` : '';
-        warnings.push(`Группа стали стыка (${joint.steelGroup}) не входит в аттестованные группы сварщика (${allowedGroups.join(', ')})${certHint}.`);
+        const steelLabel = joint.steelGroup || jointSteelKey;
+        warnings.push(
+          `Группа стали стыка (${steelLabel}) не входит в аттестованные группы сварщика (${allowedGroups.join(', ')})${certHint}.`
+        );
       }
     }
   }
@@ -435,7 +489,81 @@ export function validateWelderNaksAttestation(
     }
   }
 
-  const isValid = isDiameterValid && isThicknessValid && isSteelGroupValid && isMethodValid;
+  // 5. Подтверждение непрерывности работы раз в 6 месяцев (стр. 4 удостоверения)
+  let isWorkConfirmationValid = true;
+  const explicitConfDate =
+    specificCert?.lastWorkConfirmationDate || welder.lastWorkConfirmationDate;
+  if (explicitConfDate) {
+    const confStatus = checkWorkConfirmationStatus(
+      explicitConfDate,
+      specificCert?.issueDate || welder.certIssueDate,
+      joint.weldingDate || undefined
+    );
+    if (confStatus.status === 'expired') {
+      isWorkConfirmationValid = false;
+      warnings.push(
+        `Просрочено 6-месячное подтверждение работы (стр. 4 удостоверения${certHint}): ${confStatus.message}.`
+      );
+    }
+  }
+
+  // 6. Вид шва (СШ / УШ)
+  let isSeamTypeValid = true;
+  const reqSeam = jointKindToSeamCode(joint.jointKind);
+  if (reqSeam && specificCert?.seamTypes && specificCert.seamTypes.length > 0) {
+    const allowedSeams = specificCert.seamTypes.map((s) => s.trim().toUpperCase());
+    if (!allowedSeams.includes(reqSeam)) {
+      isSeamTypeValid = false;
+      warnings.push(
+        `Вид шва стыка (${reqSeam}) не входит в допуск сварщика (${specificCert.seamTypes.join(', ')})${certHint}.`
+      );
+    }
+  }
+
+  // 7. Тип покрытия электрода (Б, Р, РЦ, Ц...) — актуально для РД и РАД+РД
+  let isCoatingTypeValid = true;
+  const reqCoating = normalizeElectrodeCoatingCode(joint.electrodeCoatingType);
+  const isRdMethod = !weldMethod || weldMethod.includes('РД');
+  if (
+    isRdMethod &&
+    reqCoating &&
+    specificCert?.electrodeCoatingTypes &&
+    specificCert.electrodeCoatingTypes.length > 0
+  ) {
+    const allowedCoatings = specificCert.electrodeCoatingTypes.map((c) =>
+      normalizeElectrodeCoatingCode(c)
+    );
+    if (!allowedCoatings.includes(reqCoating)) {
+      isCoatingTypeValid = false;
+      warnings.push(
+        `Тип покрытия электрода «${reqCoating}» не входит в область аттестации НАКС сварщика (${specificCert.electrodeCoatingTypes.join(', ')})${certHint}.`
+      );
+    }
+  }
+
+  // 8. Положение при сварке (В1, Г, Н1, Н2, Н45, П1, П2)
+  let isPositionValid = true;
+  const reqPos = (joint.weldingPosition || '').trim().toUpperCase();
+  if (reqPos && specificCert?.weldingPositions && specificCert.weldingPositions.length > 0) {
+    const allowedPositions = specificCert.weldingPositions.map((p) => p.trim().toUpperCase());
+    if (!allowedPositions.includes(reqPos)) {
+      isPositionValid = false;
+      warnings.push(
+        `Положение сварки «${reqPos}» не входит в область аттестации НАКС сварщика (${specificCert.weldingPositions.join(', ')})${certHint}.`
+      );
+    }
+  }
+
+  const isValid =
+    isDiameterValid &&
+    isThicknessValid &&
+    isSteelGroupValid &&
+    isMethodValid &&
+    isContourValid &&
+    isWorkConfirmationValid &&
+    isSeamTypeValid &&
+    isCoatingTypeValid &&
+    isPositionValid;
 
   return {
     isValid,
@@ -443,6 +571,12 @@ export function validateWelderNaksAttestation(
     isThicknessValid,
     isSteelGroupValid,
     isMethodValid,
+    isContourValid,
+    isWorkConfirmationValid,
+    isSeamTypeValid,
+    isCoatingTypeValid,
+    isPositionValid,
+    matchedCert: specificCert,
     warnings,
     errors,
   };
@@ -506,7 +640,8 @@ export function resolveWeldersSelection(
   selectedStamps: string[],
   brigadeStamp: string | undefined,
   weldersDirectory: WelderProfile[],
-  weldingType?: string
+  weldingType?: string,
+  context?: WelderCertSelectionContext
 ): {
   welderStamp: string;
   welderFullName: string;
@@ -539,7 +674,7 @@ export function resolveWeldersSelection(
 
     if (memberProfiles.length > 0) {
       const certs = memberProfiles.map(
-        (m) => getWelderCertForMethod(m, weldingType).certNumber
+        (m) => getWelderCertForMethod(m, weldingType, context).certNumber
       );
       return {
         welderStamp: `${brigadeProfile.stamp} (${memberProfiles.map((m) => m.stamp).join(', ')})`,
@@ -552,7 +687,7 @@ export function resolveWeldersSelection(
     return {
       welderStamp: brigadeProfile.stamp,
       welderFullName: brigadeProfile.fullName,
-      welderCertNumber: getWelderCertForMethod(brigadeProfile, weldingType).certNumber,
+      welderCertNumber: getWelderCertForMethod(brigadeProfile, weldingType, context).certNumber,
       responsiblePerson: brigadeProfile.crewForeman,
     };
   }
@@ -564,7 +699,7 @@ export function resolveWeldersSelection(
     : canonicalStamps.join(', ');
 
   const certs = matchedProfiles.map(
-    (m) => getWelderCertForMethod(m, weldingType).certNumber
+    (m) => getWelderCertForMethod(m, weldingType, context).certNumber
   );
 
   return {

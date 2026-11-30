@@ -39,13 +39,32 @@ export function normalizeTechCard(tc: Partial<TechCardItem>): TechCardItem {
 }
 
 export function normalizeWelderProfile(w: Partial<WelderProfile>): WelderProfile {
-  let certs: WelderNaksCert[] = Array.isArray(w.naksCerts) ? [...w.naksCerts] : [];
+  let certs: WelderNaksCert[] = Array.isArray(w.naksCerts)
+    ? w.naksCerts.map((c) => ({
+        ...c,
+        steelGroups: c.steelGroups ? [...c.steelGroups] : undefined,
+        opoGroups: c.opoGroups
+          ? c.opoGroups.map((g) => ({ group: g.group, points: [...(g.points || [])] }))
+          : undefined,
+        materialScopes: c.materialScopes
+          ? c.materialScopes.map((s) => ({ ...s }))
+          : undefined,
+        seamTypes: c.seamTypes ? [...c.seamTypes] : undefined,
+        detailTypes: c.detailTypes ? [...c.detailTypes] : undefined,
+        jointRootTypes: c.jointRootTypes ? [...c.jointRootTypes] : undefined,
+        weldingPositions: c.weldingPositions ? [...c.weldingPositions] : undefined,
+        electrodeCoatingTypes: c.electrodeCoatingTypes
+          ? [...c.electrodeCoatingTypes]
+          : undefined,
+      }))
+    : [];
   if (certs.length === 0 && w.allowedMethods && w.allowedMethods.length > 0) {
     certs = w.allowedMethods.map((m) => ({
       weldingType: m as WeldingType,
       certNumber: w.certNumber || 'НАКС',
       issueDate: w.certIssueDate,
       expiryDate: w.certExpiryDate,
+      lastWorkConfirmationDate: w.lastWorkConfirmationDate,
     }));
   }
   if (certs.length === 0 && w.certNumber) {
@@ -55,6 +74,7 @@ export function normalizeWelderProfile(w: Partial<WelderProfile>): WelderProfile
         certNumber: w.certNumber,
         issueDate: w.certIssueDate,
         expiryDate: w.certExpiryDate,
+        lastWorkConfirmationDate: w.lastWorkConfirmationDate,
       },
     ];
   }
@@ -63,12 +83,37 @@ export function normalizeWelderProfile(w: Partial<WelderProfile>): WelderProfile
     id: w.id || `welder-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     stamp: w.stamp || '',
     fullName: w.fullName || '',
+    birthDate: w.birthDate || undefined,
+    qualificationGrade: w.qualificationGrade || undefined,
+    weldingExperience: w.weldingExperience || undefined,
     certNumber: w.certNumber || '',
     certIssueDate: w.certIssueDate,
     certExpiryDate: w.certExpiryDate || '',
+    lastWorkConfirmationDate: w.lastWorkConfirmationDate,
     attestationArea: w.attestationArea || '',
     admissionSheetNumber: w.admissionSheetNumber,
     admissionSheetDate: w.admissionSheetDate,
+    admissionSheets: Array.isArray(w.admissionSheets)
+      ? w.admissionSheets.map((s) => ({
+          ...s,
+          controlResults: Array.isArray(s.controlResults)
+            ? s.controlResults.map((r) => ({ ...r }))
+            : [],
+          scopeElementCombinations: s.scopeElementCombinations
+            ? [...s.scopeElementCombinations]
+            : undefined,
+          scopeSeamTypes: s.scopeSeamTypes ? [...s.scopeSeamTypes] : undefined,
+          scopeWeldLayers: s.scopeWeldLayers ? [...s.scopeWeldLayers] : undefined,
+          scopeSteelGroups: s.scopeSteelGroups ? [...s.scopeSteelGroups] : undefined,
+          scopeElectrodeCoatings: s.scopeElectrodeCoatings
+            ? [...s.scopeElectrodeCoatings]
+            : undefined,
+          scopePositions: s.scopePositions ? [...s.scopePositions] : undefined,
+          scopeJointRootTypes: s.scopeJointRootTypes
+            ? [...s.scopeJointRootTypes]
+            : undefined,
+        }))
+      : undefined,
     allowedMethods: w.allowedMethods && w.allowedMethods.length > 0 ? w.allowedMethods : ['РД'],
     naksCerts: certs,
     crewForeman: w.crewForeman || '',
@@ -94,6 +139,9 @@ export function normalizeMaterialCertificate(
     certificateNumber: m.certificateNumber || '',
     incomingControlAct: m.incomingControlAct || '',
     incomingControlDate: m.incomingControlDate || '',
+    electrodeCoatingType: m.electrodeCoatingType || undefined,
+    isGazpromApproved: Boolean(m.isGazpromApproved),
+    gazpromRegistryNumber: m.gazpromRegistryNumber || undefined,
     status: m.status || 'Допущен в производство',
   };
 }
