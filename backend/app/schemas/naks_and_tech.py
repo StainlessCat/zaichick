@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime as dt
 import uuid
 from datetime import date, datetime
 from typing import Any, Literal
@@ -39,7 +40,7 @@ class AdmissionSheetKssControl(BaseModel):
 class WelderAdmissionSheet(BaseModel):
     id: str = Field(min_length=1, max_length=128)
     number: str = Field(min_length=1, max_length=128)
-    date: date | None = None
+    date: dt.date | None = None
     object_name: str | None = Field(default=None, max_length=512)
     naks_cert_number: str | None = Field(default=None, max_length=128)
 
