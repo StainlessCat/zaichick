@@ -968,6 +968,7 @@ export type LineListColumnKey =
   | 'rkPercent'
   | 'uzkPercent'
   | 'pvkPercent'
+  | 'actualLength'
   | 'readinessProgress'
   | 'computedStatus'
   | 'idStatus'

@@ -3,16 +3,19 @@ import { usePersistentState } from '../../hooks/usePersistentState';
 import {
   FacilityObject,
   LineListColumnKey,
+  LRVItem,
   ProjectLineItem,
   TestCircuit,
   UserAccount,
   WeldJoint,
 } from '../../types/welding';
 import {
+  calculateLineActualLength,
   computeLineListItemStatusFromLineJoints,
   formatExecutiveDocStatusLabel,
   getJointsForLine,
   indexJointsByLine,
+  LineActualLengthSummary,
   LINELIST_COLUMNS,
   normalizeExecutiveDocStatus,
 } from '../../utils/weldingLogic';
@@ -20,7 +23,7 @@ import type { LineCircuitBindingSummary } from './LineListTable';
 import type { LineListKpiSummary } from './LineListKpiStrip';
 import type { SortConfig } from './types';
 
-const LINELIST_VISIBLE_COLS_STORAGE_KEY = 'zaychick_linelist_visible_cols_v1';
+const LINELIST_VISIBLE_COLS_STORAGE_KEY = 'zaychick_linelist_visible_cols_v2';
 const ALL_LINELIST_COLUMN_KEYS: LineListColumnKey[] = LINELIST_COLUMNS.map((c) => c.key);
 
 function readStoredLineListVisibleColumns(): LineListColumnKey[] {
@@ -50,6 +53,7 @@ function readStoredLineListVisibleColumns(): LineListColumnKey[] {
 export interface UseLineListStateParams {
   lineList: ProjectLineItem[];
   joints: WeldJoint[];
+  lrvCatalog?: LRVItem[];
   facilities: FacilityObject[];
   testCircuits: TestCircuit[];
   userAccounts: UserAccount[];
@@ -60,6 +64,7 @@ export interface UseLineListStateParams {
 export function useLineListState({
   lineList,
   joints,
+  lrvCatalog = [],
   facilities,
   testCircuits,
   userAccounts,
@@ -155,11 +160,23 @@ export function useLineListState({
     return map;
   }, [jointsIndex, testCircuits]);
 
-  // O(N + M) расчёт статуса готовности для каждой строки выбранного объекта и РД
+  const lrvByCodeMap = useMemo(() => {
+    const map = new Map<string, LRVItem>();
+    for (const item of lrvCatalog) {
+      const code = item.lrvCode?.trim();
+      if (code && !map.has(code)) {
+        map.set(code, item);
+      }
+    }
+    return map;
+  }, [lrvCatalog]);
+
+  // O(N + M) расчёт статуса готовности и фактической длины для каждой строки выбранного объекта и РД
   const scopedList = useMemo(() => {
     const result: {
       item: ProjectLineItem;
       status: ReturnType<typeof computeLineListItemStatusFromLineJoints>;
+      lengthSummary: LineActualLengthSummary;
     }[] = [];
 
     for (const item of lineList) {
@@ -173,10 +190,11 @@ export function useLineListState({
       result.push({
         item,
         status: computeLineListItemStatusFromLineJoints(item, lineJoints),
+        lengthSummary: calculateLineActualLength(lineJoints, lrvByCodeMap),
       });
     }
     return result;
-  }, [lineList, jointsIndex, selectedObjectName, selectedRdCode]);
+  }, [lineList, jointsIndex, lrvByCodeMap, selectedObjectName, selectedRdCode]);
 
   // Сбрасываем скрытое выделение при смене объекта, шифра РД или удалении строк
   useEffect(() => {
@@ -194,6 +212,7 @@ export function useLineListState({
       row: {
         item: ProjectLineItem;
         status: ReturnType<typeof computeLineListItemStatusFromLineJoints>;
+        lengthSummary: LineActualLengthSummary;
       },
       colKey: LineListColumnKey
     ): string => {
@@ -203,6 +222,11 @@ export function useLineListState({
           return bindings.map((b) => b.circuitName).join(', ');
         }
         return row.item.testContour?.trim() || '';
+      }
+      if (colKey === 'actualLength') {
+        if (!row.lengthSummary.hasData) return 'Не заполнено';
+        if (row.lengthSummary.warnings.length > 0) return 'С замечаниями';
+        return 'Рассчитано';
       }
       if (colKey === 'readinessProgress') {
         if (row.status.totalJoints === 0) return 'Нет стыков';
@@ -266,6 +290,12 @@ export function useLineListState({
     if (!sortConfig) return filtered;
     const { key, direction } = sortConfig;
     return [...filtered].sort((a, b) => {
+      if (key === 'actualLength') {
+        const lenA = a.lengthSummary.hasData ? a.lengthSummary.totalLengthM : -1;
+        const lenB = b.lengthSummary.hasData ? b.lengthSummary.totalLengthM : -1;
+        const cmp = lenA - lenB;
+        return direction === 'asc' ? cmp : -cmp;
+      }
       if (key === 'readinessProgress') {
         const scoreA = a.status.totalJoints === 0 ? -1 : a.status.jointsReadinessPct;
         const scoreB = b.status.totalJoints === 0 ? -1 : b.status.jointsReadinessPct;
@@ -292,8 +322,11 @@ export function useLineListState({
     let ndtSufficientLines = 0;
     let ndtInsufficientLines = 0;
     let signedIdLines = 0;
+    let totalActualLengthM = 0;
+    let totalPipesLengthM = 0;
+    let linesWithLengthCount = 0;
 
-    for (const { item, status } of filteredAndSortedList) {
+    for (const { item, status, lengthSummary } of filteredAndSortedList) {
       weldedJoints += status.weldedJoints;
       totalJoints += status.totalJoints;
       weldedEdi += status.weldedEdi;
@@ -302,6 +335,11 @@ export function useLineListState({
       else if (status.ndtStatus === 'insufficient') ndtInsufficientLines += 1;
       if (normalizeExecutiveDocStatus(item.idStatus) === 'SIGNED') {
         signedIdLines += 1;
+      }
+      if (lengthSummary.hasData) {
+        totalActualLengthM += lengthSummary.totalLengthM;
+        totalPipesLengthM += lengthSummary.pipesLengthM;
+        linesWithLengthCount += 1;
       }
     }
 
@@ -319,6 +357,9 @@ export function useLineListState({
       ndtSufficientLines,
       ndtInsufficientLines,
       signedIdLines,
+      totalActualLengthM: Math.round(totalActualLengthM * 100) / 100,
+      totalPipesLengthM: Math.round(totalPipesLengthM * 100) / 100,
+      linesWithLengthCount,
     };
   }, [filteredAndSortedList, scopedList.length]);
 

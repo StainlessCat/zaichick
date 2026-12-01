@@ -647,6 +647,7 @@ export const LINELIST_COLUMNS: LineListColumnDef[] = [
   { key: 'rkPercent', label: '% контроля РК', shortLabel: '% РК', minWidth: 95, isNumeric: true },
   { key: 'uzkPercent', label: '% контроля УЗК', shortLabel: '% УЗК', minWidth: 95, isNumeric: true },
   { key: 'pvkPercent', label: '% контроля ПВК', shortLabel: '% ПВК', minWidth: 95, isNumeric: true },
+  { key: 'actualLength', label: 'Фактическая длина, м', shortLabel: 'Длина, м', minWidth: 130, isNumeric: true },
   { key: 'readinessProgress', label: 'Готовность', minWidth: 195, isNumeric: true },
   { key: 'computedStatus', label: 'Статус сварки и контроля стыков', shortLabel: 'Статус линии', minWidth: 155 },
   { key: 'idStatus', label: 'Статус ИД', minWidth: 130 },

@@ -9,6 +9,7 @@ export * from './LineListKpiStrip';
 export * from './LineListEditModal';
 export * from './LineListBulkEditModal';
 export * from './LineListAssignCircuitModal';
+export * from './LineLengthBreakdownModal';
 export * from './LineListSummaryStrip';
 export * from './useLineListState';
 export * from './useLineListImport';

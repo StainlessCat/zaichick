@@ -47,6 +47,7 @@ export default defineConfig(() => {
       },
     },
     server: {
+      allowedHosts: true,
       // Proxy API & SSE requests to external FastAPI backend (default to local 127.0.0.1:8000)
       proxy: {
         '/api': {

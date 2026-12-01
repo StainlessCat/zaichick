@@ -20,6 +20,7 @@ import type {
 import { exportProjectLineListToExcel } from '../utils/excelUtils';
 import { useResizableColumns } from '../utils/useResizableColumns';
 import {
+  LineLengthBreakdownModal,
   LineListActiveFilterBar,
   LineListAssignCircuitModal,
   LineListBulkEditModal,
@@ -33,6 +34,7 @@ import {
   useLineListImport,
   useLineListState,
 } from './linelist';
+import type { LineActualLengthSummary } from '../utils/weldingLogic';
 import { useAuth, useAppContext } from '../context';
 
 export interface ProjectLineListViewProps {
@@ -107,11 +109,16 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
   const [confirmDeleteLineId, setConfirmDeleteLineId] = useState<string | null>(null);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [isAssignCircuitModalOpen, setIsAssignCircuitModalOpen] = useState(false);
+  const [lengthModalState, setLengthModalState] = useState<{
+    line: ProjectLineItem;
+    summary: LineActualLengthSummary;
+  } | null>(null);
 
   // Состояние таблицы, O(N+M) индексации стыков, фильтрации, сортировки и KPI
   const state = useLineListState({
     lineList,
     joints,
+    lrvCatalog: app.lrvCatalog,
     facilities,
     testCircuits,
     userAccounts: auth.userAccounts,
@@ -497,6 +504,7 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
         getUniqueValuesForColumn={state.getUniqueValuesForColumn}
         onOpenFacilityLocation={onOpenFacilityLocation}
         onOpenLineInRegistry={onOpenLineInRegistry}
+        onOpenLineLengthModal={(line, summary) => setLengthModalState({ line, summary })}
         onOpenEditLineModal={openEditLineModal}
         onDeleteLineItems={onDeleteLineItems}
         confirmDeleteLineId={confirmDeleteLineId}
@@ -553,6 +561,15 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
         onAssignLinesToCircuit={onAssignLinesToCircuit}
         onAssignedSuccess={() => state.setSelectedLineIds([])}
         onOpenTestingCircuits={onOpenTestingCircuits}
+      />
+
+      {/* Модальное окно детализации фактической длины линии по диаметрам */}
+      <LineLengthBreakdownModal
+        isOpen={Boolean(lengthModalState)}
+        line={lengthModalState?.line ?? null}
+        summary={lengthModalState?.summary ?? null}
+        onOpenLineInRegistry={onOpenLineInRegistry}
+        onClose={() => setLengthModalState(null)}
       />
     </div>
   );

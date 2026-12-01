@@ -11,6 +11,7 @@ import {
   Gauge,
   MapPin,
   RotateCcw,
+  Ruler,
   Trash2,
 } from 'lucide-react';
 import {
@@ -23,6 +24,7 @@ import {
   computeLineListItemStatus,
   formatDateDDMMYY,
   formatExecutiveDocStatusLabel,
+  LineActualLengthSummary,
   LINELIST_COLUMNS,
   normalizeExecutiveDocStatus,
 } from '../../utils/weldingLogic';
@@ -43,6 +45,7 @@ interface LineListTableProps {
   filteredAndSortedList: {
     item: ProjectLineItem;
     status: ReturnType<typeof computeLineListItemStatus>;
+    lengthSummary: LineActualLengthSummary;
   }[];
   visibleColumns: LineListColumnKey[];
   selectedLineIds: string[];
@@ -73,6 +76,7 @@ interface LineListTableProps {
   ) => { value: string; count: number }[];
   onOpenFacilityLocation?: (objName: string) => void;
   onOpenLineInRegistry?: (uniqueLineId: string) => void;
+  onOpenLineLengthModal?: (item: ProjectLineItem, summary: LineActualLengthSummary) => void;
   onOpenEditLineModal: (item: ProjectLineItem) => void;
   onDeleteLineItems: (ids: string[]) => void;
   confirmDeleteLineId: string | null;
@@ -110,6 +114,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
   getUniqueValuesForColumn,
   onOpenFacilityLocation,
   onOpenLineInRegistry,
+  onOpenLineLengthModal,
   onOpenEditLineModal,
   onDeleteLineItems,
   confirmDeleteLineId,
@@ -149,6 +154,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
     colKey: LineListColumnKey,
     item: ProjectLineItem,
     status: ReturnType<typeof computeLineListItemStatus>,
+    lengthSummary: LineActualLengthSummary,
     canEditRow: boolean,
     canDeleteRow: boolean,
     rowBgClass: string
@@ -470,6 +476,70 @@ export const LineListTable: React.FC<LineListTableProps> = ({
           </td>
         );
 
+      case 'actualLength': {
+        const hasWarnings = lengthSummary.warnings.length > 0;
+        const hasErrors = lengthSummary.warnings.some((w) => w.severity === 'error');
+        const diametersCount = lengthSummary.byDiameter.length;
+        return (
+          <td
+            key={colKey}
+            style={widthStyle}
+            className="py-2 px-2.5 border-r border-slate-200 text-right"
+          >
+            {status.totalJoints === 0 ? (
+              <span className="text-slate-300 font-mono text-[11px]">—</span>
+            ) : !lengthSummary.hasData ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenLineLengthModal?.(item, lengthSummary);
+                }}
+                title="В паспортах стыков не заполнены длины элементов. Нажмите для подробностей"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-slate-400 hover:text-[#1e3799] hover:bg-sky-50 transition-colors cursor-pointer"
+              >
+                <Ruler className="w-3 h-3 shrink-0" />
+                <span>Нет длин</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenLineLengthModal?.(item, lengthSummary);
+                }}
+                title={`Итого: ${lengthSummary.totalLengthM} м · Трубы: ${lengthSummary.pipesLengthM} м · СДТ/ЗРА: ${lengthSummary.fittingsValvesLengthM} м · Нажмите для разбивки по диаметрам`}
+                className="w-full text-right group rounded-md px-1.5 py-0.5 -mx-1.5 hover:bg-sky-50/90 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center justify-end gap-1 leading-tight">
+                  {hasWarnings && (
+                    <AlertTriangle
+                      className={`w-3 h-3 shrink-0 ${
+                        hasErrors ? 'text-rose-600' : 'text-amber-600'
+                      }`}
+                    />
+                  )}
+                  <span className="font-mono font-bold text-[#1e3799] group-hover:underline tabular-nums whitespace-nowrap">
+                    {lengthSummary.totalLengthM.toLocaleString('ru-RU', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}{' '}
+                    м
+                  </span>
+                </div>
+                <div className="text-[10px] font-mono text-slate-500 leading-tight mt-0.5 whitespace-nowrap">
+                  {diametersCount > 1
+                    ? `${diametersCount} диам. · ${lengthSummary.exactSharePct}% зав.№`
+                    : lengthSummary.byDiameter[0]?.diameterMm
+                      ? `Ø${lengthSummary.byDiameter[0].diameterMm} · ${lengthSummary.exactSharePct}% зав.№`
+                      : `${lengthSummary.exactSharePct}% зав.№`}
+                </div>
+              </button>
+            )}
+          </td>
+        );
+      }
+
       case 'readinessProgress':
         return (
           <td
@@ -777,7 +847,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                 )}
                 {virtualRows.map((virtualRow) => {
                   const rowIdx = virtualRow.index;
-                  const { item, status } = filteredAndSortedList[rowIdx];
+                  const { item, status, lengthSummary } = filteredAndSortedList[rowIdx];
                   const isSelected = selectedSet.has(item.id);
                   const rowEditCheck = currentUser
                     ? canUserMutateRecord(currentUser, item, ['PTO'], 'edit', true)
@@ -819,6 +889,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                           col.key,
                           item,
                           status,
+                          lengthSummary,
                           canEditRow,
                           canDeleteRow,
                           rowBgClass
