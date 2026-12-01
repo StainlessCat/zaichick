@@ -15,6 +15,8 @@ export interface AdmissionSheetScopeSectionProps {
   form: WelderAdmissionSheet;
   allWeldingMethods: WeldingType[];
   onChange: (patch: Partial<WelderAdmissionSheet>) => void;
+  materialsSuggestions?: string[];
+  equipmentSuggestions?: string[];
 }
 
 const QUICK_SCOPE_STEEL_GROUPS = [
@@ -35,7 +37,13 @@ function parseNumOrUndefined(val: string): number | undefined {
 
 export const AdmissionSheetScopeSection: React.FC<
   AdmissionSheetScopeSectionProps
-> = ({ form, allWeldingMethods, onChange }) => {
+> = ({
+  form,
+  allWeldingMethods,
+  onChange,
+  materialsSuggestions = [],
+  equipmentSuggestions = [],
+}) => {
   const [customSteel, setCustomSteel] = useState('');
 
   const toggleArr = (
@@ -399,11 +407,19 @@ export const AdmissionSheetScopeSection: React.FC<
           </div>
           <input
             type="text"
+            list={materialsSuggestions.length > 0 ? 'as-scope-materials-list' : undefined}
             value={form.scopeMaterialsText || ''}
             onChange={(e) => onChange({ scopeMaterialsText: e.target.value })}
             placeholder="Сварочные материалы и аналоги из реестра ПАО «Газпром»"
             className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-[11px]"
           />
+          {materialsSuggestions.length > 0 && (
+            <datalist id="as-scope-materials-list">
+              {materialsSuggestions.map((item) => (
+                <option key={item} value={item} />
+              ))}
+            </datalist>
+          )}
         </div>
 
         <div>
@@ -412,11 +428,19 @@ export const AdmissionSheetScopeSection: React.FC<
           </label>
           <input
             type="text"
+            list={equipmentSuggestions.length > 0 ? 'as-scope-equipment-list' : undefined}
             value={form.scopeEquipmentText || ''}
             onChange={(e) => onChange({ scopeEquipmentText: e.target.value })}
             placeholder="Напр.: СТИЛАРК EVOTIG 350 P DC и аналоги из реестра ПАО «Газпром»"
             className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-[11px]"
           />
+          {equipmentSuggestions.length > 0 && (
+            <datalist id="as-scope-equipment-list">
+              {equipmentSuggestions.map((item) => (
+                <option key={item} value={item} />
+              ))}
+            </datalist>
+          )}
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-700">
               <span>Разнотолщинность до</span>

@@ -9,6 +9,7 @@ from fastapi import HTTPException, UploadFile, status
 
 MAX_WELDER_SCAN_BYTES = 15 * 1024 * 1024  # 15 MB per scan document
 ALLOWED_DOC_TYPES = frozenset({"NAKS_CERT", "ADMISSION_SHEET", "OTHER"})
+_HTTP_413_TOO_LARGE = getattr(status, "HTTP_413_CONTENT_TOO_LARGE", 413)
 
 ALLOWED_EXTENSIONS_BY_MIME: dict[str, tuple[str, ...]] = {
     "application/pdf": (".pdf",),
@@ -44,7 +45,7 @@ def detect_allowed_scan_mime(raw: bytes) -> str | None:
     """
     if not raw or len(raw) < 4:
         return None
-    if raw.startswith(b"%PDF-"):
+    if raw[:64].lstrip(b"\xef\xbb\xbf\r\n\t \x00").startswith(b"%PDF-"):
         return "application/pdf"
     if raw.startswith(b"\xff\xd8\xff"):
         return "image/jpeg"
@@ -94,7 +95,7 @@ async def read_scan_upload_with_limit(
     """
     if file.size is not None and file.size > max_bytes:
         raise HTTPException(
-            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            status_code=_HTTP_413_TOO_LARGE,
             detail=f"Размер файла превышает допустимый лимит {max_bytes // (1024 * 1024)} МБ.",
         )
 
@@ -109,7 +110,7 @@ async def read_scan_upload_with_limit(
         total_bytes += len(chunk)
         if total_bytes > max_bytes:
             raise HTTPException(
-                status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                status_code=_HTTP_413_TOO_LARGE,
                 detail=f"Размер файла превышает допустимый лимит {max_bytes // (1024 * 1024)} МБ.",
             )
         chunks.append(chunk)

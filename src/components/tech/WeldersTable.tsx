@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Edit3,
-  ExternalLink,
   Lock,
   Paperclip,
   RotateCcw,
@@ -10,7 +9,6 @@ import {
 } from 'lucide-react';
 import { WelderDocumentType, WelderProfile } from '../../types/welding';
 import {
-  checkWorkConfirmationStatus,
   formatAdmissionSheetScopeSummary,
   formatDateDDMMYY,
   formatDateDDMMYYYY,
@@ -18,7 +16,6 @@ import {
   getWelderDocumentsForAdmissionSheet,
   getWelderDocumentsForNaksCert,
   NaksCertStatusInfo,
-  sanitizeSafeHttpUrl,
 } from '../../utils/weldingLogic';
 import { TableColumnFilterHeader } from '../TableColumnFilterPopover';
 import { ColumnResizeHandle } from '../../utils/useResizableColumns';
@@ -318,7 +315,6 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                   <div className="space-y-1">
                     {w.naksCerts!.map((c, idx) => {
                       const opoStr = formatOpoGroups(c.opoGroups);
-                      const safeCheckUrl = sanitizeSafeHttpUrl(c.naksCheckUrl);
                       const metaLine = [
                         c.protocolNumber
                           ? `Прот. ${c.protocolNumber}${c.protocolDate ? ` от ${formatDateDDMMYY(c.protocolDate)}` : ''}`
@@ -363,18 +359,6 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                                 </button>
                               );
                             })()}
-                            {safeCheckUrl && (
-                              <a
-                                href={safeCheckUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Проверить удостоверение в реестре НАКС"
-                                aria-label={`Проверить ${c.certNumber} в реестре НАКС`}
-                                className="inline-flex items-center p-0.5 rounded text-[#1e3799] hover:bg-sky-100 shrink-0"
-                              >
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
-                            )}
                           </div>
                           {opoStr && (
                             <div className="text-[10px] font-sans text-slate-500 pl-0.5 truncate">
@@ -428,45 +412,6 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                     {certStatus.message}
                   </span>
                 )}
-                {(() => {
-                  const confStatuses =
-                    hasMultiCerts
-                      ? w.naksCerts!
-                          .filter((c) => Boolean(c.lastWorkConfirmationDate))
-                          .map((c) =>
-                            checkWorkConfirmationStatus(
-                              c.lastWorkConfirmationDate,
-                              c.issueDate
-                            )
-                          )
-                      : w.lastWorkConfirmationDate
-                        ? [
-                            checkWorkConfirmationStatus(
-                              w.lastWorkConfirmationDate,
-                              w.certIssueDate
-                            ),
-                          ]
-                        : [];
-                  const worstConf =
-                    confStatuses.find((s) => s.status === 'expired') ||
-                    confStatuses.find((s) => s.status === 'expiring');
-                  if (!worstConf) return null;
-                  return (
-                    <div className="mt-1">
-                      <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-sans font-semibold border ${
-                          worstConf.status === 'expired'
-                            ? 'bg-rose-50 text-rose-700 border-rose-300'
-                            : 'bg-amber-50 text-amber-800 border-amber-300'
-                        }`}
-                      >
-                        {worstConf.status === 'expired'
-                          ? `Стаж 6 мес. просрочен до ${formatDateDDMMYY(worstConf.dueDateIso)}`
-                          : `Стаж 6 мес. до ${formatDateDDMMYY(worstConf.dueDateIso)}`}
-                      </span>
-                    </div>
-                  );
-                })()}
               </td>
               <td
                 style={{

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   ClipboardCheck,
   Edit3,
+  FileSpreadsheet,
   Lock,
   Paperclip,
   Plus,
@@ -23,6 +24,10 @@ import {
   getWelderDocumentsForAdmissionSheet,
   syncLegacyAdmissionSheetFields,
 } from '../../utils/weldingLogic';
+import {
+  downloadAdmissionSheetXlsx,
+  exportAdmissionSheetsRegistryToXlsx,
+} from '../../utils/excel/admissionSheetExcel';
 import { Button, Input } from '../ui';
 import { AdmissionSheetEditModal } from './AdmissionSheetEditModal';
 import { AdmissionSheetPrintModal } from './AdmissionSheetPrintModal';
@@ -322,17 +327,28 @@ export const AdmissionSheetsDirectoryView: React.FC<
               Реестр допускных листов по результатам КСС
             </h3>
           </div>
-          {canEdit && (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
-              variant="primary"
-              onClick={openCreateModal}
-              disabled={personalWelders.length === 0}
+              variant="secondary"
+              onClick={() => exportAdmissionSheetsRegistryToXlsx(filteredRows)}
+              disabled={filteredRows.length === 0}
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Добавить допускной лист</span>
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+              <span>Выгрузить в Excel</span>
             </Button>
-          )}
+            {canEdit && (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={openCreateModal}
+                disabled={personalWelders.length === 0}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Добавить допускной лист</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="px-4 py-2 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2.5">
@@ -581,6 +597,14 @@ export const AdmissionSheetsDirectoryView: React.FC<
                             })()}
                             <button
                               type="button"
+                              onClick={() => downloadAdmissionSheetXlsx(welder, sheet)}
+                              className="p-1.5 rounded text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                              title="Выгрузить допускной лист в Excel"
+                            >
+                              <FileSpreadsheet className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => setPrintTarget({ welder, sheet })}
                               className="p-1.5 rounded text-slate-500 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
                               title="Печать допускного листа"
@@ -642,6 +666,14 @@ export const AdmissionSheetsDirectoryView: React.FC<
           );
           if (targetWelder) {
             setPrintTarget({ welder: targetWelder, sheet: form });
+          }
+        }}
+        onExportExcel={() => {
+          const targetWelder = personalWelders.find(
+            (w) => w.stamp === selectedWelderStamp
+          );
+          if (targetWelder) {
+            downloadAdmissionSheetXlsx(targetWelder, form);
           }
         }}
         onOpenDocuments={() => {

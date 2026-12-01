@@ -1,11 +1,12 @@
 import React, { useMemo, useRef } from 'react';
-import { Download, FileText, Printer, X } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, Printer, X } from 'lucide-react';
 import { WelderAdmissionSheet, WelderProfile } from '../../types/welding';
 import {
   buildAdmissionSheetPrintHtml,
   downloadAdmissionSheetHtml,
   printAdmissionSheetDocument,
 } from '../../utils/admissionSheetPrintHtml';
+import { downloadAdmissionSheetXlsx } from '../../utils/excel/admissionSheetExcel';
 import { formatDateDDMMYYYY } from '../../utils/weldingLogic';
 
 export interface AdmissionSheetPrintModalProps {
@@ -81,6 +82,14 @@ export const AdmissionSheetPrintModal: React.FC<AdmissionSheetPrintModalProps> =
             >
               <Printer className="w-4 h-4" />
               <span>Печать документа</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => downloadAdmissionSheetXlsx(welder, sheet)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition-colors"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>Выгрузить в Excel</span>
             </button>
             <button
               type="button"

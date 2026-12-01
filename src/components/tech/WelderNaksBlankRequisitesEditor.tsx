@@ -2,35 +2,27 @@ import React, { useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
-  ExternalLink,
   FileBadge2,
-  QrCode,
 } from 'lucide-react';
 import { WelderNaksCert } from '../../types/welding';
-import {
-  formatDateDDMMYYYY,
-  isValidHttpUrlInput,
-  sanitizeSafeHttpUrl,
-} from '../../utils/weldingLogic';
+import { formatDateDDMMYYYY } from '../../utils/weldingLogic';
 
 export interface WelderNaksBlankRequisitesEditorProps {
   cert: WelderNaksCert;
   onChange: (patch: Partial<WelderNaksCert>) => void;
+  attestationCenterSuggestions?: string[];
 }
 
 export const WelderNaksBlankRequisitesEditor: React.FC<
   WelderNaksBlankRequisitesEditorProps
-> = ({ cert, onChange }) => {
+> = ({ cert, onChange, attestationCenterSuggestions = [] }) => {
   const filledCount =
     (cert.protocolNumber?.trim() ? 1 : 0) +
     (cert.protocolDate?.trim() ? 1 : 0) +
-    (cert.attestationCenter?.trim() ? 1 : 0) +
-    (cert.naksCheckUrl?.trim() ? 1 : 0);
+    (cert.attestationCenter?.trim() ? 1 : 0);
 
   const [isExpanded, setIsExpanded] = useState(filledCount > 0);
-
-  const safeCheckUrl = sanitizeSafeHttpUrl(cert.naksCheckUrl);
-  const urlIsValid = isValidHttpUrlInput(cert.naksCheckUrl);
+  const centerListId = React.useId();
 
   return (
     <div className="rounded-md bg-white border border-slate-200 overflow-hidden">
@@ -47,7 +39,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
           )}
           <FileBadge2 className="w-3.5 h-3.5 text-[#1e3799] shrink-0" />
           <span className="text-[10px] font-bold uppercase tracking-wide text-slate-700">
-            Реквизиты бланка НАКС и реестр
+            Реквизиты бланка НАКС
           </span>
         </div>
         <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono truncate">
@@ -58,7 +50,6 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
               {[
                 cert.protocolNumber ? `Прот. ${cert.protocolNumber}` : '',
                 cert.attestationCenter || '',
-                safeCheckUrl ? 'Реестр НАКС' : '',
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -68,7 +59,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
       </button>
 
       {isExpanded && (
-        <div className="px-2.5 pb-2.5 pt-1.5 border-t border-slate-100 space-y-2.5">
+        <div className="px-2.5 pb-2.5 pt-1.5 border-t border-slate-100">
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px_1.2fr] gap-2 items-end">
             <div>
               <label className="block text-[10px] text-slate-500 mb-0.5">
@@ -110,6 +101,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
               </label>
               <input
                 type="text"
+                list={attestationCenterSuggestions.length > 0 ? centerListId : undefined}
                 value={cert.attestationCenter || ''}
                 onChange={(e) =>
                   onChange({ attestationCenter: e.target.value })
@@ -117,45 +109,14 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
                 placeholder="ООО «АЦ-ТОР», ТОР-5АЦ"
                 className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-[11px]"
               />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between gap-2 mb-0.5">
-              <label className="inline-flex items-center gap-1 text-[10px] text-slate-500">
-                <QrCode className="w-3 h-3 text-slate-400" />
-                <span>Ссылка проверки в реестре НАКС</span>
-              </label>
-              {safeCheckUrl && (
-                <a
-                  href={safeCheckUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#1e3799] hover:underline"
-                >
-                  <span>Открыть в реестре НАКС</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+              {attestationCenterSuggestions.length > 0 && (
+                <datalist id={centerListId}>
+                  {attestationCenterSuggestions.map((item) => (
+                    <option key={item} value={item} />
+                  ))}
+                </datalist>
               )}
             </div>
-            <input
-              type="url"
-              value={cert.naksCheckUrl || ''}
-              onChange={(e) =>
-                onChange({ naksCheckUrl: e.target.value })
-              }
-              placeholder="https://naks.ru/assp/reestrperson/..."
-              className={`w-full px-2 py-1 bg-white border rounded font-mono text-[11px] ${
-                urlIsValid
-                  ? 'border-slate-300'
-                  : 'border-rose-400 bg-rose-50/40 text-rose-800'
-              }`}
-            />
-            {!urlIsValid && (
-              <div className="mt-0.5 text-[10px] font-medium text-rose-700">
-                Укажите корректную ссылку, начинающуюся с https:// или http://
-              </div>
-            )}
           </div>
         </div>
       )}

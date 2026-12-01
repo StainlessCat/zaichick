@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import defer
+from sqlalchemy.orm import defer, undefer
 
 from app.api.deps import (
     get_client_ip,
@@ -156,7 +156,11 @@ async def get_welder_document_content(
     session: AsyncSession = Depends(get_db_session),
 ) -> Response:
     doc = (
-        await session.execute(select(WelderDocument).where(WelderDocument.id == doc_id))
+        await session.execute(
+            select(WelderDocument)
+            .options(undefer(WelderDocument.file_data))
+            .where(WelderDocument.id == doc_id)
+        )
     ).scalar_one_or_none()
     if doc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Скан документа не найден.")
@@ -176,7 +180,7 @@ async def get_welder_document_content(
         headers["Content-Security-Policy"] = "default-src 'none'; sandbox"
 
     return Response(
-        content=doc.file_data,
+        content=bytes(doc.file_data),
         media_type=media_type,
         headers=headers,
     )

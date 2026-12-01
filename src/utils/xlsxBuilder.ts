@@ -10,7 +10,7 @@ export interface XlsxSheetInput {
   columnWidths?: number[];
 }
 
-function escapeXml(value: string): string {
+export function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -21,7 +21,7 @@ function escapeXml(value: string): string {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 }
 
-function columnIndexToLetters(indexZeroBased: number): string {
+export function columnIndexToLetters(indexZeroBased: number): string {
   let n = indexZeroBased + 1;
   let letters = '';
   while (n > 0) {
@@ -143,7 +143,7 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function buildZipStore(files: Array<{ name: string; data: Uint8Array }>): Uint8Array {
+export function buildZipStore(files: Array<{ name: string; data: Uint8Array }>): Uint8Array {
   const encoder = new TextEncoder();
   const localParts: Uint8Array[] = [];
   const centralParts: Uint8Array[] = [];

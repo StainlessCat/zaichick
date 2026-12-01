@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Check,
   ChevronDown,
   ChevronRight,
   ClipboardCheck,
+  Copy,
+  FileSpreadsheet,
   Loader2,
   Paperclip,
   Plus,
@@ -22,6 +24,10 @@ import {
   getWelderDocumentsForAdmissionSheet,
   isWelderPersistedUuid,
 } from '../../utils/weldingLogic';
+import {
+  applyAdmissionSheetTemplate,
+  collectAdmissionSheetSuggestions,
+} from '../../utils/welderSuggestions';
 import { AdmissionSheetScopeSection } from './AdmissionSheetScopeSection';
 
 export interface AdmissionSheetEditModalProps {
@@ -38,6 +44,7 @@ export interface AdmissionSheetEditModalProps {
   onClose: () => void;
   onSubmit: (e: React.FormEvent) => void;
   onPrintPreview?: () => void;
+  onExportExcel?: () => void;
   onOpenDocuments?: () => void;
 }
 
@@ -63,6 +70,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
   onClose,
   onSubmit,
   onPrintPreview,
+  onExportExcel,
   onOpenDocuments,
 }) => {
   const [showSignatories, setShowSignatories] = useState(
@@ -73,6 +81,36 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
         form.customerSkRepName
     )
   );
+  const [templateSheetKey, setTemplateSheetKey] = useState('');
+
+  const suggestions = useMemo(
+    () => collectAdmissionSheetSuggestions(personalWelders, facilityNames),
+    [personalWelders, facilityNames]
+  );
+
+  const templateSheetOptions = useMemo(
+    () =>
+      suggestions.previousSheets.filter(
+        (opt) => !(isEditing && opt.sheet.id === form.id && opt.welder.stamp === welderStamp)
+      ),
+    [suggestions.previousSheets, isEditing, form.id, welderStamp]
+  );
+
+  const handleApplySheetTemplate = () => {
+    if (!templateSheetKey) return;
+    const found = templateSheetOptions.find((opt) => opt.key === templateSheetKey);
+    if (!found) return;
+    const merged = applyAdmissionSheetTemplate(form, found.sheet);
+    onChangeForm(merged);
+    if (
+      found.sheet.approverName ||
+      found.sheet.contractorRepName ||
+      found.sheet.pilRepName ||
+      found.sheet.customerSkRepName
+    ) {
+      setShowSignatories(true);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -161,6 +199,38 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
             </div>
           )}
 
+          {templateSheetOptions.length > 0 && (
+            <div className="p-2.5 rounded-lg bg-sky-50/70 border border-sky-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#1e3799]">
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                <span>Подставить данные из ранее оформленного листа:</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 flex-1 justify-end min-w-[260px]">
+                <select
+                  value={templateSheetKey}
+                  onChange={(e) => setTemplateSheetKey(e.target.value)}
+                  aria-label="Образец допускного листа для подстановки"
+                  className="flex-1 max-w-md px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-[11px]"
+                >
+                  <option value="">Выберите допускной лист...</option>
+                  {templateSheetOptions.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!templateSheetKey}
+                  onClick={handleApplySheetTemplate}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#1e3799] text-white text-[11px] font-semibold hover:bg-[#15276e] disabled:opacity-45 cursor-pointer"
+                >
+                  <span>Подставить</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Шапка и Раздел 1: привязка к сварщику, НАКС и объекту */}
           <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
             <h4 className="text-xs font-bold text-[#1e3799]">
@@ -232,9 +302,9 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   placeholder="МГ «Сахалин-Хабаровск-Владивосток» КС-9 «Дальнереченская»"
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-md"
                 />
-                {facilityNames.length > 0 && (
+                {suggestions.objectNames.length > 0 && (
                   <datalist id="admission-sheet-objects">
-                    {facilityNames.map((name) => (
+                    {suggestions.objectNames.map((name) => (
                       <option key={name} value={name} />
                     ))}
                   </datalist>
@@ -307,6 +377,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.kssMaterialGrades.length > 0 ? 'as-kss-material-list' : undefined}
                   value={form.kssMaterialGrade || ''}
                   onChange={(e) =>
                     onChangeForm({ kssMaterialGrade: e.target.value })
@@ -314,6 +385,13 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   placeholder="2 (М03), К60"
                   className="w-full px-2 py-1.5 border border-slate-300 rounded font-mono text-xs"
                 />
+                {suggestions.kssMaterialGrades.length > 0 && (
+                  <datalist id="as-kss-material-list">
+                    {suggestions.kssMaterialGrades.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
               <div>
                 <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -358,11 +436,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.kssDetailTypes.length > 0 ? 'as-kss-detail-list' : undefined}
                   value={form.kssDetailType || ''}
                   onChange={(e) => onChangeForm({ kssDetailType: e.target.value })}
                   placeholder="Т"
                   className="w-full px-2 py-1.5 border border-slate-300 rounded font-mono text-xs"
                 />
+                {suggestions.kssDetailTypes.length > 0 && (
+                  <datalist id="as-kss-detail-list">
+                    {suggestions.kssDetailTypes.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
               <div>
                 <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -370,11 +456,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.kssSeamTypes.length > 0 ? 'as-kss-seam-list' : undefined}
                   value={form.kssSeamType || ''}
                   onChange={(e) => onChangeForm({ kssSeamType: e.target.value })}
                   placeholder="СШ"
                   className="w-full px-2 py-1.5 border border-slate-300 rounded font-mono text-xs"
                 />
+                {suggestions.kssSeamTypes.length > 0 && (
+                  <datalist id="as-kss-seam-list">
+                    {suggestions.kssSeamTypes.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
               <div>
                 <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -382,11 +476,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.kssWeldLayers.length > 0 ? 'as-kss-layers-list' : undefined}
                   value={form.kssWeldLayers || ''}
                   onChange={(e) => onChangeForm({ kssWeldLayers: e.target.value })}
                   placeholder="К, Зп, О"
                   className="w-full px-2 py-1.5 border border-slate-300 rounded font-mono text-xs"
                 />
+                {suggestions.kssWeldLayers.length > 0 && (
+                  <datalist id="as-kss-layers-list">
+                    {suggestions.kssWeldLayers.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
               <div>
                 <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -394,11 +496,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.kssJointTypes.length > 0 ? 'as-kss-joint-list' : undefined}
                   value={form.kssJointType || ''}
                   onChange={(e) => onChangeForm({ kssJointType: e.target.value })}
                   placeholder="С; ос(бп)"
                   className="w-full px-2 py-1.5 border border-slate-300 rounded font-mono text-xs"
                 />
+                {suggestions.kssJointTypes.length > 0 && (
+                  <datalist id="as-kss-joint-list">
+                    {suggestions.kssJointTypes.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
               <div>
                 <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -406,11 +516,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.kssPositions.length > 0 ? 'as-kss-pos-list' : undefined}
                   value={form.kssPosition || ''}
                   onChange={(e) => onChangeForm({ kssPosition: e.target.value })}
                   placeholder="В1"
                   className="w-full px-2 py-1.5 border border-slate-300 rounded font-mono text-xs"
                 />
+                {suggestions.kssPositions.length > 0 && (
+                  <datalist id="as-kss-pos-list">
+                    {suggestions.kssPositions.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
             </div>
 
@@ -421,11 +539,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.kssElectrodes.length > 0 ? 'as-kss-electrodes-list' : undefined}
                   value={form.kssElectrodes || ''}
                   onChange={(e) => onChangeForm({ kssElectrodes: e.target.value })}
                   placeholder="(Б) Ligans SG 52 TP, Nittetsu L-60LT"
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs"
                 />
+                {suggestions.kssElectrodes.length > 0 && (
+                  <datalist id="as-kss-electrodes-list">
+                    {suggestions.kssElectrodes.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
               <div>
                 <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -433,11 +559,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.kssEquipment.length > 0 ? 'as-kss-equip-list' : undefined}
                   value={form.kssEquipment || ''}
                   onChange={(e) => onChangeForm({ kssEquipment: e.target.value })}
                   placeholder="СТИЛАРК EVOTIG 350 P DC"
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs"
                 />
+                {suggestions.kssEquipment.length > 0 && (
+                  <datalist id="as-kss-equip-list">
+                    {suggestions.kssEquipment.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
             </div>
 
@@ -448,6 +582,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.ntdAndTechCards.length > 0 ? 'as-ntd-list' : undefined}
                   value={form.ntdAndTechCards || ''}
                   onChange={(e) =>
                     onChangeForm({ ntdAndTechCards: e.target.value })
@@ -455,6 +590,13 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   placeholder="СТО Газпром 15-1.1-002-2023 изм. 1; ЛГСС-РД-9373 и др."
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs"
                 />
+                {suggestions.ntdAndTechCards.length > 0 && (
+                  <datalist id="as-ntd-list">
+                    {suggestions.ntdAndTechCards.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
               <div>
                 <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -462,11 +604,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 </label>
                 <input
                   type="text"
+                  list={suggestions.kssFillerWires.length > 0 ? 'as-filler-list' : undefined}
                   value={form.kssFillerWire || ''}
                   onChange={(e) => onChangeForm({ kssFillerWire: e.target.value })}
                   placeholder="—"
                   className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs"
                 />
+                {suggestions.kssFillerWires.length > 0 && (
+                  <datalist id="as-filler-list">
+                    {suggestions.kssFillerWires.map((v) => (
+                      <option key={v} value={v} />
+                    ))}
+                  </datalist>
+                )}
               </div>
             </div>
           </div>
@@ -493,11 +643,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
               </label>
               <input
                 type="text"
+                list={suggestions.controlNtds.length > 0 ? 'as-control-ntd-list' : undefined}
                 value={form.controlNtd || ''}
                 onChange={(e) => onChangeForm({ controlNtd: e.target.value })}
                 placeholder="СТО Газпром 15-1.3-004-2023 изм. 1"
                 className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-xs"
               />
+              {suggestions.controlNtds.length > 0 && (
+                <datalist id="as-control-ntd-list">
+                  {suggestions.controlNtds.map((v) => (
+                    <option key={v} value={v} />
+                  ))}
+                </datalist>
+              )}
             </div>
 
             {controlResults.length > 0 && (
@@ -569,6 +727,8 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
             form={form}
             allWeldingMethods={ALL_WELDING_METHODS}
             onChange={onChangeForm}
+            materialsSuggestions={suggestions.scopeMaterialsTexts}
+            equipmentSuggestions={suggestions.scopeEquipmentTexts}
           />
 
           {/* Блок подписантов для печатной формы */}
@@ -599,11 +759,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   </label>
                   <input
                     type="text"
+                    list={suggestions.approverTitles.length > 0 ? 'as-approver-title-list' : undefined}
                     value={form.approverTitle || ''}
                     onChange={(e) => onChangeForm({ approverTitle: e.target.value })}
                     placeholder="Заместитель начальника УТС, главный сварщик АО «Ленгазспецстрой»"
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px]"
                   />
+                  {suggestions.approverTitles.length > 0 && (
+                    <datalist id="as-approver-title-list">
+                      {suggestions.approverTitles.map((v) => (
+                        <option key={v} value={v} />
+                      ))}
+                    </datalist>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -611,11 +779,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   </label>
                   <input
                     type="text"
+                    list={suggestions.approverNames.length > 0 ? 'as-approver-name-list' : undefined}
                     value={form.approverName || ''}
                     onChange={(e) => onChangeForm({ approverName: e.target.value })}
                     placeholder="Б.И. Небогатов"
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px]"
                   />
+                  {suggestions.approverNames.length > 0 && (
+                    <datalist id="as-approver-name-list">
+                      {suggestions.approverNames.map((v) => (
+                        <option key={v} value={v} />
+                      ))}
+                    </datalist>
+                  )}
                 </div>
 
                 <div>
@@ -624,6 +800,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   </label>
                   <input
                     type="text"
+                    list={suggestions.contractorRepTitles.length > 0 ? 'as-contractor-title-list' : undefined}
                     value={form.contractorRepTitle || ''}
                     onChange={(e) =>
                       onChangeForm({ contractorRepTitle: e.target.value })
@@ -631,6 +808,13 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                     placeholder="Ведущий инженер-технолог ППС-21"
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px]"
                   />
+                  {suggestions.contractorRepTitles.length > 0 && (
+                    <datalist id="as-contractor-title-list">
+                      {suggestions.contractorRepTitles.map((v) => (
+                        <option key={v} value={v} />
+                      ))}
+                    </datalist>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -638,6 +822,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   </label>
                   <input
                     type="text"
+                    list={suggestions.contractorRepNames.length > 0 ? 'as-contractor-name-list' : undefined}
                     value={form.contractorRepName || ''}
                     onChange={(e) =>
                       onChangeForm({ contractorRepName: e.target.value })
@@ -645,6 +830,13 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                     placeholder="Фадеев А.И."
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px]"
                   />
+                  {suggestions.contractorRepNames.length > 0 && (
+                    <datalist id="as-contractor-name-list">
+                      {suggestions.contractorRepNames.map((v) => (
+                        <option key={v} value={v} />
+                      ))}
+                    </datalist>
+                  )}
                 </div>
 
                 <div>
@@ -653,11 +845,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   </label>
                   <input
                     type="text"
+                    list={suggestions.pilRepTitles.length > 0 ? 'as-pil-title-list' : undefined}
                     value={form.pilRepTitle || ''}
                     onChange={(e) => onChangeForm({ pilRepTitle: e.target.value })}
                     placeholder="Прораб ПИЛ"
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px]"
                   />
+                  {suggestions.pilRepTitles.length > 0 && (
+                    <datalist id="as-pil-title-list">
+                      {suggestions.pilRepTitles.map((v) => (
+                        <option key={v} value={v} />
+                      ))}
+                    </datalist>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -665,11 +865,19 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   </label>
                   <input
                     type="text"
+                    list={suggestions.pilRepNames.length > 0 ? 'as-pil-name-list' : undefined}
                     value={form.pilRepName || ''}
                     onChange={(e) => onChangeForm({ pilRepName: e.target.value })}
                     placeholder="Курочкин М.В."
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px]"
                   />
+                  {suggestions.pilRepNames.length > 0 && (
+                    <datalist id="as-pil-name-list">
+                      {suggestions.pilRepNames.map((v) => (
+                        <option key={v} value={v} />
+                      ))}
+                    </datalist>
+                  )}
                 </div>
 
                 <div>
@@ -678,6 +886,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   </label>
                   <input
                     type="text"
+                    list={suggestions.customerSkRepTitles.length > 0 ? 'as-sk-title-list' : undefined}
                     value={form.customerSkRepTitle || ''}
                     onChange={(e) =>
                       onChangeForm({ customerSkRepTitle: e.target.value })
@@ -685,6 +894,13 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                     placeholder="Инженер 2 категории УСР ОСКОС ССК «Газпром трансгаз Томск»"
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px]"
                   />
+                  {suggestions.customerSkRepTitles.length > 0 && (
+                    <datalist id="as-sk-title-list">
+                      {suggestions.customerSkRepTitles.map((v) => (
+                        <option key={v} value={v} />
+                      ))}
+                    </datalist>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[10px] text-slate-600 mb-0.5">
@@ -692,6 +908,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   </label>
                   <input
                     type="text"
+                    list={suggestions.customerSkRepNames.length > 0 ? 'as-sk-name-list' : undefined}
                     value={form.customerSkRepName || ''}
                     onChange={(e) =>
                       onChangeForm({ customerSkRepName: e.target.value })
@@ -699,6 +916,13 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                     placeholder="Владимиров Е.А."
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded text-[11px]"
                   />
+                  {suggestions.customerSkRepNames.length > 0 && (
+                    <datalist id="as-sk-name-list">
+                      {suggestions.customerSkRepNames.map((v) => (
+                        <option key={v} value={v} />
+                      ))}
+                    </datalist>
+                  )}
                 </div>
               </div>
             )}
@@ -715,6 +939,17 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                 >
                   <Printer className="w-4 h-4" />
                   <span>Печать бланка</span>
+                </button>
+              )}
+              {onExportExcel && selectedWelder && (
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={onExportExcel}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 font-semibold hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Выгрузить в Excel</span>
                 </button>
               )}
               {onOpenDocuments &&

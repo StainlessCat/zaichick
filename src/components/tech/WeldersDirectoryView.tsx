@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { WelderDocumentsModal } from './WelderDocumentsModal';
 import { WelderEditModal } from './WelderEditModal';
+import { WeldersImportExportModal } from './WeldersImportExportModal';
 import { WeldersTable } from './WeldersTable';
 import { usePersistentState } from '../../hooks/usePersistentState';
 import {
+  ArrowUpDown,
   Award,
   Check,
   Edit3,
@@ -26,9 +28,8 @@ import {
 import {
   buildAttestationAreaSummary,
   checkNaksCertStatus,
+  extractCanonicalSteelGroups,
   formatDateDDMMYY,
-  isValidHttpUrlInput,
-  sanitizeSafeHttpUrl,
   STANDARD_NAKS_STEEL_GROUPS,
 } from '../../utils/weldingLogic';
 import {
@@ -131,6 +132,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
   >(null);
   const [confirmModalDelete, setConfirmModalDelete] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [importExportOpen, setImportExportOpen] = useState(false);
   const [documentsModal, setDocumentsModal] = useState<{
     welderId: string;
     docType?: WelderDocumentType;
@@ -474,19 +476,20 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
   const handleAddNaksCert = () => {
     const defaultType: WeldingType =
       welderForm.allowedMethods[0] || 'РД';
+    const initialSingleSteelGroup =
+      (welderForm.steelGroups || []).find(
+        (g) => !g.includes('+') && extractCanonicalSteelGroups(g).length <= 1
+      ) || 'М01';
     const newCert: WelderNaksCert = {
       weldingType: defaultType,
       certNumber: '',
       issueDate: welderForm.certIssueDate || '',
       expiryDate: welderForm.certExpiryDate || '',
-      admissionSheetNumber: welderForm.admissionSheetNumber || '',
-      admissionSheetDate: welderForm.admissionSheetDate || '',
-      lastWorkConfirmationDate: welderForm.lastWorkConfirmationDate || '',
       isGazpromAttested: false,
       opoGroups: [],
       materialScopes: [
         {
-          steelGroup: welderForm.steelGroups?.[0] || 'М01',
+          steelGroup: initialSingleSteelGroup,
           minWallThicknessMm: welderForm.minWallThicknessMm,
           maxWallThicknessMm: welderForm.maxWallThicknessMm,
           minDiameterMm: welderForm.minDiameterMm,
@@ -569,17 +572,6 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
     }
 
     if (
-      welderForm.certIssueDate &&
-      welderForm.admissionSheetDate &&
-      welderForm.admissionSheetDate < welderForm.certIssueDate
-    ) {
-      setModalError(
-        'Дата допускного листа не может быть раньше даты выдачи удостоверения НАКС.'
-      );
-      return;
-    }
-
-    if (
       welderForm.minDiameterMm !== undefined &&
       welderForm.maxDiameterMm !== undefined &&
       welderForm.minDiameterMm > welderForm.maxDiameterMm
@@ -622,12 +614,6 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
         );
         return;
       }
-      if (!isValidHttpUrlInput(c.naksCheckUrl)) {
-        setModalError(
-          `В удостоверении НАКС №${i + 1} укажите корректную ссылку реестра НАКС с https:// или http://.`
-        );
-        return;
-      }
       if (
         c.minDiameterMm !== undefined &&
         c.maxDiameterMm !== undefined &&
@@ -650,13 +636,28 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       }
       const cleanedScopes = (c.materialScopes || [])
         .filter((ms) => Boolean(ms.steelGroup && ms.steelGroup.trim()))
-        .map((ms) => ({
-          steelGroup: ms.steelGroup.trim(),
-          minWallThicknessMm: ms.minWallThicknessMm,
-          maxWallThicknessMm: ms.maxWallThicknessMm,
-          minDiameterMm: ms.minDiameterMm,
-          maxDiameterMm: ms.maxDiameterMm,
-        }));
+        .map((ms) => {
+          const cleanGroup = ms.steelGroup.trim();
+          const isCombined =
+            cleanGroup.includes('+') ||
+            extractCanonicalSteelGroups(cleanGroup).length >= 2;
+          if (isCombined) {
+            return {
+              steelGroup: cleanGroup,
+              minWallThicknessMm: undefined,
+              maxWallThicknessMm: undefined,
+              minDiameterMm: undefined,
+              maxDiameterMm: undefined,
+            };
+          }
+          return {
+            steelGroup: cleanGroup,
+            minWallThicknessMm: ms.minWallThicknessMm,
+            maxWallThicknessMm: ms.maxWallThicknessMm,
+            minDiameterMm: ms.minDiameterMm,
+            maxDiameterMm: ms.maxDiameterMm,
+          };
+        });
 
       for (const ms of cleanedScopes) {
         if (
@@ -718,7 +719,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
         protocolNumber: c.protocolNumber?.trim() || undefined,
         protocolDate: c.protocolDate || undefined,
         attestationCenter: c.attestationCenter?.trim() || undefined,
-        naksCheckUrl: sanitizeSafeHttpUrl(c.naksCheckUrl),
+        naksCheckUrl: undefined,
       });
     }
 
@@ -799,26 +800,36 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
           <h3 className="text-xs font-bold text-slate-900">
             Аттестованные сварщики НАКС и бригадные клейма
           </h3>
-          {canEdit && (
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => openWelderModal(null, true)}
-              >
-                <Users className="w-3.5 h-3.5 text-[#1e3799]" />
-                <span>Бригадное клеймо</span>
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => openWelderModal(null, false)}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Добавить сварщика</span>
-              </Button>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setImportExportOpen(true)}
+            >
+              <ArrowUpDown className="w-3.5 h-3.5 text-[#1e3799]" />
+              <span>{canEdit ? 'Импорт и экспорт' : 'Выгрузить в Excel'}</span>
+            </Button>
+            {canEdit && (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => openWelderModal(null, true)}
+                >
+                  <Users className="w-3.5 h-3.5 text-[#1e3799]" />
+                  <span>Бригадное клеймо</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={() => openWelderModal(null, false)}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Добавить сварщика</span>
+                </Button>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Панель поиска и быстрых фильтров по статусам НАКС */}
@@ -973,6 +984,14 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
         canEdit={canEdit}
         onDocumentsChanged={onWelderDocumentsChanged}
         onClose={() => setDocumentsModal(null)}
+      />
+
+      <WeldersImportExportModal
+        isOpen={importExportOpen}
+        welders={welders}
+        canEdit={canEdit}
+        onSaveWelder={onSaveWelder}
+        onClose={() => setImportExportOpen(false)}
       />
     </div>
   );

@@ -16,6 +16,7 @@ from app.services.welder_documents_service import (
 
 def test_detect_allowed_scan_mime_magic_bytes() -> None:
     assert detect_allowed_scan_mime(b"%PDF-1.7\n...") == "application/pdf"
+    assert detect_allowed_scan_mime(b"\xef\xbb\xbf%PDF-1.7\n...") == "application/pdf"
     assert detect_allowed_scan_mime(b"\xff\xd8\xff\xe0JFIF") == "image/jpeg"
     assert detect_allowed_scan_mime(b"\x89PNG\r\n\x1a\nxxxx") == "image/png"
     assert detect_allowed_scan_mime(b"RIFF\x00\x00\x00\x00WEBP") == "image/webp"
