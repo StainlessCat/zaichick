@@ -20,7 +20,7 @@ import { AdmissionSheetsDirectoryView } from './tech/AdmissionSheetsDirectoryVie
 import { TechCardsDirectoryView } from './tech/TechCardsDirectoryView';
 import { MaterialsDirectoryView } from './tech/MaterialsDirectoryView';
 import { useAuth, useAppContext } from '../context';
-import { computeTechUsageCounts } from '../utils/weldingTechUtils';
+import { computeTechUsageCounts, filterTechCardsByObject } from '../utils/weldingTechUtils';
 
 export type SaveActionResult = Promise<{ ok: boolean; error?: string } | void> | void;
 
@@ -82,6 +82,27 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
         )
       ),
     [app.derivedFacilities]
+  );
+
+  const selectedFacility = useMemo(() => {
+    const clean = (app.selectedObjectName || '').trim();
+    if (!clean || clean === 'ALL') return null;
+    return (
+      (app.derivedFacilities || []).find(
+        (f) => f.name.trim().toLowerCase() === clean.toLowerCase()
+      ) || null
+    );
+  }, [app.derivedFacilities, app.selectedObjectName]);
+
+  const { scopedTechCards, unassignedTechCards } = useMemo(
+    () =>
+      filterTechCardsByObject(
+        techCards,
+        app.selectedObjectName,
+        selectedFacility?.id ?? null,
+        joints
+      ),
+    [techCards, app.selectedObjectName, selectedFacility?.id, joints]
   );
 
   const handleWelderDocumentsChanged = useCallback(
@@ -173,7 +194,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
                   : 'bg-slate-200/80 text-slate-700'
               }`}
             >
-              {techCards.length}
+              {scopedTechCards.length}
             </span>
           </button>
 
@@ -243,7 +264,12 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
       {/* ВКЛАДКА 3: ТЕХНОЛОГИЧЕСКИЕ КАРТЫ */}
       {activeTab === 'tech_cards' && (
         <TechCardsDirectoryView
-          techCards={techCards}
+          techCards={scopedTechCards}
+          allTechCards={techCards}
+          unassignedTechCards={unassignedTechCards}
+          facilities={app.derivedFacilities}
+          selectedObjectName={app.selectedObjectName}
+          selectedFacilityId={selectedFacility?.id ?? null}
           materials={materials}
           usageCounts={usageCounts.techCardCounts}
           onSaveTechCard={onSaveTechCard}

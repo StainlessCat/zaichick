@@ -63,12 +63,110 @@ export function formatPreheatConditionLabel(
   return `${ambientPrefix}: подогрев не требуется`;
 }
 
+export interface TechCardObjectScope {
+  objectName?: string;
+  facilityId?: string | null;
+}
+
+export interface TechCardObjectScopeResult {
+  scopedTechCards: TechCardItem[];
+  unassignedTechCards: TechCardItem[];
+}
+
+/**
+ * Фильтрует технологические карты строго по текущему объекту строительства.
+ * Устаревшие ТК без явной привязки к объекту определяются по стыкам, в которых они применяются,
+ * а полностью непривязанные ТК выделяются отдельно, чтобы не смешивать техкарты разных объектов.
+ */
+export function filterTechCardsByObject(
+  techCards: TechCardItem[],
+  selectedObjectName?: string | null,
+  selectedFacilityId?: string | null,
+  joints?: WeldJoint[],
+  includeTechCardNumbers?: string[]
+): TechCardObjectScopeResult {
+  const cleanSelectedName = (selectedObjectName || '').trim();
+  if (!cleanSelectedName || cleanSelectedName.toUpperCase() === 'ALL') {
+    return {
+      scopedTechCards: techCards,
+      unassignedTechCards: [],
+    };
+  }
+
+  const normSelectedName = cleanSelectedName.toLowerCase();
+  const normSelectedFacId = (selectedFacilityId || '').trim().toLowerCase();
+  const forceIncludeSet = new Set(
+    (includeTechCardNumbers || [])
+      .map((n) => (n || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  const jointObjectsByTc = new Map<string, Set<string>>();
+  if (Array.isArray(joints) && joints.length > 0) {
+    for (const j of joints) {
+      const obj = (j.objectName || '').trim().toLowerCase();
+      if (!obj) continue;
+      const mainTc = (j.techCardNumber || '').trim().toLowerCase();
+      const repTc = (j.repairTechCard || '').trim().toLowerCase();
+      if (mainTc) {
+        if (!jointObjectsByTc.has(mainTc)) jointObjectsByTc.set(mainTc, new Set());
+        jointObjectsByTc.get(mainTc)!.add(obj);
+      }
+      if (repTc) {
+        if (!jointObjectsByTc.has(repTc)) jointObjectsByTc.set(repTc, new Set());
+        jointObjectsByTc.get(repTc)!.add(obj);
+      }
+    }
+  }
+
+  const scopedTechCards: TechCardItem[] = [];
+  const unassignedTechCards: TechCardItem[] = [];
+
+  for (const tc of techCards) {
+    const tcNumLower = (tc.number || '').trim().toLowerCase();
+    if (tcNumLower && forceIncludeSet.has(tcNumLower)) {
+      scopedTechCards.push(tc);
+      continue;
+    }
+
+    const tcObjName = (tc.objectName || '').trim().toLowerCase();
+    const tcFacId = (tc.facilityId || '').trim().toLowerCase();
+
+    if (tcObjName || tcFacId) {
+      const matchesFacId = Boolean(normSelectedFacId && tcFacId && tcFacId === normSelectedFacId);
+      const matchesObjName = Boolean(tcObjName && tcObjName === normSelectedName);
+      if (matchesFacId || matchesObjName) {
+        scopedTechCards.push(tc);
+      }
+      continue;
+    }
+
+    const linkedObjects = tcNumLower ? jointObjectsByTc.get(tcNumLower) : undefined;
+    if (linkedObjects && linkedObjects.size > 0) {
+      if (linkedObjects.has(normSelectedName)) {
+        scopedTechCards.push(tc);
+      }
+      continue;
+    }
+
+    unassignedTechCards.push(tc);
+  }
+
+  return { scopedTechCards, unassignedTechCards };
+}
+
 /**
  * Создаёт чистую заготовку новой технологической карты без зашитого конфликтующего шифра.
  */
-export function createEmptyTechCardDraft(): TechCardItem {
+export function createEmptyTechCardDraft(objectScope?: TechCardObjectScope): TechCardItem {
+  const cleanObjectName =
+    objectScope?.objectName && objectScope.objectName !== 'ALL'
+      ? objectScope.objectName.trim()
+      : undefined;
   return {
     id: `tc-${Date.now()}`,
+    facilityId: objectScope?.facilityId ?? null,
+    objectName: cleanObjectName,
     number: '',
     title: '',
     weldingType: 'РАД+РД',
@@ -161,11 +259,22 @@ export function suggestUniqueTechCardNumber(
  */
 export function buildTechCardCopyDraft(
   source: TechCardItem,
-  existingTechCards: TechCardItem[]
+  existingTechCards: TechCardItem[],
+  objectScope?: TechCardObjectScope
 ): TechCardItem {
   const combs = getTechCardElementCombinations(source);
+  const resolvedObjectName =
+    objectScope?.objectName && objectScope.objectName !== 'ALL'
+      ? objectScope.objectName.trim()
+      : source.objectName;
+  const resolvedFacilityId =
+    objectScope?.facilityId !== undefined
+      ? objectScope.facilityId
+      : source.facilityId ?? null;
   return {
     id: `tc-${Date.now()}`,
+    facilityId: resolvedFacilityId,
+    objectName: resolvedObjectName,
     number: suggestUniqueTechCardNumber(source.number, existingTechCards),
     title: source.title || '',
     weldingType: source.weldingType || 'РАД+РД',

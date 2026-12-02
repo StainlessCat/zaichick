@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   ElementCombination,
+  FacilityObject,
   JointKind,
   PreheatRegimeRule,
   TechCardApprovalStatus,
@@ -40,6 +41,11 @@ import { TechCardDocumentsModal } from './TechCardDocumentsModal';
 
 export interface TechCardsDirectoryViewProps {
   techCards: TechCardItem[];
+  allTechCards?: TechCardItem[];
+  unassignedTechCards?: TechCardItem[];
+  facilities?: FacilityObject[];
+  selectedObjectName?: string;
+  selectedFacilityId?: string | null;
   materials?: WeldingMaterialCertificate[];
   usageCounts?: Map<string, number>;
   onSaveTechCard: (card: TechCardItem) => Promise<{ ok: boolean; error?: string } | void> | void;
@@ -120,6 +126,11 @@ function buildCompactRegimeLine(tc: TechCardItem): string[] {
 
 export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   techCards,
+  allTechCards,
+  unassignedTechCards = [],
+  facilities = [],
+  selectedObjectName = 'ALL',
+  selectedFacilityId = null,
   materials = [],
   usageCounts,
   onSaveTechCard,
@@ -132,6 +143,22 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [modalError, setModalError] = useState('');
   const [docsModalCardId, setDocsModalCardId] = useState<string | null>(null);
+  const [showUnassigned, setShowUnassigned] = useState(false);
+
+  const uniqueCheckPool = allTechCards ?? techCards;
+  const isSpecificObject = Boolean(selectedObjectName && selectedObjectName !== 'ALL');
+  const currentObjectScope = useMemo(
+    () => ({
+      objectName: isSpecificObject ? selectedObjectName : undefined,
+      facilityId: isSpecificObject ? selectedFacilityId : null,
+    }),
+    [isSpecificObject, selectedObjectName, selectedFacilityId]
+  );
+
+  const displayedSourceCards = useMemo(() => {
+    if (!showUnassigned || unassignedTechCards.length === 0) return techCards;
+    return [...techCards, ...unassignedTechCards];
+  }, [techCards, unassignedTechCards, showUnassigned]);
 
   const [searchQuery, setSearchQuery] = usePersistentState('techCards:searchQuery', '');
   const [filterWeldingType, setFilterWeldingType] = usePersistentState<'ALL' | WeldingType>(
@@ -178,7 +205,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   };
 
   const filteredTechCards = useMemo(() => {
-    return techCards.filter((tc) => {
+    return displayedSourceCards.filter((tc) => {
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
         const matchesQuery =
@@ -236,7 +263,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       return true;
     });
   }, [
-    techCards,
+    displayedSourceCards,
     searchQuery,
     filterWeldingType,
     filterJointKind,
@@ -266,7 +293,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
     setModalError('');
     setConfirmModalDelete(false);
     if (copySource) {
-      setTcForm(buildTechCardCopyDraft(copySource, techCards));
+      setTcForm(buildTechCardCopyDraft(copySource, uniqueCheckPool, currentObjectScope));
       setTcModal({
         isOpen: true,
         item: null,
@@ -296,7 +323,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       });
       setTcModal({ isOpen: true, item, copiedFromId: '', copiedFromNumber: '' });
     } else {
-      setTcForm(createEmptyTechCardDraft());
+      setTcForm(createEmptyTechCardDraft(currentObjectScope));
       setTcModal({ isOpen: true, item: null, copiedFromId: '', copiedFromNumber: '' });
     }
   };
@@ -304,13 +331,13 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   const handleApplyTemplateInModal = (sourceId: string) => {
     setModalError('');
     if (!sourceId) {
-      setTcForm(createEmptyTechCardDraft());
+      setTcForm(createEmptyTechCardDraft(currentObjectScope));
       setTcModal((prev) => ({ ...prev, copiedFromId: '', copiedFromNumber: '' }));
       return;
     }
-    const source = techCards.find((tc) => tc.id === sourceId);
+    const source = uniqueCheckPool.find((tc) => tc.id === sourceId);
     if (!source) return;
-    setTcForm(buildTechCardCopyDraft(source, techCards));
+    setTcForm(buildTechCardCopyDraft(source, uniqueCheckPool, currentObjectScope));
     setTcModal((prev) => ({
       ...prev,
       copiedFromId: source.id,
@@ -375,7 +402,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
 
     const validationError = validateTechCardDraft(
       tcForm,
-      techCards,
+      uniqueCheckPool,
       tcModal.item ? tcModal.item.id : null
     );
     if (validationError) {
@@ -384,8 +411,15 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
     }
 
     const combinations = getTechCardElementCombinations(tcForm);
+    const matchedFacility = tcForm.objectName
+      ? facilities.find(
+          (f) => f.name.trim().toLowerCase() === tcForm.objectName!.trim().toLowerCase()
+        )
+      : undefined;
     const payload: TechCardItem = {
       ...tcForm,
+      facilityId: matchedFacility?.id ?? tcForm.facilityId ?? null,
+      objectName: tcForm.objectName?.trim() || undefined,
       number: tcForm.number.trim(),
       title: tcForm.title.trim(),
       ntd: tcForm.ntd.trim(),
@@ -447,16 +481,23 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   }, [materials]);
 
   const docsModalCard = useMemo(
-    () => (docsModalCardId ? techCards.find((tc) => tc.id === docsModalCardId) || null : null),
-    [docsModalCardId, techCards]
+    () => (docsModalCardId ? uniqueCheckPool.find((tc) => tc.id === docsModalCardId) || null : null),
+    [docsModalCardId, uniqueCheckPool]
   );
 
   return (
     <div className="space-y-3">
       <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-bold text-slate-900">
-          Технологические карты на сварку
-        </h3>
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <h3 className="text-xs font-bold text-slate-900">
+            Технологические карты на сварку
+          </h3>
+          {isSpecificObject && (
+            <span className="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#1e3799] text-[11px] font-semibold truncate max-w-sm">
+              {selectedObjectName}
+            </span>
+          )}
+        </div>
         {canEdit && (
           <Button type="button" variant="primary" onClick={() => openTcModal(null)}>
             <Plus className="w-3.5 h-3.5" />
@@ -464,6 +505,23 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
           </Button>
         )}
       </div>
+
+      {isSpecificObject && unassignedTechCards.length > 0 && (
+        <div className="bg-amber-50/80 rounded-xl border border-amber-200 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+          <span>
+            В справочнике есть{' '}
+            <strong className="font-mono tabular-nums">{unassignedTechCards.length}</strong>{' '}
+            ТК без привязки к объекту строительства.
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowUnassigned((prev) => !prev)}
+            className="px-2.5 py-1 rounded-md border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-[11px] font-semibold cursor-pointer"
+          >
+            {showUnassigned ? 'Скрыть непривязанные ТК' : 'Показать непривязанные ТК'}
+          </button>
+        </div>
+      )}
 
       {/* Панель поиска и фильтрации ТК */}
       <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 flex flex-wrap items-end justify-between gap-2.5">
@@ -581,15 +639,17 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
           <span className="font-mono tabular-nums font-bold text-[#1e3799]">
             {filteredTechCards.length}
           </span>{' '}
-          из {techCards.length} ТК
+          из {displayedSourceCards.length} ТК
         </div>
       </div>
 
       {filteredTechCards.length === 0 ? (
         <div className="p-8 text-center bg-white rounded-xl border border-slate-200 space-y-2">
           <p className="text-xs font-semibold text-slate-700">
-            {techCards.length === 0
-              ? 'Список технологических карт пуст'
+            {displayedSourceCards.length === 0
+              ? isSpecificObject
+                ? `Для объекта «${selectedObjectName}» технологические карты не добавлены`
+                : 'Список технологических карт пуст'
               : 'По заданным параметрам технологических карт не найдено'}
           </p>
           {hasActiveFilters && (
@@ -727,6 +787,17 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                               · {tc.documentCode}
                             </span>
                           )}
+                          {(!isSpecificObject || !tc.objectName) && (
+                            <span
+                              className={`px-1.5 py-0.25 rounded border text-[10px] font-medium ${
+                                tc.objectName
+                                  ? 'bg-sky-50 text-[#1e3799] border-sky-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              {tc.objectName || 'Без привязки к объекту'}
+                            </span>
+                          )}
                         </div>
                       </div>
                       {usageCounts && (
@@ -861,6 +932,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         setTcForm={setTcForm}
         setTcModal={setTcModal}
         techCards={techCards}
+        facilities={facilities}
         sortedMaterialsForPicker={sortedMaterialsForPicker}
         modalError={modalError}
         isSaving={isSaving}

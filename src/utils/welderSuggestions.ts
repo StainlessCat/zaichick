@@ -3,6 +3,7 @@ import {
   WelderProfile,
 } from '../types/welding';
 import {
+  deriveWelderAttestationFromCerts,
   formatDateDDMMYY,
   WELDER_QUALIFICATION_GRADES,
 } from './weldingLogic';
@@ -135,25 +136,36 @@ export function applyWelderTemplate(
     attestationCenter: c.attestationCenter || '',
   }));
 
+  const nextCerts = clonedCerts.length > 0 ? clonedCerts : currentForm.naksCerts || [];
+  const derived =
+    clonedCerts.length > 0 ? deriveWelderAttestationFromCerts(clonedCerts) : null;
+
   return {
     ...currentForm,
     crewForeman: sourceWelder.crewForeman || currentForm.crewForeman,
     qualificationGrade:
       sourceWelder.qualificationGrade || currentForm.qualificationGrade,
-    attestationArea: sourceWelder.attestationArea || currentForm.attestationArea,
-    allowedMethods:
-      sourceWelder.allowedMethods && sourceWelder.allowedMethods.length > 0
+    attestationArea:
+      derived?.attestationArea || sourceWelder.attestationArea || currentForm.attestationArea,
+    allowedMethods: derived
+      ? derived.allowedMethods
+      : sourceWelder.allowedMethods && sourceWelder.allowedMethods.length > 0
         ? [...sourceWelder.allowedMethods]
         : currentForm.allowedMethods,
-    steelGroups:
-      sourceWelder.steelGroups && sourceWelder.steelGroups.length > 0
+    steelGroups: derived
+      ? derived.steelGroups
+      : sourceWelder.steelGroups && sourceWelder.steelGroups.length > 0
         ? [...sourceWelder.steelGroups]
         : currentForm.steelGroups,
-    minDiameterMm: sourceWelder.minDiameterMm,
-    maxDiameterMm: sourceWelder.maxDiameterMm,
-    minWallThicknessMm: sourceWelder.minWallThicknessMm,
-    maxWallThicknessMm: sourceWelder.maxWallThicknessMm,
-    naksCerts: clonedCerts.length > 0 ? clonedCerts : currentForm.naksCerts,
+    minDiameterMm: derived ? derived.minDiameterMm : sourceWelder.minDiameterMm,
+    maxDiameterMm: derived ? derived.maxDiameterMm : sourceWelder.maxDiameterMm,
+    minWallThicknessMm: derived
+      ? derived.minWallThicknessMm
+      : sourceWelder.minWallThicknessMm,
+    maxWallThicknessMm: derived
+      ? derived.maxWallThicknessMm
+      : sourceWelder.maxWallThicknessMm,
+    naksCerts: nextCerts,
   };
 }
 

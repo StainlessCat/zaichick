@@ -15,6 +15,7 @@ from app.api.deps import (
     require_dept_access,
 )
 from app.models.enums import DepartmentEnum, ElementCombinationEnum, RecordStatusEnum, SystemRoleEnum
+from app.models.facility import Facility
 from app.models.joint import WeldJoint
 from app.models.user import User
 from app.models.welding_tech import TechCard, TechCardDocument, TechCardPreheatRule
@@ -115,15 +116,58 @@ def _validate_tech_card_ranges(
                 )
 
 
+async def _resolve_tech_card_facility_scope(
+    session: AsyncSession,
+    facility_id: uuid.UUID | None,
+    object_name: str | None,
+) -> tuple[uuid.UUID | None, str | None]:
+    clean_name = object_name.strip() if object_name and object_name.strip() else None
+    if facility_id is not None:
+        fac = (
+            await session.execute(select(Facility).where(Facility.id == facility_id))
+        ).scalar_one_or_none()
+        if fac is not None:
+            return fac.id, clean_name or fac.name
+        return None, clean_name
+    if clean_name is not None:
+        fac = (
+            await session.execute(
+                select(Facility).where(
+                    or_(
+                        Facility.name == clean_name,
+                        Facility.short_name == clean_name,
+                    )
+                )
+            )
+        ).scalar_one_or_none()
+        if fac is not None:
+            return fac.id, fac.name
+    return None, clean_name
+
+
 @router.get("", response_model=PaginatedResponse[TechCardOut])
 async def list_tech_cards(
     search: str | None = Query(default=None),
+    facility_id: uuid.UUID | None = Query(default=None),
+    object_name: str | None = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> PaginatedResponse[TechCardOut]:
     stmt = select(TechCard).options(*_tech_card_load_options())
+    if facility_id is not None and object_name and object_name.strip():
+        clean_obj = object_name.strip()
+        stmt = stmt.where(
+            or_(
+                TechCard.facility_id == facility_id,
+                TechCard.object_name.ilike(clean_obj),
+            )
+        )
+    elif facility_id is not None:
+        stmt = stmt.where(TechCard.facility_id == facility_id)
+    elif object_name and object_name.strip() and object_name.strip().upper() != "ALL":
+        stmt = stmt.where(TechCard.object_name.ilike(object_name.strip()))
     if search:
         pat = f"%{search.strip()}%"
         stmt = stmt.where(
@@ -195,12 +239,17 @@ async def create_tech_card(
     primary_comb, comb_list = _normalize_element_combinations(
         payload.element_combination, payload.element_combinations
     )
+    resolved_facility_id, resolved_object_name = await _resolve_tech_card_facility_scope(
+        session, payload.facility_id, payload.object_name
+    )
 
     now = datetime.now(timezone.utc)
     tc_id = uuid.uuid4()
     tc = TechCard(
         id=tc_id,
         legacy_id=payload.legacy_id,
+        facility_id=resolved_facility_id,
+        object_name=resolved_object_name,
         number=payload.number.strip(),
         title=payload.title.strip(),
         welding_type=payload.welding_type,
@@ -394,6 +443,15 @@ async def update_tech_card(
         primary_comb, comb_list = _normalize_element_combinations(eff_primary, eff_combs)
         patch_data["element_combination"] = primary_comb
         patch_data["element_combinations"] = comb_list
+
+    if "facility_id" in patch_data or "object_name" in patch_data:
+        next_fac_id = patch_data.get("facility_id") if "facility_id" in patch_data else tc.facility_id
+        next_obj_name = patch_data.get("object_name") if "object_name" in patch_data else tc.object_name
+        resolved_fac_id, resolved_obj_name = await _resolve_tech_card_facility_scope(
+            session, next_fac_id, next_obj_name
+        )
+        patch_data["facility_id"] = resolved_fac_id
+        patch_data["object_name"] = resolved_obj_name
 
     apply_patch_fields(tc, patch_data, skip={"preheat_rules"})
     if payload.preheat_rules is not None:

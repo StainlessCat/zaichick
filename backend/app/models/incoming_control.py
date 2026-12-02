@@ -52,19 +52,20 @@ class IncomingControlAct(Base):
     form_type: Mapped[str] = mapped_column(
         String(32), nullable=False, default="FORM_2_1", index=True
     )
-    inspection_types: Mapped[list[str]] = mapped_column(
-        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    inspection_type: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        default="Документарный и визуально-измерительный",
+        server_default="Документарный и визуально-измерительный",
     )
-    supplier_name: Mapped[str] = mapped_column(String(512), nullable=False, default="")
-    contract_or_ttn: Mapped[str] = mapped_column(String(512), nullable=False, default="")
-    rd_code: Mapped[str] = mapped_column(String(255), nullable=False, default="", index=True)
-    otk_codes: Mapped[list[str]] = mapped_column(
-        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
-    )
+    supplier_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    contract_or_waybill: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    otk_codes: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    rd_spec_ref: Mapped[str | None] = mapped_column(String(512), nullable=True)
     commission_members: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )
-    conclusion_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    conclusion_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     record_status: Mapped[RecordStatusEnum] = mapped_column(
@@ -96,9 +97,10 @@ class IncomingControlAct(Base):
         cascade="all, delete-orphan",
         order_by="IncomingControlActItem.sort_order.asc()",
     )
-    doc_links: Mapped[list[IncomingControlActDocumentLink]] = relationship(
+    doc_links: Mapped[list[IncomingControlActDocLink]] = relationship(
         back_populates="act",
         cascade="all, delete-orphan",
+        order_by="IncomingControlActDocLink.sort_order.asc()",
     )
 
 
@@ -127,19 +129,20 @@ class IncomingControlActItem(Base):
     )
     lrv_code: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     rd_code: Mapped[str] = mapped_column(String(255), nullable=False, default="", index=True)
-    material_scope: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    certificate_product_name: Mapped[str] = mapped_column(String(1024), nullable=False)
+    product_name: Mapped[str] = mapped_column(String(512), nullable=False)
     quantity: Mapped[float] = mapped_column(Float, nullable=False)
     unit: Mapped[str] = mapped_column(String(32), nullable=False, default="шт")
+    secondary_qty_note: Mapped[str | None] = mapped_column(String(128), nullable=True)
     certificate_number: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     certificate_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     manufacturing_ntd: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    manufacturer: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    heat_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    batch_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    bundle_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
     serial_numbers: Mapped[list[str]] = mapped_column(
         JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )
-    batch_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    heat_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    bundle_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
     verdict: Mapped[str] = mapped_column(String(32), nullable=False, default="accepted")
     rejection_reason: Mapped[str | None] = mapped_column(String(1024), nullable=True)
     notes: Mapped[str | None] = mapped_column(String(1024), nullable=True)
@@ -158,20 +161,20 @@ class IncomingControlDocument(Base):
     )
     facility_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("facilities.id", ondelete="CASCADE"),
+        ForeignKey("facilities.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,
     )
     scope: Mapped[str] = mapped_column(
         String(32), nullable=False, default="LIBRARY", index=True
-    )  # LIBRARY | ACT
+    )  # LIBRARY | ACT_LOCAL
     doc_type: Mapped[str] = mapped_column(
-        String(32), nullable=False, default="CERTIFICATE", index=True
+        String(32), nullable=False, default="FACTORY_CERT", index=True
     )
     doc_number: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     doc_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    issuer: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    title: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    issuer: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    title: Mapped[str | None] = mapped_column(String(255), nullable=True)
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
     mime_type: Mapped[str] = mapped_column(String(128), nullable=False)
     file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -188,27 +191,36 @@ class IncomingControlDocument(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
-    act_links: Mapped[list[IncomingControlActDocumentLink]] = relationship(
+    act_links: Mapped[list[IncomingControlActDocLink]] = relationship(
         back_populates="document",
         cascade="all, delete-orphan",
     )
 
 
-class IncomingControlActDocumentLink(Base):
+class IncomingControlActDocLink(Base):
     """Many-to-many link associating VK acts with act-specific scans and reusable library docs."""
 
-    __tablename__ = "incoming_control_act_document_links"
+    __tablename__ = "incoming_control_act_docs"
+    __table_args__ = (
+        UniqueConstraint("act_id", "document_id", name="uq_ic_act_doc_pair"),
+    )
 
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
     act_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("incoming_control_acts.id", ondelete="CASCADE"),
-        primary_key=True,
+        nullable=False,
+        index=True,
     )
     document_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("incoming_control_documents.id", ondelete="CASCADE"),
-        primary_key=True,
+        nullable=False,
+        index=True,
     )
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -217,7 +229,7 @@ class IncomingControlActDocumentLink(Base):
     document: Mapped[IncomingControlDocument] = relationship(back_populates="act_links")
 
 
-class IncomingControlCommission(Base):
+class IncomingControlCommissionTemplate(Base):
     """Reusable incoming control commission signatory template per facility."""
 
     __tablename__ = "incoming_control_commissions"

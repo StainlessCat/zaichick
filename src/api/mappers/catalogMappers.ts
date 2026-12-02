@@ -777,6 +777,8 @@ export function mapTechCardDto(dto: Record<string, unknown>): TechCardItem {
   return {
     id: String(dto.id || ''),
     version: Number(dto.version ?? 1),
+    facilityId: dto.facility_id ? String(dto.facility_id) : null,
+    objectName: dto.object_name ? String(dto.object_name) : undefined,
     number: String(dto.number || ''),
     title: String(dto.title || ''),
     weldingType: String(dto.welding_type || 'РАД+РД') as WeldingType,
@@ -922,6 +924,11 @@ export function mapTechCardToPayload(
 
   return {
     ...(includeVersion ? { version: tc.version ?? 1 } : { legacy_id: tc.id || null }),
+    facility_id:
+      tc.facilityId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tc.facilityId)
+        ? tc.facilityId
+        : null,
+    object_name: asNullableStr(tc.objectName),
     number: tc.number,
     title: tc.title,
     welding_type: tc.weldingType,

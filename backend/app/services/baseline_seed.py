@@ -176,6 +176,8 @@ async def seed_baseline_domain_data(session: AsyncSession) -> dict[str, int]:
     tc_01 = TechCard(
         id=uuid.uuid5(uuid.NAMESPACE_DNS, "wps-01-rd"),
         legacy_id="tc-wps-01-rd",
+        facility_id=fac.id,
+        object_name=fac.name,
         number="WPS-01-РД",
         title="Ручная дуговая сварка труб Ø1020х14 стали 09Г2С",
         welding_type=WeldingTypeEnum.RD,
@@ -194,6 +196,8 @@ async def seed_baseline_domain_data(session: AsyncSession) -> dict[str, int]:
     tc_02 = TechCard(
         id=uuid.uuid5(uuid.NAMESPACE_DNS, "wps-02-rad-rd"),
         legacy_id="tc-wps-02-rad-rd",
+        facility_id=fac.id,
+        object_name=fac.name,
         number="WPS-02-РАД+РД",
         title="Комбинированная сварка РАД+РД Ø530х10 стали 09Г2С",
         welding_type=WeldingTypeEnum.RAD_RD,
@@ -212,6 +216,8 @@ async def seed_baseline_domain_data(session: AsyncSession) -> dict[str, int]:
     tc_03 = TechCard(
         id=uuid.uuid5(uuid.NAMESPACE_DNS, "wps-03-rd-108"),
         legacy_id="tc-wps-03-rd-108",
+        facility_id=fac.id,
+        object_name=fac.name,
         number="WPS-03-РД-108",
         title="Ручная дуговая сварка труб Ø108х6 стали 20",
         welding_type=WeldingTypeEnum.RD,

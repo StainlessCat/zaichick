@@ -28,9 +28,11 @@ import {
 import {
   buildAttestationAreaSummary,
   checkNaksCertStatus,
+  deriveWelderAttestationFromCerts,
   extractCanonicalSteelGroups,
   formatDateDDMMYY,
   STANDARD_NAKS_STEEL_GROUPS,
+  syncWelderProfileWithCerts,
 } from '../../utils/weldingLogic';
 import {
   applyTableColumnFiltersAndSort,
@@ -60,7 +62,21 @@ const ALL_WELDING_METHODS: WeldingType[] = ['РАД', 'РД', 'РАД+РД', 'М
 const STANDARD_STEEL_GROUPS: string[] = [...STANDARD_NAKS_STEEL_GROUPS];
 
 function createEmptyWelderDraft(isBrigade: boolean): WelderProfile {
-  return {
+  const initialCerts: WelderNaksCert[] = isBrigade
+    ? []
+    : [
+        {
+          weldingType: 'РД',
+          certNumber: '',
+          issueDate: '',
+          expiryDate: '',
+          isGazpromAttested: false,
+          opoGroups: [],
+          materialScopes: [{ steelGroup: 'М01' }],
+        },
+      ];
+
+  const base: WelderProfile = {
     id: `w-${Date.now()}`,
     stamp: '',
     isBrigade,
@@ -76,12 +92,14 @@ function createEmptyWelderDraft(isBrigade: boolean): WelderProfile {
     attestationArea: '',
     admissionSheetNumber: '',
     admissionSheetDate: '',
-    allowedMethods: ['РАД', 'РД', 'РАД+РД'],
-    steelGroups: ['М01'],
-    naksCerts: [],
+    allowedMethods: [],
+    steelGroups: [],
+    naksCerts: initialCerts,
     admissionSheets: [],
     crewForeman: '',
   };
+
+  return isBrigade ? base : syncWelderProfileWithCerts(base, { clearWhenEmpty: true });
 }
 
 /**
@@ -474,49 +492,51 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
   };
 
   const handleAddNaksCert = () => {
-    const defaultType: WeldingType =
-      welderForm.allowedMethods[0] || 'РД';
-    const initialSingleSteelGroup =
-      (welderForm.steelGroups || []).find(
-        (g) => !g.includes('+') && extractCanonicalSteelGroups(g).length <= 1
-      ) || 'М01';
-    const newCert: WelderNaksCert = {
-      weldingType: defaultType,
-      certNumber: '',
-      issueDate: welderForm.certIssueDate || '',
-      expiryDate: welderForm.certExpiryDate || '',
-      isGazpromAttested: false,
-      opoGroups: [],
-      materialScopes: [
-        {
-          steelGroup: initialSingleSteelGroup,
-          minWallThicknessMm: welderForm.minWallThicknessMm,
-          maxWallThicknessMm: welderForm.maxWallThicknessMm,
-          minDiameterMm: welderForm.minDiameterMm,
-          maxDiameterMm: welderForm.maxDiameterMm,
-        },
-      ],
-    };
-    setWelderForm((prev) => ({
-      ...prev,
-      naksCerts: [...(prev.naksCerts || []), newCert],
-    }));
+    setWelderForm((prev) => {
+      const existingCerts = prev.naksCerts || [];
+      const usedMethods = new Set(existingCerts.map((c) => c.weldingType));
+      const defaultType: WeldingType =
+        ALL_WELDING_METHODS.find((m) => !usedMethods.has(m)) ||
+        existingCerts[0]?.weldingType ||
+        prev.allowedMethods[0] ||
+        'РД';
+      const newCert: WelderNaksCert = {
+        weldingType: defaultType,
+        certNumber: '',
+        issueDate: '',
+        expiryDate: '',
+        isGazpromAttested: false,
+        opoGroups: [],
+        materialScopes: [{ steelGroup: 'М01' }],
+      };
+      const updated = {
+        ...prev,
+        naksCerts: [...existingCerts, newCert],
+      };
+      return syncWelderProfileWithCerts(updated, { clearWhenEmpty: !welderModal.item });
+    });
   };
 
   const updateNaksCert = (idx: number, patch: Partial<WelderNaksCert>) => {
-    setWelderForm((prev) => ({
-      ...prev,
-      naksCerts: (prev.naksCerts || []).map((c, i) =>
-        i === idx ? { ...c, ...patch } : c
-      ),
-    }));
+    setWelderForm((prev) => {
+      const updated = {
+        ...prev,
+        naksCerts: (prev.naksCerts || []).map((c, i) =>
+          i === idx ? { ...c, ...patch } : c
+        ),
+      };
+      return syncWelderProfileWithCerts(updated, { clearWhenEmpty: !welderModal.item });
+    });
   };
 
   const removeNaksCert = (idx: number) => {
-    setWelderForm((prev) => ({
-      ...prev,
-      naksCerts: (prev.naksCerts || []).filter((_, i) => i !== idx),
-    }));
+    setWelderForm((prev) => {
+      const updated = {
+        ...prev,
+        naksCerts: (prev.naksCerts || []).filter((_, i) => i !== idx),
+      };
+      return syncWelderProfileWithCerts(updated, { clearWhenEmpty: !welderModal.item });
+    });
   };
 
   const handleWelderSubmit = async (e: React.FormEvent) => {
@@ -723,27 +743,24 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       });
     }
 
-    const effectiveAllowedMethods =
-      cleanedCerts.length > 0
-        ? Array.from(
-            new Set([
-              ...welderForm.allowedMethods,
-              ...cleanedCerts.map((c) => c.weldingType),
-            ])
-          )
-        : welderForm.allowedMethods.length > 0
-          ? welderForm.allowedMethods
-          : (['РАД', 'РД', 'РАД+РД'] as WeldingType[]);
+    const useDerivedFromCerts = !welderForm.isBrigade && cleanedCerts.length > 0;
+    const derivedFromCerts = useDerivedFromCerts
+      ? deriveWelderAttestationFromCerts(cleanedCerts)
+      : null;
 
-    const certSteelGroupsUnion = cleanedCerts.flatMap(
-      (c) => c.steelGroups || (c.materialScopes || []).map((ms) => ms.steelGroup)
-    );
-    const effectiveSteelGroups = Array.from(
-      new Set([...(welderForm.steelGroups || []), ...certSteelGroupsUnion].filter(Boolean))
-    );
+    const effectiveAllowedMethods = derivedFromCerts
+      ? derivedFromCerts.allowedMethods
+      : welderForm.allowedMethods.length > 0
+        ? welderForm.allowedMethods
+        : ([] as WeldingType[]);
+
+    const effectiveSteelGroups = derivedFromCerts
+      ? derivedFromCerts.steelGroups
+      : Array.from(new Set((welderForm.steelGroups || []).filter(Boolean)));
 
     const autoArea =
       welderForm.attestationArea?.trim() ||
+      (derivedFromCerts ? derivedFromCerts.attestationArea : '') ||
       (cleanedCerts.length > 0 ? buildAttestationAreaSummary(cleanedCerts) : '');
 
     const payload: WelderProfile = {
@@ -757,21 +774,37 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       weldingExperience: welderForm.isBrigade
         ? undefined
         : welderForm.weldingExperience?.trim() || undefined,
-      certNumber:
-        welderForm.certNumber.trim() ||
-        cleanedCerts[0]?.certNumber ||
-        '',
-      certIssueDate: welderForm.certIssueDate || cleanedCerts[0]?.issueDate || undefined,
-      certExpiryDate: welderForm.certExpiryDate || cleanedCerts[0]?.expiryDate || undefined,
-      lastWorkConfirmationDate:
-        welderForm.lastWorkConfirmationDate ||
-        cleanedCerts[0]?.lastWorkConfirmationDate ||
-        undefined,
+      certNumber: derivedFromCerts
+        ? derivedFromCerts.certNumber
+        : welderForm.certNumber.trim() || cleanedCerts[0]?.certNumber || '',
+      certIssueDate: derivedFromCerts
+        ? derivedFromCerts.certIssueDate
+        : welderForm.certIssueDate || cleanedCerts[0]?.issueDate || undefined,
+      certExpiryDate: derivedFromCerts
+        ? derivedFromCerts.certExpiryDate
+        : welderForm.certExpiryDate || cleanedCerts[0]?.expiryDate || undefined,
+      lastWorkConfirmationDate: derivedFromCerts
+        ? derivedFromCerts.lastWorkConfirmationDate
+        : welderForm.lastWorkConfirmationDate ||
+          cleanedCerts[0]?.lastWorkConfirmationDate ||
+          undefined,
       attestationArea: autoArea || undefined,
       admissionSheetNumber: welderForm.admissionSheetNumber?.trim() || undefined,
       crewForeman: welderForm.crewForeman.trim(),
       allowedMethods: effectiveAllowedMethods,
       steelGroups: effectiveSteelGroups,
+      minDiameterMm: derivedFromCerts
+        ? derivedFromCerts.minDiameterMm
+        : welderForm.minDiameterMm,
+      maxDiameterMm: derivedFromCerts
+        ? derivedFromCerts.maxDiameterMm
+        : welderForm.maxDiameterMm,
+      minWallThicknessMm: derivedFromCerts
+        ? derivedFromCerts.minWallThicknessMm
+        : welderForm.minWallThicknessMm,
+      maxWallThicknessMm: derivedFromCerts
+        ? derivedFromCerts.maxWallThicknessMm
+        : welderForm.maxWallThicknessMm,
       naksCerts: cleanedCerts,
     };
 

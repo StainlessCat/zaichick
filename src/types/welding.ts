@@ -633,6 +633,8 @@ export interface TechCardApprovalSignatory {
 export interface TechCardItem {
   id: string;
   version?: number;
+  facilityId?: string | null; // Привязка к ID объекта строительства
+  objectName?: string; // Привязка к объекту строительства
   number: string; // Шифр ТК (напр. ЛГСС-РД-9478)
   title: string; // Наименование ТК
   weldingType: WeldingType; // Способ сварки

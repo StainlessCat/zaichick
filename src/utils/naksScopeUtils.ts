@@ -3,6 +3,7 @@ import {
   NaksOpoGroupScope,
   WelderNaksCert,
   WelderProfile,
+  WeldingType,
 } from '../types/welding';
 import { formatDateDDMMYY, normalizeDateToISO } from './dates';
 
@@ -816,4 +817,207 @@ export function buildAttestationAreaSummary(certs?: WelderNaksCert[]): string {
       return parts.join(' · ');
     })
     .join(' | ');
+}
+
+export interface DerivedWelderAttestationParams {
+  allowedMethods: WeldingType[];
+  steelGroups: string[];
+  minDiameterMm?: number;
+  maxDiameterMm?: number;
+  minWallThicknessMm?: number;
+  maxWallThicknessMm?: number;
+  certNumber: string;
+  certIssueDate?: string;
+  certExpiryDate?: string;
+  lastWorkConfirmationDate?: string;
+  attestationArea: string;
+}
+
+/**
+ * Вычисляет сводные параметры аттестации сварщика строго на основе его удостоверений НАКС:
+ * способы сварки, группы сталей, общий диапазон Ø и S, реквизиты основного удостоверения и сводку области.
+ */
+export function deriveWelderAttestationFromCerts(
+  certs?: WelderNaksCert[]
+): DerivedWelderAttestationParams {
+  if (!certs || certs.length === 0) {
+    return {
+      allowedMethods: [],
+      steelGroups: [],
+      minDiameterMm: undefined,
+      maxDiameterMm: undefined,
+      minWallThicknessMm: undefined,
+      maxWallThicknessMm: undefined,
+      certNumber: '',
+      certIssueDate: undefined,
+      certExpiryDate: undefined,
+      lastWorkConfirmationDate: undefined,
+      attestationArea: '',
+    };
+  }
+
+  const allowedMethods: WeldingType[] = [];
+  const seenMethods = new Set<string>();
+  const steelGroups: string[] = [];
+  const seenSteelKeys = new Set<string>();
+
+  const minDs: number[] = [];
+  const maxDs: number[] = [];
+  let hasOpenMaxD = false;
+
+  const minSs: number[] = [];
+  const maxSs: number[] = [];
+  let hasOpenMaxS = false;
+
+  const pushSteelGroup = (raw?: string | null) => {
+    const clean = (raw || '').trim();
+    if (!clean) return;
+    const key = canonicalizeSteelGroupKey(clean);
+    if (key && !seenSteelKeys.has(key)) {
+      seenSteelKeys.add(key);
+      steelGroups.push(clean);
+    }
+  };
+
+  const recordBounds = (
+    minD?: number,
+    maxD?: number,
+    minS?: number,
+    maxS?: number
+  ) => {
+    if (minD != null || maxD != null) {
+      if (minD != null) minDs.push(minD);
+      if (maxD != null) maxDs.push(maxD);
+      else if (minD != null) hasOpenMaxD = true;
+    }
+    if (minS != null || maxS != null) {
+      if (minS != null) minSs.push(minS);
+      if (maxS != null) maxSs.push(maxS);
+      else if (minS != null) hasOpenMaxS = true;
+    }
+  };
+
+  for (const cert of certs) {
+    if (cert.weldingType && !seenMethods.has(cert.weldingType)) {
+      seenMethods.add(cert.weldingType);
+      allowedMethods.push(cert.weldingType);
+    }
+
+    const scopes = (cert.materialScopes || []).filter((s) =>
+      Boolean(s.steelGroup && s.steelGroup.trim())
+    );
+    for (const sc of scopes) {
+      pushSteelGroup(sc.steelGroup);
+    }
+    for (const sg of cert.steelGroups || []) {
+      pushSteelGroup(sg);
+    }
+
+    const boundedSingleScopes = scopes.filter((sc) => {
+      const clean = sc.steelGroup.trim();
+      const isCombined =
+        clean.includes('+') || extractCanonicalSteelGroups(clean).length >= 2;
+      if (isCombined) return false;
+      return (
+        sc.minDiameterMm != null ||
+        sc.maxDiameterMm != null ||
+        sc.minWallThicknessMm != null ||
+        sc.maxWallThicknessMm != null
+      );
+    });
+
+    if (boundedSingleScopes.length > 0) {
+      for (const sc of boundedSingleScopes) {
+        recordBounds(
+          sc.minDiameterMm,
+          sc.maxDiameterMm,
+          sc.minWallThicknessMm,
+          sc.maxWallThicknessMm
+        );
+      }
+    } else {
+      recordBounds(
+        cert.minDiameterMm,
+        cert.maxDiameterMm,
+        cert.minWallThicknessMm,
+        cert.maxWallThicknessMm
+      );
+    }
+  }
+
+  const primary = certs.find((c) => c.certNumber && c.certNumber.trim()) || certs[0];
+  const certNumber = primary?.certNumber?.trim() || '';
+  const certIssueDate =
+    primary?.issueDate || certs.find((c) => c.issueDate)?.issueDate || undefined;
+  const certExpiryDate =
+    primary?.expiryDate || certs.find((c) => c.expiryDate)?.expiryDate || undefined;
+  const lastWorkConfirmationDate =
+    primary?.lastWorkConfirmationDate ||
+    certs.find((c) => c.lastWorkConfirmationDate)?.lastWorkConfirmationDate ||
+    undefined;
+
+  return {
+    allowedMethods,
+    steelGroups,
+    minDiameterMm: minDs.length > 0 ? Math.min(...minDs) : undefined,
+    maxDiameterMm: hasOpenMaxD
+      ? undefined
+      : maxDs.length > 0
+        ? Math.max(...maxDs)
+        : undefined,
+    minWallThicknessMm: minSs.length > 0 ? Math.min(...minSs) : undefined,
+    maxWallThicknessMm: hasOpenMaxS
+      ? undefined
+      : maxSs.length > 0
+        ? Math.max(...maxSs)
+        : undefined,
+    certNumber,
+    certIssueDate,
+    certExpiryDate,
+    lastWorkConfirmationDate,
+    attestationArea: buildAttestationAreaSummary(certs),
+  };
+}
+
+/**
+ * Синхронизирует сводные параметры аттестации в профиле сварщика с его массивом удостоверений НАКС.
+ */
+export function syncWelderProfileWithCerts(
+  profile: WelderProfile,
+  options?: { clearWhenEmpty?: boolean }
+): WelderProfile {
+  if (profile.isBrigade) return profile;
+  const certs = profile.naksCerts || [];
+  if (certs.length === 0) {
+    if (!options?.clearWhenEmpty) return profile;
+    return {
+      ...profile,
+      allowedMethods: [],
+      steelGroups: [],
+      minDiameterMm: undefined,
+      maxDiameterMm: undefined,
+      minWallThicknessMm: undefined,
+      maxWallThicknessMm: undefined,
+      certNumber: '',
+      certIssueDate: '',
+      certExpiryDate: '',
+      lastWorkConfirmationDate: '',
+      attestationArea: '',
+    };
+  }
+  const derived = deriveWelderAttestationFromCerts(certs);
+  return {
+    ...profile,
+    allowedMethods: derived.allowedMethods,
+    steelGroups: derived.steelGroups,
+    minDiameterMm: derived.minDiameterMm,
+    maxDiameterMm: derived.maxDiameterMm,
+    minWallThicknessMm: derived.minWallThicknessMm,
+    maxWallThicknessMm: derived.maxWallThicknessMm,
+    certNumber: derived.certNumber,
+    certIssueDate: derived.certIssueDate || '',
+    certExpiryDate: derived.certExpiryDate || '',
+    lastWorkConfirmationDate: derived.lastWorkConfirmationDate || '',
+    attestationArea: derived.attestationArea,
+  };
 }

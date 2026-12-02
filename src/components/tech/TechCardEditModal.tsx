@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   ElementCombination,
+  FacilityObject,
   JointKind,
   PreheatRegimeRule,
   TechCardItem,
@@ -52,6 +53,7 @@ export interface TechCardEditModalProps {
   tcForm: TechCardItem;
   setTcForm: React.Dispatch<React.SetStateAction<TechCardItem>>;
   techCards: TechCardItem[];
+  facilities?: FacilityObject[];
   sortedMaterialsForPicker: WeldingMaterialCertificate[];
   modalError: string;
   isSaving: boolean;
@@ -83,6 +85,7 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
   tcForm,
   setTcForm,
   techCards,
+  facilities = [],
   sortedMaterialsForPicker,
   modalError,
   isSaving,
@@ -305,20 +308,51 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  Наименование технологической карты *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={tcForm.title}
-                  onChange={(e) =>
-                    setTcForm((prev) => ({ ...prev, title: e.target.value }))
-                  }
-                  placeholder="Сварка технологических трубопроводов из стали 09Г2С"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Наименование технологической карты *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={tcForm.title}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({ ...prev, title: e.target.value }))
+                    }
+                    placeholder="Сварка технологических трубопроводов из стали 09Г2С"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Объект строительства
+                  </label>
+                  <select
+                    value={tcForm.objectName || ''}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      const matched = facilities.find((f) => f.name === nextName);
+                      setTcForm((prev) => ({
+                        ...prev,
+                        objectName: nextName || undefined,
+                        facilityId: matched?.id ?? null,
+                      }));
+                    }}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white text-slate-800"
+                  >
+                    <option value="">— Не выбран —</option>
+                    {facilities.map((f) => (
+                      <option key={f.id} value={f.name}>
+                        {f.name}
+                      </option>
+                    ))}
+                    {tcForm.objectName &&
+                      !facilities.some((f) => f.name === tcForm.objectName) && (
+                        <option value={tcForm.objectName}>{tcForm.objectName}</option>
+                      )}
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

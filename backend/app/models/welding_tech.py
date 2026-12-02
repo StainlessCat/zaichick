@@ -200,6 +200,13 @@ class TechCard(Base):
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     legacy_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    facility_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("facilities.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    object_name: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     number: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(512), nullable=False)
     welding_type: Mapped[WeldingTypeEnum] = mapped_column(

@@ -332,6 +332,8 @@ class TechCardDocumentOut(BaseModel):
 
 class TechCardCreate(BaseModel):
     legacy_id: str | None = None
+    facility_id: uuid.UUID | None = None
+    object_name: str | None = Field(default=None, max_length=255)
     number: str = Field(min_length=1, max_length=128)
     title: str = Field(min_length=1, max_length=512)
     welding_type: WeldingTypeEnum
@@ -364,6 +366,8 @@ class TechCardCreate(BaseModel):
 
 class TechCardUpdate(BaseModel):
     version: int = Field(ge=1)
+    facility_id: uuid.UUID | None = None
+    object_name: str | None = Field(default=None, max_length=255)
     number: str | None = None
     title: str | None = None
     welding_type: WeldingTypeEnum | None = None
@@ -398,6 +402,8 @@ class TechCardOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     legacy_id: str | None = None
+    facility_id: uuid.UUID | None = None
+    object_name: str | None = None
     number: str
     title: str
     welding_type: WeldingTypeEnum

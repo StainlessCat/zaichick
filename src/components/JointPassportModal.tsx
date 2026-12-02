@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Check, ChevronRight, Lock } from 'lucide-react';
 import {
   AuditLogEntry,
@@ -15,6 +15,7 @@ import {
 } from '../types/welding';
 import { useAppContext } from '../context';
 import { useUiStyle } from '../hooks/useUiStyle';
+import { filterTechCardsByObject } from '../utils/weldingTechUtils';
 import {
   PassportHeader,
   PassportValidationBanner,
@@ -89,6 +90,27 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
   const uiStyle = useUiStyle();
   const isIndustrial = uiStyle === 'industrial';
   const weldingMaterialsList = weldingMaterials || weldingMaterialsListProp || [];
+
+  const scopedTechCards = useMemo(() => {
+    const targetObjectName = initialJoint?.objectName || defaultObjectName || 'ALL';
+    const matchedFac =
+      targetObjectName && targetObjectName !== 'ALL'
+        ? facilities.find(
+            (f) => f.name.trim().toLowerCase() === targetObjectName.trim().toLowerCase()
+          )
+        : undefined;
+    const includeNumbers = [
+      initialJoint?.techCardNumber || '',
+      initialJoint?.repairTechCard || '',
+    ].filter(Boolean);
+    return filterTechCardsByObject(
+      techCards,
+      targetObjectName,
+      matchedFac?.id ?? initialJoint?.facilityId ?? null,
+      allJoints,
+      includeNumbers
+    ).scopedTechCards;
+  }, [techCards, initialJoint, defaultObjectName, facilities, allJoints]);
 
   const {
     form,
@@ -184,7 +206,7 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
     projectLineList,
     lrvCatalog,
     welders,
-    techCards,
+    techCards: scopedTechCards,
     weldingMaterialsList,
     defaultObjectName,
     defaultRdCode,
@@ -332,7 +354,7 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
                     form={form}
                     setForm={setForm}
                     rbac={effectiveRbac}
-                    techCards={techCards}
+                    techCards={scopedTechCards}
                     weldingMaterialsList={weldingMaterialsList}
                     welder1Stamp={welder1Stamp}
                     setWelder1Stamp={setWelder1Stamp}
@@ -423,7 +445,7 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
                     rbac={effectiveRbac}
                     inspectors={inspectors}
                     welders={welders}
-                    techCards={techCards}
+                    techCards={scopedTechCards}
                   />
                 )}
 

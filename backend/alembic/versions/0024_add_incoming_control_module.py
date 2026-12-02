@@ -17,16 +17,15 @@ depends_on = None
 
 
 def upgrade() -> None:
-    with op.get_context().autocommit_block():
-        op.execute("ALTER TYPE department_enum ADD VALUE IF NOT EXISTS 'VK'")
-        op.execute("ALTER TYPE department_enum ADD VALUE IF NOT EXISTS 'OMTO'")
-        op.execute("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'кг'")
-        op.execute("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'т'")
-        op.execute("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'м³'")
-        op.execute("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'м²'")
-        op.execute("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'л'")
-        op.execute("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'упак'")
-        op.execute("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'компл'")
+    op.execute(sa.text("ALTER TYPE department_enum ADD VALUE IF NOT EXISTS 'VK'"))
+    op.execute(sa.text("ALTER TYPE department_enum ADD VALUE IF NOT EXISTS 'OMTO'"))
+    op.execute(sa.text("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'кг'"))
+    op.execute(sa.text("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'т'"))
+    op.execute(sa.text("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'м³'"))
+    op.execute(sa.text("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'м²'"))
+    op.execute(sa.text("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'л'"))
+    op.execute(sa.text("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'упак'"))
+    op.execute(sa.text("ALTER TYPE lrv_unit_enum ADD VALUE IF NOT EXISTS 'компл'"))
 
     op.add_column(
         "lrv_items",
