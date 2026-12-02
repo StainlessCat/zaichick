@@ -28,15 +28,39 @@ export const DEFAULT_PREHEAT_RULES: PreheatRegimeRule[] = [
   },
 ];
 
+export function getTechCardElementCombinations(
+  tc: Pick<TechCardItem, 'elementCombination' | 'elementCombinations'>
+): import('../types/welding').ElementCombination[] {
+  if (Array.isArray(tc.elementCombinations) && tc.elementCombinations.length > 0) {
+    return Array.from(new Set(tc.elementCombinations));
+  }
+  return [tc.elementCombination || 'Труба+Труба'];
+}
+
 export function formatPreheatConditionLabel(
-  rule: Pick<PreheatRegimeRule, 'ambientMinC' | 'ambientMaxC' | 'minPreheatTempC'>
+  rule: Pick<
+    PreheatRegimeRule,
+    'ambientMinC' | 'ambientMaxC' | 'minPreheatTempC' | 'maxPreheatTempC'
+  >
 ): string {
   const minStr = rule.ambientMinC > 0 ? `+${rule.ambientMinC}` : `${rule.ambientMinC}`;
   const maxStr = rule.ambientMaxC > 0 ? `+${rule.ambientMaxC}` : `${rule.ambientMaxC}`;
+  const isAllWeather = rule.ambientMinC <= -55 && rule.ambientMaxC >= 45;
+  const ambientPrefix = isAllWeather
+    ? 'Независимо от T возд.'
+    : `При T возд. от ${minStr} °C до ${maxStr} °C`;
+
   if (rule.minPreheatTempC > 0) {
-    return `При T возд. от ${minStr} °C до ${maxStr} °C: подогрев ≥ +${rule.minPreheatTempC} °C`;
+    if (
+      rule.maxPreheatTempC !== null &&
+      rule.maxPreheatTempC !== undefined &&
+      rule.maxPreheatTempC > rule.minPreheatTempC
+    ) {
+      return `${ambientPrefix}: подогрев +${rule.minPreheatTempC}…+${rule.maxPreheatTempC} °C`;
+    }
+    return `${ambientPrefix}: подогрев ≥ +${rule.minPreheatTempC} °C`;
   }
-  return `При T возд. от ${minStr} °C до ${maxStr} °C: подогрев не требуется`;
+  return `${ambientPrefix}: подогрев не требуется`;
 }
 
 /**
@@ -50,14 +74,45 @@ export function createEmptyTechCardDraft(): TechCardItem {
     weldingType: 'РАД+РД',
     jointKind: 'Стыковое',
     elementCombination: 'Труба+Труба',
+    elementCombinations: ['Труба+Труба'],
     ntd: 'СТО Газпром 15-1.1-002-2023',
     steelGroup: '',
+    steelStrengthClass: '',
+    maxCarbonEquivalent: null,
     minDiameterMm: 57,
     maxDiameterMm: 325,
     minWallThicknessMm: 4,
     maxWallThicknessMm: 16,
+    maxJoinedWallThicknessMm: null,
     recommendedMaterials: '',
+    requiredOpoGroups: [],
+    requiredSupervisorLevel: '',
     preheatRules: DEFAULT_PREHEAT_RULES.map((r) => ({ ...r })),
+    thermalWeatherRegime: {
+      interpassMinTempC: null,
+      interpassMaxTempC: null,
+      windShelterThresholdMs: 10,
+      shelterOnPrecipitation: true,
+      extremeColdThresholdC: -30,
+      extremeColdNotes: '',
+      insulationBeltRequired: false,
+      insulationCoolToAmbientDeltaC: 10,
+    },
+    interruptionPolicy: {
+      mode: 'allowed_with_conditions',
+      minFillFraction: '2/3 S',
+      maxPauseHours: 24,
+      requireReheatBeforeResume: true,
+      requireInsulationDuringPause: true,
+      notes: '',
+    },
+    documentCode: '',
+    revision: '',
+    isSpecialProcess: false,
+    approvalStatus: 'Черновик',
+    approvedDate: '',
+    approvalSignatories: [],
+    documents: [],
   };
 }
 
@@ -102,30 +157,57 @@ export function suggestUniqueTechCardNumber(
 
 /**
  * Копирует все технологические параметры из существующей ТК в черновик новой ТК,
- * подбирая свободный шифр и очищая серверные метаданные (id, version, recordStatus).
+ * подбирая свободный шифр и очищая серверные метаданные (id, version, recordStatus, documents).
  */
 export function buildTechCardCopyDraft(
   source: TechCardItem,
   existingTechCards: TechCardItem[]
 ): TechCardItem {
+  const combs = getTechCardElementCombinations(source);
   return {
     id: `tc-${Date.now()}`,
     number: suggestUniqueTechCardNumber(source.number, existingTechCards),
     title: source.title || '',
     weldingType: source.weldingType || 'РАД+РД',
     jointKind: source.jointKind || 'Стыковое',
-    elementCombination: source.elementCombination || 'Труба+Труба',
+    elementCombination: combs[0] || 'Труба+Труба',
+    elementCombinations: [...combs],
     ntd: source.ntd || 'СТО Газпром 15-1.1-002-2023',
     steelGroup: source.steelGroup || '',
+    steelStrengthClass: source.steelStrengthClass || '',
+    maxCarbonEquivalent: source.maxCarbonEquivalent ?? null,
     minDiameterMm: source.minDiameterMm ?? 57,
     maxDiameterMm: source.maxDiameterMm ?? 325,
     minWallThicknessMm: source.minWallThicknessMm ?? 4,
     maxWallThicknessMm: source.maxWallThicknessMm ?? 16,
+    maxJoinedWallThicknessMm: source.maxJoinedWallThicknessMm ?? null,
     recommendedMaterials: source.recommendedMaterials || '',
+    requiredOpoGroups: Array.isArray(source.requiredOpoGroups)
+      ? source.requiredOpoGroups.map((g) => ({
+          group: g.group,
+          points: [...(g.points || [])],
+        }))
+      : [],
+    requiredSupervisorLevel: source.requiredSupervisorLevel || '',
     preheatRules: (source.preheatRules && source.preheatRules.length > 0
       ? source.preheatRules
       : DEFAULT_PREHEAT_RULES
     ).map((r) => ({ ...r })),
+    thermalWeatherRegime: source.thermalWeatherRegime
+      ? { ...source.thermalWeatherRegime }
+      : undefined,
+    interruptionPolicy: source.interruptionPolicy
+      ? { ...source.interruptionPolicy }
+      : undefined,
+    documentCode: source.documentCode || '',
+    revision: source.revision || '',
+    isSpecialProcess: Boolean(source.isSpecialProcess),
+    approvalStatus: 'Черновик',
+    approvedDate: '',
+    approvalSignatories: Array.isArray(source.approvalSignatories)
+      ? source.approvalSignatories.map((s) => ({ ...s, signedDate: '' }))
+      : [],
+    documents: [],
   };
 }
 
@@ -159,6 +241,11 @@ export function validateTechCardDraft(
     return 'Укажите нормативный документ (НТД / регламент).';
   }
 
+  const combs = getTechCardElementCombinations(draft);
+  if (combs.length === 0) {
+    return 'Выберите хотя бы одно сочетание свариваемых элементов.';
+  }
+
   if (
     Number.isNaN(draft.minDiameterMm) ||
     Number.isNaN(draft.maxDiameterMm) ||
@@ -179,6 +266,38 @@ export function validateTechCardDraft(
     return 'Минимальная толщина стенки должна быть от 1 мм и не превышать максимальную толщину (до 150 мм).';
   }
 
+  if (
+    draft.maxJoinedWallThicknessMm !== null &&
+    draft.maxJoinedWallThicknessMm !== undefined &&
+    (Number.isNaN(draft.maxJoinedWallThicknessMm) ||
+      draft.maxJoinedWallThicknessMm < draft.minWallThicknessMm ||
+      draft.maxJoinedWallThicknessMm > 200)
+  ) {
+    return 'Предельная толщина присоединяемого элемента должна быть не ниже минимальной толщины и не выше 200 мм.';
+  }
+
+  if (
+    draft.maxCarbonEquivalent !== null &&
+    draft.maxCarbonEquivalent !== undefined &&
+    (Number.isNaN(draft.maxCarbonEquivalent) ||
+      draft.maxCarbonEquivalent < 0.05 ||
+      draft.maxCarbonEquivalent > 1.5)
+  ) {
+    return 'Максимальный углеродный эквивалент Cэкв должен быть в пределах 0.05…1.50 %.';
+  }
+
+  const tw = draft.thermalWeatherRegime;
+  if (
+    tw &&
+    tw.interpassMinTempC !== null &&
+    tw.interpassMinTempC !== undefined &&
+    tw.interpassMaxTempC !== null &&
+    tw.interpassMaxTempC !== undefined &&
+    tw.interpassMinTempC > tw.interpassMaxTempC
+  ) {
+    return 'Минимальная межслойная температура не может превышать максимальную.';
+  }
+
   for (let i = 0; i < draft.preheatRules.length; i++) {
     const r = draft.preheatRules[i];
     if (
@@ -193,6 +312,15 @@ export function validateTechCardDraft(
     }
     if (r.minPreheatTempC < 0 || r.minPreheatTempC > 600) {
       return `В строке режима подогрева №${i + 1} укажите температуру подогрева от 0 до 600 °C.`;
+    }
+    if (
+      r.maxPreheatTempC !== null &&
+      r.maxPreheatTempC !== undefined &&
+      (Number.isNaN(r.maxPreheatTempC) ||
+        r.maxPreheatTempC < r.minPreheatTempC ||
+        r.maxPreheatTempC > 800)
+    ) {
+      return `В строке режима подогрева №${i + 1} максимальная температура подогрева не может быть ниже минимальной (${r.minPreheatTempC} °C).`;
     }
   }
 

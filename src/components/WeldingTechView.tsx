@@ -8,6 +8,7 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  TechCardDocumentMeta,
   TechCardItem,
   WelderDocumentMeta,
   WelderProfile,
@@ -90,6 +91,19 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
       );
     },
     [app.setWelders]
+  );
+
+  const handleTechCardDocumentsChanged = useCallback(
+    (techCardId: string, docs: TechCardDocumentMeta[]) => {
+      app.setTechCards((prev) =>
+        prev.map((tc) =>
+          tc.id === techCardId
+            ? { ...tc, documents: docs, documentsCount: docs.length }
+            : tc
+        )
+      );
+    },
+    [app.setTechCards]
   );
 
   return (
@@ -234,6 +248,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
           usageCounts={usageCounts.techCardCounts}
           onSaveTechCard={onSaveTechCard}
           onDeleteTechCard={onDeleteTechCard}
+          onTechCardDocumentsChanged={handleTechCardDocumentsChanged}
           canEdit={canEdit}
         />
       )}

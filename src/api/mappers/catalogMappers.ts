@@ -682,8 +682,59 @@ export function mapWelderToPayload(
   };
 }
 
+export function mapTechCardDocumentDto(dto: Record<string, unknown>): import('../../types/welding').TechCardDocumentMeta {
+  const rawType = String(dto.doc_type || 'TECH_CARD_SCAN').toUpperCase();
+  const docType = (
+    rawType === 'APPROVAL_SHEET' || rawType === 'APPENDIX' || rawType === 'OTHER'
+      ? rawType
+      : 'TECH_CARD_SCAN'
+  ) as import('../../types/welding').TechCardDocumentType;
+  return {
+    id: String(dto.id || ''),
+    techCardId: String(dto.tech_card_id || ''),
+    docType,
+    title: dto.title ? String(dto.title) : undefined,
+    originalFilename: String(dto.original_filename || 'document.pdf'),
+    mimeType: String(dto.mime_type || 'application/pdf'),
+    fileSizeBytes: Number(dto.file_size_bytes ?? 0),
+    sha256Hash: String(dto.sha256_hash || ''),
+    notes: dto.notes ? String(dto.notes) : undefined,
+    uploadedById: dto.uploaded_by_id ? String(dto.uploaded_by_id) : null,
+    uploadedByName: dto.uploaded_by_name ? String(dto.uploaded_by_name) : undefined,
+    createdAt: dto.created_at ? String(dto.created_at) : undefined,
+  };
+}
+
 export function mapTechCardDto(dto: Record<string, unknown>): TechCardItem {
   const rulesRaw = Array.isArray(dto.preheat_rules) ? dto.preheat_rules : [];
+  const docsRaw = Array.isArray(dto.documents) ? dto.documents : [];
+  const primaryComb = String(dto.element_combination || 'Труба+Труба') as ElementCombination;
+  const rawCombs = Array.isArray(dto.element_combinations)
+    ? (dto.element_combinations as unknown[]).map((x) => String(x) as ElementCombination).filter(Boolean)
+    : [];
+  const elementCombinations: ElementCombination[] =
+    rawCombs.length > 0 ? Array.from(new Set(rawCombs)) : [primaryComb];
+
+  const thermalRaw =
+    dto.thermal_weather_regime && typeof dto.thermal_weather_regime === 'object'
+      ? (dto.thermal_weather_regime as Record<string, unknown>)
+      : null;
+  const interruptionRaw =
+    dto.interruption_policy && typeof dto.interruption_policy === 'object'
+      ? (dto.interruption_policy as Record<string, unknown>)
+      : null;
+  const opoRaw = Array.isArray(dto.required_opo_groups) ? dto.required_opo_groups : null;
+  const signatoriesRaw = Array.isArray(dto.approval_signatories) ? dto.approval_signatories : null;
+
+  const rawApproval = String(dto.approval_status || 'Утверждена');
+  const approvalStatus = (
+    rawApproval === 'Черновик' ||
+    rawApproval === 'На согласовании' ||
+    rawApproval === 'Архив'
+      ? rawApproval
+      : 'Утверждена'
+  ) as import('../../types/welding').TechCardApprovalStatus;
+
   return {
     id: String(dto.id || ''),
     version: Number(dto.version ?? 1),
@@ -691,23 +742,128 @@ export function mapTechCardDto(dto: Record<string, unknown>): TechCardItem {
     title: String(dto.title || ''),
     weldingType: String(dto.welding_type || 'РАД+РД') as WeldingType,
     jointKind: (dto.joint_kind === 'Угловое' ? 'Угловое' : 'Стыковое') as JointKind,
-    elementCombination: String(dto.element_combination || 'Труба+Труба') as ElementCombination,
+    elementCombination: primaryComb,
+    elementCombinations,
     ntd: String(dto.ntd || ''),
     steelGroup: String(dto.steel_group || ''),
+    steelStrengthClass: dto.steel_strength_class ? String(dto.steel_strength_class) : undefined,
+    maxCarbonEquivalent:
+      dto.max_carbon_equivalent !== null && dto.max_carbon_equivalent !== undefined
+        ? Number(dto.max_carbon_equivalent)
+        : null,
     minDiameterMm: Number(dto.min_diameter_mm ?? 0),
     maxDiameterMm: Number(dto.max_diameter_mm ?? 9999),
     minWallThicknessMm: Number(dto.min_wall_thickness_mm ?? 0),
     maxWallThicknessMm: Number(dto.max_wall_thickness_mm ?? 999),
+    maxJoinedWallThicknessMm:
+      dto.max_joined_wall_thickness_mm !== null && dto.max_joined_wall_thickness_mm !== undefined
+        ? Number(dto.max_joined_wall_thickness_mm)
+        : null,
     recommendedMaterials: String(dto.recommended_materials || ''),
+    requiredOpoGroups: opoRaw
+      ? opoRaw.map((g) => {
+          const rec = g as Record<string, unknown>;
+          return {
+            group: String(rec.group || ''),
+            points: Array.isArray(rec.points) ? rec.points.map(String) : [],
+          };
+        })
+      : undefined,
+    requiredSupervisorLevel: dto.required_supervisor_level
+      ? String(dto.required_supervisor_level)
+      : undefined,
     preheatRules: rulesRaw.map((r) => {
       const rec = r as Record<string, unknown>;
       return {
         ambientMinC: Number(rec.ambient_min_c ?? -60),
         ambientMaxC: Number(rec.ambient_max_c ?? 50),
         minPreheatTempC: Number(rec.min_preheat_temp_c ?? 0),
+        maxPreheatTempC:
+          rec.max_preheat_temp_c !== null && rec.max_preheat_temp_c !== undefined
+            ? Number(rec.max_preheat_temp_c)
+            : null,
         conditionLabel: String(rec.condition_label || ''),
       };
     }),
+    thermalWeatherRegime: thermalRaw
+      ? {
+          interpassMinTempC:
+            thermalRaw.interpass_min_temp_c !== null &&
+            thermalRaw.interpass_min_temp_c !== undefined
+              ? Number(thermalRaw.interpass_min_temp_c)
+              : null,
+          interpassMaxTempC:
+            thermalRaw.interpass_max_temp_c !== null &&
+            thermalRaw.interpass_max_temp_c !== undefined
+              ? Number(thermalRaw.interpass_max_temp_c)
+              : null,
+          windShelterThresholdMs:
+            thermalRaw.wind_shelter_threshold_ms !== null &&
+            thermalRaw.wind_shelter_threshold_ms !== undefined
+              ? Number(thermalRaw.wind_shelter_threshold_ms)
+              : null,
+          shelterOnPrecipitation:
+            thermalRaw.shelter_on_precipitation !== undefined
+              ? Boolean(thermalRaw.shelter_on_precipitation)
+              : true,
+          extremeColdThresholdC:
+            thermalRaw.extreme_cold_threshold_c !== null &&
+            thermalRaw.extreme_cold_threshold_c !== undefined
+              ? Number(thermalRaw.extreme_cold_threshold_c)
+              : null,
+          extremeColdNotes: thermalRaw.extreme_cold_notes
+            ? String(thermalRaw.extreme_cold_notes)
+            : undefined,
+          insulationBeltRequired: Boolean(thermalRaw.insulation_belt_required),
+          insulationCoolToAmbientDeltaC:
+            thermalRaw.insulation_cool_to_ambient_delta_c !== null &&
+            thermalRaw.insulation_cool_to_ambient_delta_c !== undefined
+              ? Number(thermalRaw.insulation_cool_to_ambient_delta_c)
+              : null,
+        }
+      : undefined,
+    interruptionPolicy: interruptionRaw
+      ? {
+          mode:
+            interruptionRaw.mode === 'continuous_only'
+              ? 'continuous_only'
+              : 'allowed_with_conditions',
+          minFillFraction: interruptionRaw.min_fill_fraction
+            ? String(interruptionRaw.min_fill_fraction)
+            : undefined,
+          maxPauseHours:
+            interruptionRaw.max_pause_hours !== null &&
+            interruptionRaw.max_pause_hours !== undefined
+              ? Number(interruptionRaw.max_pause_hours)
+              : null,
+          requireReheatBeforeResume:
+            interruptionRaw.require_reheat_before_resume !== undefined
+              ? Boolean(interruptionRaw.require_reheat_before_resume)
+              : true,
+          requireInsulationDuringPause:
+            interruptionRaw.require_insulation_during_pause !== undefined
+              ? Boolean(interruptionRaw.require_insulation_during_pause)
+              : true,
+          notes: interruptionRaw.notes ? String(interruptionRaw.notes) : undefined,
+        }
+      : undefined,
+    documentCode: dto.document_code ? String(dto.document_code) : undefined,
+    revision: dto.revision ? String(dto.revision) : undefined,
+    isSpecialProcess: Boolean(dto.is_special_process),
+    approvalStatus,
+    approvedDate: dto.approved_date ? String(dto.approved_date) : undefined,
+    approvalSignatories: signatoriesRaw
+      ? signatoriesRaw.map((s) => {
+          const rec = s as Record<string, unknown>;
+          return {
+            role: String(rec.role || ''),
+            organization: String(rec.organization || ''),
+            fullName: String(rec.full_name || ''),
+            signedDate: rec.signed_date ? String(rec.signed_date) : undefined,
+          };
+        })
+      : undefined,
+    documents: docsRaw.map((d) => mapTechCardDocumentDto(d as Record<string, unknown>)),
     recordStatus: asRecordStatus(dto.record_status),
     createdById: dto.created_by_id ? String(dto.created_by_id) : null,
   };
@@ -717,24 +873,121 @@ export function mapTechCardToPayload(
   tc: TechCardItem,
   includeVersion = false
 ): Record<string, unknown> {
+  const combs =
+    Array.isArray(tc.elementCombinations) && tc.elementCombinations.length > 0
+      ? Array.from(new Set(tc.elementCombinations))
+      : [tc.elementCombination || 'Труба+Труба'];
+  const primaryComb = combs[0] || tc.elementCombination || 'Труба+Труба';
+  const tw = tc.thermalWeatherRegime;
+  const ip = tc.interruptionPolicy;
+
   return {
     ...(includeVersion ? { version: tc.version ?? 1 } : { legacy_id: tc.id || null }),
     number: tc.number,
     title: tc.title,
     welding_type: tc.weldingType,
     joint_kind: tc.jointKind,
-    element_combination: tc.elementCombination,
+    element_combination: primaryComb,
+    element_combinations: combs,
     ntd: tc.ntd,
     steel_group: tc.steelGroup || '',
+    steel_strength_class: asNullableStr(tc.steelStrengthClass),
+    max_carbon_equivalent:
+      tc.maxCarbonEquivalent !== null &&
+      tc.maxCarbonEquivalent !== undefined &&
+      !Number.isNaN(Number(tc.maxCarbonEquivalent))
+        ? Number(tc.maxCarbonEquivalent)
+        : null,
     min_diameter_mm: Number(tc.minDiameterMm ?? 0),
     max_diameter_mm: Number(tc.maxDiameterMm ?? 9999),
     min_wall_thickness_mm: Number(tc.minWallThicknessMm ?? 0),
     max_wall_thickness_mm: Number(tc.maxWallThicknessMm ?? 999),
+    max_joined_wall_thickness_mm:
+      tc.maxJoinedWallThicknessMm !== null &&
+      tc.maxJoinedWallThicknessMm !== undefined &&
+      !Number.isNaN(Number(tc.maxJoinedWallThicknessMm))
+        ? Number(tc.maxJoinedWallThicknessMm)
+        : null,
     recommended_materials: tc.recommendedMaterials || '',
+    required_opo_groups:
+      Array.isArray(tc.requiredOpoGroups) && tc.requiredOpoGroups.length > 0
+        ? tc.requiredOpoGroups
+            .filter((g) => g.group && g.group.trim())
+            .map((g) => ({
+              group: g.group.trim(),
+              points: Array.isArray(g.points)
+                ? g.points.map((p) => p.trim()).filter(Boolean)
+                : [],
+            }))
+        : null,
+    required_supervisor_level: asNullableStr(tc.requiredSupervisorLevel),
+    thermal_weather_regime: tw
+      ? {
+          interpass_min_temp_c:
+            tw.interpassMinTempC !== null && tw.interpassMinTempC !== undefined
+              ? Number(tw.interpassMinTempC)
+              : null,
+          interpass_max_temp_c:
+            tw.interpassMaxTempC !== null && tw.interpassMaxTempC !== undefined
+              ? Number(tw.interpassMaxTempC)
+              : null,
+          wind_shelter_threshold_ms:
+            tw.windShelterThresholdMs !== null && tw.windShelterThresholdMs !== undefined
+              ? Number(tw.windShelterThresholdMs)
+              : null,
+          shelter_on_precipitation: tw.shelterOnPrecipitation ?? true,
+          extreme_cold_threshold_c:
+            tw.extremeColdThresholdC !== null && tw.extremeColdThresholdC !== undefined
+              ? Number(tw.extremeColdThresholdC)
+              : null,
+          extreme_cold_notes: asNullableStr(tw.extremeColdNotes),
+          insulation_belt_required: Boolean(tw.insulationBeltRequired),
+          insulation_cool_to_ambient_delta_c:
+            tw.insulationCoolToAmbientDeltaC !== null &&
+            tw.insulationCoolToAmbientDeltaC !== undefined
+              ? Number(tw.insulationCoolToAmbientDeltaC)
+              : null,
+        }
+      : null,
+    interruption_policy: ip
+      ? {
+          mode: ip.mode === 'continuous_only' ? 'continuous_only' : 'allowed_with_conditions',
+          min_fill_fraction: asNullableStr(ip.minFillFraction),
+          max_pause_hours:
+            ip.maxPauseHours !== null && ip.maxPauseHours !== undefined
+              ? Number(ip.maxPauseHours)
+              : null,
+          require_reheat_before_resume: ip.requireReheatBeforeResume ?? true,
+          require_insulation_during_pause: ip.requireInsulationDuringPause ?? true,
+          notes: asNullableStr(ip.notes),
+        }
+      : null,
+    document_code: asNullableStr(tc.documentCode),
+    revision: asNullableStr(tc.revision),
+    is_special_process: Boolean(tc.isSpecialProcess),
+    approval_status: tc.approvalStatus || 'Утверждена',
+    approved_date: asIsoDateOrNull(tc.approvedDate),
+    approval_signatories:
+      Array.isArray(tc.approvalSignatories) && tc.approvalSignatories.length > 0
+        ? tc.approvalSignatories
+            .filter((s) => s.role && s.role.trim())
+            .map((s) => ({
+              role: s.role.trim(),
+              organization: (s.organization || '').trim(),
+              full_name: (s.fullName || '').trim(),
+              signed_date: asNullableStr(s.signedDate),
+            }))
+        : null,
     preheat_rules: (tc.preheatRules || []).map((r) => ({
       ambient_min_c: Number(r.ambientMinC),
       ambient_max_c: Number(r.ambientMaxC),
       min_preheat_temp_c: Number(r.minPreheatTempC),
+      max_preheat_temp_c:
+        r.maxPreheatTempC !== null &&
+        r.maxPreheatTempC !== undefined &&
+        !Number.isNaN(Number(r.maxPreheatTempC))
+          ? Number(r.maxPreheatTempC)
+          : null,
       condition_label: r.conditionLabel || 'По умолчанию',
     })),
   };

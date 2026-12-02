@@ -3,20 +3,20 @@ import { usePersistentState } from '../../hooks/usePersistentState';
 import {
   Copy,
   Edit3,
-  FileCheck2,
   Flame,
-  PackageCheck,
+  Paperclip,
   Plus,
   RotateCcw,
   Search,
   ThermometerSnowflake,
   Trash2,
-  X,
 } from 'lucide-react';
 import {
   ElementCombination,
   JointKind,
   PreheatRegimeRule,
+  TechCardApprovalStatus,
+  TechCardDocumentMeta,
   TechCardItem,
   WeldingMaterialCertificate,
   WeldingType,
@@ -26,11 +26,17 @@ import {
   buildTechCardCopyDraft,
   createEmptyTechCardDraft,
   formatPreheatConditionLabel,
+  getTechCardElementCombinations,
   validateTechCardDraft,
 } from '../../utils/weldingTechUtils';
+import {
+  isTechCardPersistedUuid,
+  TECH_CARD_APPROVAL_STATUS_OPTIONS,
+} from '../../utils/techCardCompliance';
 import { pluralizeRu } from '../journals/types';
 import { Button, FormField, Input, Select } from '../ui';
 import { TechCardEditModal } from './TechCardEditModal';
+import { TechCardDocumentsModal } from './TechCardDocumentsModal';
 
 export interface TechCardsDirectoryViewProps {
   techCards: TechCardItem[];
@@ -38,7 +44,78 @@ export interface TechCardsDirectoryViewProps {
   usageCounts?: Map<string, number>;
   onSaveTechCard: (card: TechCardItem) => Promise<{ ok: boolean; error?: string } | void> | void;
   onDeleteTechCard?: (id: string) => Promise<{ ok: boolean; error?: string } | void> | void;
+  onTechCardDocumentsChanged?: (techCardId: string, docs: TechCardDocumentMeta[]) => void;
   canEdit?: boolean;
+}
+
+function getApprovalStatusClasses(status?: TechCardApprovalStatus): string {
+  switch (status) {
+    case 'Черновик':
+      return 'bg-slate-100 text-slate-700 border-slate-300';
+    case 'На согласовании':
+      return 'bg-amber-50 text-amber-800 border-amber-300';
+    case 'Архив':
+      return 'bg-rose-50 text-rose-800 border-rose-300';
+    case 'Утверждена':
+    default:
+      return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+  }
+}
+
+function formatPreheatRangeBadge(rule: PreheatRegimeRule): string {
+  if (rule.minPreheatTempC <= 0) return 'Не требуется';
+  if (
+    rule.maxPreheatTempC !== null &&
+    rule.maxPreheatTempC !== undefined &&
+    rule.maxPreheatTempC >= rule.minPreheatTempC
+  ) {
+    return `+${rule.minPreheatTempC}…+${rule.maxPreheatTempC} °C`;
+  }
+  return `≥ +${rule.minPreheatTempC} °C`;
+}
+
+function buildCompactRegimeLine(tc: TechCardItem): string[] {
+  const parts: string[] = [];
+  const tw = tc.thermalWeatherRegime;
+  const ip = tc.interruptionPolicy;
+
+  if (
+    tw &&
+    ((tw.interpassMinTempC !== null && tw.interpassMinTempC !== undefined) ||
+      (tw.interpassMaxTempC !== null && tw.interpassMaxTempC !== undefined))
+  ) {
+    const minT =
+      tw.interpassMinTempC !== null && tw.interpassMinTempC !== undefined
+        ? `+${tw.interpassMinTempC}`
+        : '—';
+    const maxT =
+      tw.interpassMaxTempC !== null && tw.interpassMaxTempC !== undefined
+        ? `+${tw.interpassMaxTempC}`
+        : '—';
+    parts.push(`Межслойная ${minT}…${maxT} °C`);
+  }
+
+  if (tw?.windShelterThresholdMs) {
+    parts.push(`Ветер > ${tw.windShelterThresholdMs} м/с`);
+  }
+  if (tw?.extremeColdThresholdC !== null && tw?.extremeColdThresholdC !== undefined) {
+    parts.push(`Зима ≤ ${tw.extremeColdThresholdC} °C`);
+  }
+
+  if (ip?.mode === 'continuous_only') {
+    parts.push('Без перерыва сварки');
+  } else if (ip?.minFillFraction || ip?.maxPauseHours) {
+    const p: string[] = [];
+    if (ip.minFillFraction) p.push(`≥ ${ip.minFillFraction}`);
+    if (ip.maxPauseHours) p.push(`до ${ip.maxPauseHours} ч`);
+    parts.push(`Перерыв ${p.join(', ')}`);
+  }
+
+  if (tw?.insulationBeltRequired) {
+    parts.push('Термопояс после сварки');
+  }
+
+  return parts;
 }
 
 export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
@@ -47,14 +124,15 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   usageCounts,
   onSaveTechCard,
   onDeleteTechCard,
+  onTechCardDocumentsChanged,
   canEdit = true,
 }) => {
   const [confirmDeleteTcId, setConfirmDeleteTcId] = useState<string | null>(null);
   const [confirmModalDelete, setConfirmModalDelete] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [modalError, setModalError] = useState('');
+  const [docsModalCardId, setDocsModalCardId] = useState<string | null>(null);
 
-  // Состояния поиска и фильтрации ТК
   const [searchQuery, setSearchQuery] = usePersistentState('techCards:searchQuery', '');
   const [filterWeldingType, setFilterWeldingType] = usePersistentState<'ALL' | WeldingType>(
     'techCards:filterWeldingType',
@@ -67,6 +145,9 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   const [filterElementCombination, setFilterElementCombination] = usePersistentState<
     'ALL' | ElementCombination
   >('techCards:filterElementCombination', 'ALL');
+  const [filterApprovalStatus, setFilterApprovalStatus] = usePersistentState<
+    'ALL' | TechCardApprovalStatus
+  >('techCards:filterApprovalStatus', 'ALL');
   const [filterDiameterMm, setFilterDiameterMm] = usePersistentState<string>(
     'techCards:filterDiameterMm',
     ''
@@ -81,6 +162,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       filterWeldingType !== 'ALL' ||
       filterJointKind !== 'ALL' ||
       filterElementCombination !== 'ALL' ||
+      filterApprovalStatus !== 'ALL' ||
       filterDiameterMm.trim() ||
       filterWallThicknessMm.trim()
   );
@@ -90,6 +172,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
     setFilterWeldingType('ALL');
     setFilterJointKind('ALL');
     setFilterElementCombination('ALL');
+    setFilterApprovalStatus('ALL');
     setFilterDiameterMm('');
     setFilterWallThicknessMm('');
   };
@@ -101,7 +184,9 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         const matchesQuery =
           tc.number.toLowerCase().includes(q) ||
           tc.title.toLowerCase().includes(q) ||
+          (tc.documentCode && tc.documentCode.toLowerCase().includes(q)) ||
           (tc.steelGroup && tc.steelGroup.toLowerCase().includes(q)) ||
+          (tc.steelStrengthClass && tc.steelStrengthClass.toLowerCase().includes(q)) ||
           (tc.recommendedMaterials && tc.recommendedMaterials.toLowerCase().includes(q)) ||
           (tc.ntd && tc.ntd.toLowerCase().includes(q)) ||
           (tc.weldingType && tc.weldingType.toLowerCase().includes(q));
@@ -118,8 +203,13 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       }
 
       if (filterElementCombination !== 'ALL') {
-        const tcComb = tc.elementCombination || 'Труба+Труба';
-        if (tcComb !== filterElementCombination) return false;
+        const allowedCombs = getTechCardElementCombinations(tc);
+        if (!allowedCombs.includes(filterElementCombination)) return false;
+      }
+
+      if (filterApprovalStatus !== 'ALL') {
+        const st = tc.approvalStatus || 'Утверждена';
+        if (st !== filterApprovalStatus) return false;
       }
 
       if (filterDiameterMm.trim()) {
@@ -135,7 +225,10 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         const s = Number(filterWallThicknessMm.replace(',', '.'));
         if (!Number.isNaN(s) && s > 0) {
           const sMin = tc.minWallThicknessMm ?? 0;
-          const sMax = tc.maxWallThicknessMm ?? 9999;
+          const sMax = Math.max(
+            tc.maxWallThicknessMm ?? 9999,
+            tc.maxJoinedWallThicknessMm ?? 0
+          );
           if (s < sMin || s > sMax) return false;
         }
       }
@@ -148,11 +241,11 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
     filterWeldingType,
     filterJointKind,
     filterElementCombination,
+    filterApprovalStatus,
     filterDiameterMm,
     filterWallThicknessMm,
   ]);
 
-  // Модальное окно технологической карты
   const [tcModal, setTcModal] = useState<{
     isOpen: boolean;
     item: TechCardItem | null;
@@ -181,10 +274,24 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         copiedFromNumber: copySource.number,
       });
     } else if (item) {
+      const combinations = getTechCardElementCombinations(item);
       setTcForm({
         ...item,
         jointKind: item.jointKind || 'Стыковое',
-        elementCombination: item.elementCombination || 'Труба+Труба',
+        elementCombination: combinations[0],
+        elementCombinations: combinations,
+        approvalStatus: item.approvalStatus || 'Утверждена',
+        thermalWeatherRegime: item.thermalWeatherRegime
+          ? { ...item.thermalWeatherRegime }
+          : undefined,
+        interruptionPolicy: item.interruptionPolicy
+          ? { ...item.interruptionPolicy }
+          : undefined,
+        requiredOpoGroups: (item.requiredOpoGroups || []).map((g) => ({
+          ...g,
+          points: [...(g.points || [])],
+        })),
+        approvalSignatories: (item.approvalSignatories || []).map((s) => ({ ...s })),
         preheatRules: (item.preheatRules || []).map((r) => ({ ...r })),
       });
       setTcModal({ isOpen: true, item, copiedFromId: '', copiedFromNumber: '' });
@@ -232,6 +339,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         ambientMinC: nextMin,
         ambientMaxC: nextMax,
         minPreheatTempC: 0,
+        maxPreheatTempC: null,
         conditionLabel: '',
       };
       newRule.conditionLabel = formatPreheatConditionLabel(newRule);
@@ -275,6 +383,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       return;
     }
 
+    const combinations = getTechCardElementCombinations(tcForm);
     const payload: TechCardItem = {
       ...tcForm,
       number: tcForm.number.trim(),
@@ -282,6 +391,28 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       ntd: tcForm.ntd.trim(),
       steelGroup: tcForm.steelGroup.trim(),
       recommendedMaterials: tcForm.recommendedMaterials.trim(),
+      elementCombination: combinations[0],
+      elementCombinations: combinations,
+      documentCode: tcForm.documentCode?.trim() || undefined,
+      revision: tcForm.revision?.trim() || undefined,
+      steelStrengthClass: tcForm.steelStrengthClass?.trim() || undefined,
+      requiredSupervisorLevel: tcForm.requiredSupervisorLevel?.trim() || undefined,
+      approvalStatus: tcForm.approvalStatus || 'Утверждена',
+      approvedDate: tcForm.approvedDate?.trim() || undefined,
+      requiredOpoGroups: (tcForm.requiredOpoGroups || [])
+        .map((g) => ({
+          group: g.group.trim(),
+          points: (g.points || []).map((p) => p.trim()).filter(Boolean),
+        }))
+        .filter((g) => g.group),
+      approvalSignatories: (tcForm.approvalSignatories || [])
+        .map((s) => ({
+          role: s.role.trim(),
+          organization: s.organization?.trim() || undefined,
+          fullName: s.fullName?.trim() || undefined,
+          signedDate: s.signedDate?.trim() || undefined,
+        }))
+        .filter((s) => s.role || s.fullName),
       preheatRules: tcForm.preheatRules.map((r) => ({
         ...r,
         conditionLabel: formatPreheatConditionLabel(r),
@@ -315,9 +446,14 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
     });
   }, [materials]);
 
+  const docsModalCard = useMemo(
+    () => (docsModalCardId ? techCards.find((tc) => tc.id === docsModalCardId) || null : null),
+    [docsModalCardId, techCards]
+  );
+
   return (
     <div className="space-y-3">
-      <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+      <div className="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-bold text-slate-900">
           Технологические карты на сварку
         </h3>
@@ -330,7 +466,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       </div>
 
       {/* Панель поиска и фильтрации ТК */}
-      <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-2xs flex flex-wrap items-end justify-between gap-2.5">
+      <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 flex flex-wrap items-end justify-between gap-2.5">
         <div className="flex flex-wrap items-end gap-2">
           <FormField label="Поиск">
             <div className="relative w-44 sm:w-52">
@@ -339,7 +475,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Шифр, сталь, марка..."
+                placeholder="Шифр, код, сталь..."
                 className="pl-8 w-full"
               />
             </div>
@@ -349,7 +485,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
             <Select
               value={filterWeldingType}
               onChange={(e) => setFilterWeldingType(e.target.value as 'ALL' | WeldingType)}
-              className="w-32"
+              className="w-28"
             >
               <option value="ALL">Все способы</option>
               <option value="РАД+РД">РАД+РД</option>
@@ -361,11 +497,11 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
             </Select>
           </FormField>
 
-          <FormField label="Тип соединения">
+          <FormField label="Соединение">
             <Select
               value={filterJointKind}
               onChange={(e) => setFilterJointKind(e.target.value as 'ALL' | JointKind)}
-              className="w-32 sm:w-36"
+              className="w-32"
             >
               <option value="ALL">Все типы</option>
               <option value="Стыковое">Стыковое</option>
@@ -373,15 +509,15 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
             </Select>
           </FormField>
 
-          <FormField label="Тип элементов">
+          <FormField label="Элементы">
             <Select
               value={filterElementCombination}
               onChange={(e) =>
                 setFilterElementCombination(e.target.value as 'ALL' | ElementCombination)
               }
-              className="w-36 sm:w-44"
+              className="w-36"
             >
-              <option value="ALL">Все элементы</option>
+              <option value="ALL">Все сочетания</option>
               <option value="Труба+Труба">Труба + Труба</option>
               <option value="Труба+СДТ">Труба + СДТ</option>
               <option value="СДТ+СДТ">СДТ + СДТ</option>
@@ -390,13 +526,30 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
             </Select>
           </FormField>
 
+          <FormField label="Статус ТК">
+            <Select
+              value={filterApprovalStatus}
+              onChange={(e) =>
+                setFilterApprovalStatus(e.target.value as 'ALL' | TechCardApprovalStatus)
+              }
+              className="w-36"
+            >
+              <option value="ALL">Все статусы</option>
+              {TECH_CARD_APPROVAL_STATUS_OPTIONS.map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+
           <FormField label="Диаметр Ø, мм">
             <Input
               type="text"
               value={filterDiameterMm}
               onChange={(e) => setFilterDiameterMm(e.target.value)}
-              placeholder="219"
-              className="w-24 font-mono"
+              placeholder="159"
+              className="w-20 font-mono tabular-nums"
             />
           </FormField>
 
@@ -406,7 +559,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
               value={filterWallThicknessMm}
               onChange={(e) => setFilterWallThicknessMm(e.target.value)}
               placeholder="8.0"
-              className="w-24 font-mono"
+              className="w-20 font-mono tabular-nums"
             />
           </FormField>
 
@@ -425,13 +578,15 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
 
         <div className="text-[11px] text-slate-500 font-medium pb-1.5 whitespace-nowrap">
           Найдено:{' '}
-          <span className="font-bold text-[#1e3799]">{filteredTechCards.length}</span> из{' '}
-          {techCards.length} ТК
+          <span className="font-mono tabular-nums font-bold text-[#1e3799]">
+            {filteredTechCards.length}
+          </span>{' '}
+          из {techCards.length} ТК
         </div>
       </div>
 
       {filteredTechCards.length === 0 ? (
-        <div className="p-8 text-center bg-white rounded-xl border border-slate-200 shadow-2xs space-y-2">
+        <div className="p-8 text-center bg-white rounded-xl border border-slate-200 space-y-2">
           <p className="text-xs font-semibold text-slate-700">
             {techCards.length === 0
               ? 'Список технологических карт пуст'
@@ -452,95 +607,131 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
           {filteredTechCards.map((tc) => {
             const usedJointsCount = usageCounts?.get(tc.id) ?? 0;
+            const combinations = getTechCardElementCombinations(tc);
+            const docsCount = tc.documentsCount ?? tc.documents?.length ?? 0;
+            const regimeSummary = buildCompactRegimeLine(tc);
+            const approvalStatus = tc.approvalStatus || 'Утверждена';
+            const canOpenDocs = isTechCardPersistedUuid(tc.id) || docsCount > 0;
+
             return (
               <div
                 key={tc.id}
-                className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col justify-between"
+                className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col justify-between"
               >
                 <div>
-                  <div className="px-4 py-3 bg-[#1e3799] text-white flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                  <div className="px-4 py-2.5 bg-[#1e3799] text-white flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-wrap">
                       <Flame className="w-4 h-4 text-sky-200 shrink-0" />
                       <span className="font-mono font-bold text-sm truncate">{tc.number}</span>
-                      <span className="px-2 py-0.5 rounded bg-white/15 text-[11px] font-mono">
-                        {tc.weldingType}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          tc.jointKind === 'Угловое'
-                            ? 'bg-white text-[#1e3799]'
-                            : 'bg-sky-400/25 text-white'
-                        }`}
-                      >
-                        {tc.jointKind || 'Стыковое'}
-                      </span>
-                      <span
-                        className="px-2 py-0.5 rounded bg-indigo-300/25 text-white text-[10px] font-medium truncate max-w-[150px]"
-                        title={tc.elementCombination || 'Труба+Труба'}
-                      >
-                        {tc.elementCombination || 'Труба+Труба'}
+                      {tc.revision && (
+                        <span className="font-mono text-[11px] text-sky-200">
+                          Изм. {tc.revision}
+                        </span>
+                      )}
+                      <span className="text-sky-200/80 text-[11px] font-mono">
+                        · {tc.weldingType} · {tc.jointKind || 'Стыковое'}
                       </span>
                     </div>
-                    {canEdit && (
-                      <div className="flex items-center gap-1.5 shrink-0">
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {canOpenDocs && (
                         <button
                           type="button"
-                          onClick={() => openTcModal(null, tc)}
+                          onClick={() => setDocsModalCardId(tc.id)}
                           className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-xs font-medium cursor-pointer"
-                          title={`Создать новую ТК на основе «${tc.number}»`}
+                          title="Открыть прикреплённые сканы PDF и приложения ТК"
                         >
-                          <Copy className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Копировать</span>
+                          <Paperclip className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Сканы</span>
+                          {docsCount > 0 && (
+                            <span className="font-mono tabular-nums text-[10px] text-sky-200">
+                              {docsCount}
+                            </span>
+                          )}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => openTcModal(tc)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-xs font-medium cursor-pointer"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>Изменить</span>
-                        </button>
-                        {onDeleteTechCard &&
-                          (confirmDeleteTcId === tc.id ? (
-                            <div className="inline-flex items-center gap-1 bg-white/95 px-2 py-0.5 rounded">
+                      )}
+                      {canEdit && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openTcModal(null, tc)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-xs font-medium cursor-pointer"
+                            title={`Создать новую ТК на основе «${tc.number}»`}
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Копировать</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openTcModal(tc)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/15 hover:bg-white/25 text-xs font-medium cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Изменить</span>
+                          </button>
+                          {onDeleteTechCard &&
+                            (confirmDeleteTcId === tc.id ? (
+                              <div className="inline-flex items-center gap-1 bg-white/95 px-2 py-0.5 rounded">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onDeleteTechCard(tc.id);
+                                    setConfirmDeleteTcId(null);
+                                  }}
+                                  className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 cursor-pointer"
+                                >
+                                  Удалить
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteTcId(null)}
+                                  className="px-1.5 py-0.5 rounded text-slate-700 text-[10px] font-semibold cursor-pointer"
+                                >
+                                  Отмена
+                                </button>
+                              </div>
+                            ) : (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  onDeleteTechCard(tc.id);
-                                  setConfirmDeleteTcId(null);
-                                }}
-                                className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 cursor-pointer"
+                                onClick={() => setConfirmDeleteTcId(tc.id)}
+                                className="p-1.5 rounded bg-white/15 hover:bg-red-600 text-white transition-colors cursor-pointer"
+                                title={`Удалить техкарту «${tc.number}»`}
                               >
-                                Удалить
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteTcId(null)}
-                                className="px-1.5 py-0.5 rounded text-slate-700 text-[10px] font-semibold cursor-pointer"
-                              >
-                                Отмена
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteTcId(tc.id)}
-                              className="p-1.5 rounded bg-white/15 hover:bg-red-600 text-white transition-colors cursor-pointer"
-                              title={`Удалить техкарту «${tc.number}»`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          ))}
-                      </div>
-                    )}
+                            ))}
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   <div className="p-4 space-y-3 text-xs">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="font-semibold text-slate-900">{tc.title}</div>
+                      <div className="space-y-1 min-w-0">
+                        <div className="font-semibold text-slate-900">{tc.title}</div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                          <span
+                            className={`px-1.5 py-0.25 rounded border text-[10px] font-semibold ${getApprovalStatusClasses(
+                              approvalStatus
+                            )}`}
+                          >
+                            {approvalStatus}
+                          </span>
+                          {tc.isSpecialProcess && (
+                            <span className="text-amber-800 font-semibold">
+                              · Особо ответственный процесс
+                            </span>
+                          )}
+                          {tc.documentCode && tc.documentCode !== tc.number && (
+                            <span className="font-mono text-slate-600">
+                              · {tc.documentCode}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                       {usageCounts && (
                         <span
-                          className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-mono font-semibold border ${
+                          className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-mono tabular-nums font-semibold border ${
                             usedJointsCount > 0
                               ? 'bg-sky-50 text-[#1e3799] border-sky-200'
                               : 'bg-slate-50 text-slate-500 border-slate-200'
@@ -556,60 +747,74 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
                       <div>
-                        <div className="text-[10px] text-slate-500">Диаметры элементов</div>
-                        <div className="font-mono font-bold text-[#1e3799]">
-                          Ø {tc.minDiameterMm} – {tc.maxDiameterMm} мм
+                        <div className="text-[10px] text-slate-500">Диаметры</div>
+                        <div className="font-mono tabular-nums font-bold text-[#1e3799]">
+                          Ø {tc.minDiameterMm}–{tc.maxDiameterMm} мм
                         </div>
                       </div>
                       <div>
-                        <div className="text-[10px] text-slate-500">Толщины стенки S</div>
-                        <div className="font-mono font-bold text-[#1e3799]">
-                          {tc.minWallThicknessMm} – {tc.maxWallThicknessMm} мм
+                        <div className="text-[10px] text-slate-500">Толщина S</div>
+                        <div className="font-mono tabular-nums font-bold text-[#1e3799]">
+                          {tc.minWallThicknessMm}–{tc.maxWallThicknessMm} мм
+                          {tc.maxJoinedWallThicknessMm ? (
+                            <span className="block text-[10px] font-normal text-slate-600">
+                              Sn макс ≤ {tc.maxJoinedWallThicknessMm} мм
+                            </span>
+                          ) : null}
                         </div>
                       </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500">Тип соединения</div>
-                        <div className="font-semibold text-slate-800 flex items-center gap-1">
-                          <span
-                            className={`inline-block w-2 h-2 rounded-full ${
-                              tc.jointKind === 'Угловое' ? 'bg-amber-500' : 'bg-blue-600'
-                            }`}
-                          />
-                          <span>{tc.jointKind || 'Стыковое'}</span>
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500">Типы элементов</div>
+                      <div className="col-span-2">
+                        <div className="text-[10px] text-slate-500">Сочетания элементов</div>
                         <div
-                          className="font-semibold text-slate-800 truncate"
-                          title={tc.elementCombination || 'Труба+Труба'}
+                          className="font-semibold text-slate-800"
+                          title={combinations.join(' · ')}
                         >
-                          {tc.elementCombination || 'Труба+Труба'}
+                          {combinations.join(' · ')}
                         </div>
                       </div>
-                      <div className="col-span-2 sm:col-span-4 pt-1 border-t border-slate-200/60 flex items-center justify-between gap-2 text-[11px]">
-                        <span className="text-slate-500 shrink-0">Группа сталей и НТД:</span>
+                      <div className="col-span-2 sm:col-span-4 pt-1 border-t border-slate-200/60 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <span className="text-slate-500 shrink-0">Стали и НТД:</span>
                         <span
                           className="font-medium text-slate-800 truncate"
-                          title={`${tc.steelGroup || '—'} · ${tc.ntd || '—'}`}
+                          title={[
+                            tc.steelGroup,
+                            tc.steelStrengthClass,
+                            tc.maxCarbonEquivalent ? `Cэкв ≤ ${tc.maxCarbonEquivalent}%` : '',
+                            tc.ntd,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         >
-                          {tc.steelGroup || '—'}
-                          {tc.ntd ? ` · ${tc.ntd}` : ''}
+                          {[
+                            tc.steelGroup || '—',
+                            tc.steelStrengthClass,
+                            tc.maxCarbonEquivalent ? `Cэкв ≤ ${tc.maxCarbonEquivalent}%` : '',
+                            tc.ntd,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       </div>
                     </div>
 
                     <div>
-                      <span className="text-slate-500">Применяемые сварочные материалы: </span>
+                      <span className="text-slate-500">Сварочные материалы: </span>
                       <span className="font-mono font-semibold text-slate-900">
                         {tc.recommendedMaterials || '—'}
                       </span>
                     </div>
 
+                    {regimeSummary.length > 0 && (
+                      <div className="text-[11px] text-slate-600 pt-1 border-t border-slate-100">
+                        <span className="font-semibold text-slate-700">Ограничения: </span>
+                        <span className="font-mono tabular-nums">{regimeSummary.join(' · ')}</span>
+                      </div>
+                    )}
+
                     <div className="space-y-1.5">
                       <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#1e3799]">
                         <ThermometerSnowflake className="w-3.5 h-3.5" />
-                        <span>Режимы подогрева в зависимости от температуры воздуха:</span>
+                        <span>Режимы подогрева по температуре воздуха</span>
                       </div>
                       {tc.preheatRules.length === 0 ? (
                         <div className="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-[11px] text-slate-500">
@@ -622,22 +827,20 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                               key={idx}
                               className="px-3 py-1.5 bg-sky-50/40 flex items-center justify-between gap-2 text-[11px]"
                             >
-                              <span className="text-slate-700 font-mono">
+                              <span className="text-slate-700 font-mono tabular-nums">
                                 T возд.: от{' '}
-                                {rule.ambientMinC > 0 ? `+${rule.ambientMinC}` : rule.ambientMinC} °C
-                                {' '}до{' '}
+                                {rule.ambientMinC > 0 ? `+${rule.ambientMinC}` : rule.ambientMinC} °C{' '}
+                                до{' '}
                                 {rule.ambientMaxC > 0 ? `+${rule.ambientMaxC}` : rule.ambientMaxC} °C
                               </span>
                               <span
-                                className={`font-mono font-bold px-2 py-0.5 rounded ${
+                                className={`font-mono tabular-nums font-bold px-2 py-0.5 rounded ${
                                   rule.minPreheatTempC > 0
                                     ? 'bg-amber-100 text-amber-900'
                                     : 'bg-emerald-100 text-emerald-800'
                                 }`}
                               >
-                                {rule.minPreheatTempC > 0
-                                  ? `Подогрев ≥ +${rule.minPreheatTempC} °C`
-                                  : 'Не требуется'}
+                                {formatPreheatRangeBadge(rule)}
                               </span>
                             </div>
                           ))}
@@ -673,6 +876,15 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         onAddPreheatRule={addPreheatRule}
         onRemovePreheatRule={removePreheatRule}
         onDeleteTechCard={onDeleteTechCard}
+        onOpenDocuments={(card) => setDocsModalCardId(card.id)}
+      />
+
+      <TechCardDocumentsModal
+        isOpen={Boolean(docsModalCard)}
+        techCard={docsModalCard}
+        canEdit={canEdit}
+        onDocumentsChanged={onTechCardDocumentsChanged}
+        onClose={() => setDocsModalCardId(null)}
       />
     </div>
   );

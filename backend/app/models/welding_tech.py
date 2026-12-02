@@ -219,6 +219,25 @@ class TechCard(Base):
     max_wall_thickness_mm: Mapped[float] = mapped_column(Float, nullable=False, default=999.0)
     recommended_materials: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
+    element_combinations: Mapped[list[str] | None] = mapped_column(
+        ARRAY(String(32)), nullable=True
+    )
+    max_joined_wall_thickness_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    steel_strength_class: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    max_carbon_equivalent: Mapped[float | None] = mapped_column(Float, nullable=True)
+    required_opo_groups: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
+    required_supervisor_level: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    thermal_weather_regime: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    interruption_policy: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    document_code: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    is_special_process: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    approval_status: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="Утверждена"
+    )
+    approved_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    approval_signatories: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
+
     record_status: Mapped[RecordStatusEnum] = mapped_column(
         pg_enum(RecordStatusEnum, "record_status_enum"),
         nullable=False,
@@ -246,6 +265,47 @@ class TechCard(Base):
     preheat_rules: Mapped[list[TechCardPreheatRule]] = relationship(
         back_populates="tech_card", cascade="all, delete-orphan"
     )
+    documents: Mapped[list[TechCardDocument]] = relationship(
+        back_populates="tech_card",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="TechCardDocument.created_at.desc()",
+    )
+
+
+class TechCardDocument(Base):
+    """Binary PDF or image scan attachment linked to a TechCard."""
+
+    __tablename__ = "tech_card_documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    tech_card_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("tech_cards.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    doc_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    title: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(128), nullable=False)
+    file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    file_data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, deferred=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    uploaded_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    uploaded_by_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    tech_card: Mapped[TechCard] = relationship(back_populates="documents")
 
 
 class TechCardPreheatRule(Base):
@@ -268,6 +328,7 @@ class TechCardPreheatRule(Base):
     ambient_min_c: Mapped[float] = mapped_column(Float, nullable=False)
     ambient_max_c: Mapped[float] = mapped_column(Float, nullable=False)
     min_preheat_temp_c: Mapped[float] = mapped_column(Float, nullable=False)
+    max_preheat_temp_c: Mapped[float | None] = mapped_column(Float, nullable=True)
     condition_label: Mapped[str] = mapped_column(String(255), nullable=False)
 
     tech_card: Mapped[TechCard] = relationship(back_populates="preheat_rules")

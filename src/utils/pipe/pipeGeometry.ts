@@ -412,6 +412,8 @@ export function getLrvItemDn2(
 export interface PreheatValidationResult {
   isValid: boolean;
   requiredMinC: number;
+  requiredMaxC?: number | null;
+  isOverheated?: boolean;
   actualC: number | null;
   ruleLabel: string;
   message: string;
@@ -419,7 +421,7 @@ export interface PreheatValidationResult {
 
 /**
  * Проверяет вручную введённую инженером ПТО температуру подогрева на соответствие
- * выбранной технологической карте (ТК) и температуре окружающей среды.
+ * выбранной технологической карте (ТК) и температуре окружающей среды, включая коридор подогрева.
  */
 export function validatePreheatTemperature(
   preheatTempStr: string | undefined,
@@ -430,6 +432,7 @@ export function validatePreheatTemperature(
     return {
       isValid: true,
       requiredMinC: 0,
+      requiredMaxC: null,
       actualC: null,
       ruleLabel: 'ТК не выбрана',
       message: 'Выберите технологическую карту для проверки режима подогрева',
@@ -439,7 +442,6 @@ export function validatePreheatTemperature(
   const parsedAmbient = parseFloat(String(ambientTempStr ?? '').replace(',', '.'));
   const ambientC = Number.isNaN(parsedAmbient) ? 0 : parsedAmbient;
 
-  // Ищем правило, в чей диапазон попадает температура воздуха
   const matchedRule =
     techCard.preheatRules.find(
       (r) => ambientC >= r.ambientMinC && ambientC <= r.ambientMaxC
@@ -449,17 +451,30 @@ export function validatePreheatTemperature(
       : techCard.preheatRules[techCard.preheatRules.length - 1]);
 
   const requiredMinC = matchedRule.minPreheatTempC;
+  const requiredMaxC =
+    matchedRule.maxPreheatTempC !== null &&
+    matchedRule.maxPreheatTempC !== undefined &&
+    matchedRule.maxPreheatTempC > requiredMinC
+      ? matchedRule.maxPreheatTempC
+      : null;
+
   const rawPreheat = String(preheatTempStr ?? '').trim();
   const parsedPreheat = parseFloat(rawPreheat.replace(',', '.'));
   const actualC = Number.isNaN(parsedPreheat) ? null : parsedPreheat;
+  const ambText = `${ambientC > 0 ? `+${ambientC}` : ambientC} °C`;
+  const targetText =
+    requiredMaxC !== null
+      ? `+${requiredMinC}…+${requiredMaxC} °C`
+      : `≥ +${requiredMinC} °C`;
 
   if (requiredMinC <= 0) {
     return {
       isValid: true,
       requiredMinC: 0,
+      requiredMaxC: null,
       actualC,
       ruleLabel: matchedRule.conditionLabel,
-      message: `По ${techCard.number} при T возд. ${ambientC > 0 ? `+${ambientC}` : ambientC} °C предварительный подогрев не требуется (или просушка ≥ +20 °C)`,
+      message: `По ${techCard.number} при T возд. ${ambText} предварительный подогрев не требуется`,
     };
   }
 
@@ -467,9 +482,10 @@ export function validatePreheatTemperature(
     return {
       isValid: false,
       requiredMinC,
+      requiredMaxC,
       actualC: null,
       ruleLabel: matchedRule.conditionLabel,
-      message: `Требуется указать температуру подогрева: по ${techCard.number} при T возд. ${ambientC > 0 ? `+${ambientC}` : ambientC} °C минимальный подогрев ≥ +${requiredMinC} °C`,
+      message: `Укажите температуру подогрева: по ${techCard.number} при T возд. ${ambText} требуется ${targetText}`,
     };
   }
 
@@ -477,18 +493,32 @@ export function validatePreheatTemperature(
     return {
       isValid: false,
       requiredMinC,
+      requiredMaxC,
       actualC,
       ruleLabel: matchedRule.conditionLabel,
-      message: `Несоответствие ТК (${techCard.number}): при T возд. ${ambientC > 0 ? `+${ambientC}` : ambientC} °C требуется подогрев не менее +${requiredMinC} °C (указано: +${actualC} °C)`,
+      message: `Ниже нормы ${techCard.number}: при T возд. ${ambText} требуется подогрев ${targetText}, указано +${actualC} °C`,
+    };
+  }
+
+  if (requiredMaxC !== null && actualC > requiredMaxC) {
+    return {
+      isValid: false,
+      requiredMinC,
+      requiredMaxC,
+      isOverheated: true,
+      actualC,
+      ruleLabel: matchedRule.conditionLabel,
+      message: `Превышен коридор подогрева ${techCard.number}: допускается ${targetText}, указано +${actualC} °C`,
     };
   }
 
   return {
     isValid: true,
     requiredMinC,
+    requiredMaxC,
     actualC,
     ruleLabel: matchedRule.conditionLabel,
-    message: `Соответствует ${techCard.number}: подогрев +${actualC} °C ≥ нормы +${requiredMinC} °C (при T возд. ${ambientC > 0 ? `+${ambientC}` : ambientC} °C)`,
+    message: `Соответствует ${techCard.number}: подогрев +${actualC} °C в норме ${targetText} при T возд. ${ambText}`,
   };
 }
 

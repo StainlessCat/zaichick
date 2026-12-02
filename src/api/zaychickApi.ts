@@ -10,6 +10,8 @@ import type {
   ProjectLineItem,
   RecordStatus,
   SriStatus,
+  TechCardDocumentMeta,
+  TechCardDocumentType,
   TechCardItem,
   TestCircuit,
   TestCircuitDetail,
@@ -39,6 +41,7 @@ import {
   mapLrvToUpdatePayload,
   mapMaterialDto,
   mapMaterialToPayload,
+  mapTechCardDocumentDto,
   mapTechCardDto,
   mapTechCardToPayload,
   mapTemplateDto,
@@ -588,6 +591,65 @@ export const zaychickApi = {
       }),
     });
     return mapTechCardDto(dto);
+  },
+
+  async listTechCardDocuments(
+    techCardId: string,
+    params?: { docType?: TechCardDocumentType }
+  ): Promise<TechCardDocumentMeta[]> {
+    const query = new URLSearchParams();
+    if (params?.docType) query.set('doc_type', params.docType);
+    const qs = query.toString() ? `?${query.toString()}` : '';
+    const rows = await apiRequest<Record<string, unknown>[]>(
+      `/api/wps/${encodeURIComponent(techCardId)}/documents${qs}`
+    );
+    return rows.map(mapTechCardDocumentDto);
+  },
+
+  async uploadTechCardDocument(
+    techCardId: string,
+    payload: {
+      file: File;
+      docType: TechCardDocumentType;
+      title?: string;
+      notes?: string;
+    }
+  ): Promise<TechCardDocumentMeta> {
+    const formData = new FormData();
+    formData.append('file', payload.file);
+    formData.append('doc_type', payload.docType);
+    if (payload.title && payload.title.trim()) {
+      formData.append('title', payload.title.trim());
+    }
+    if (payload.notes && payload.notes.trim()) {
+      formData.append('notes', payload.notes.trim());
+    }
+    const dto = await apiRequest<Record<string, unknown>>(
+      `/api/wps/${encodeURIComponent(techCardId)}/documents`,
+      {
+        method: 'POST',
+        body: formData,
+      }
+    );
+    return mapTechCardDocumentDto(dto);
+  },
+
+  async fetchTechCardDocumentBlob(
+    docId: string,
+    fallbackFilename: string,
+    download = false
+  ): Promise<{ blob: Blob; filename: string; headers: Headers }> {
+    const qs = download ? '?download=true' : '';
+    return apiDownloadBlob(
+      `/api/wps/documents/${encodeURIComponent(docId)}/content${qs}`,
+      fallbackFilename
+    );
+  },
+
+  async deleteTechCardDocument(docId: string): Promise<void> {
+    await apiRequest(`/api/wps/documents/${encodeURIComponent(docId)}`, {
+      method: 'DELETE',
+    });
   },
 
   async listMaterials(): Promise<WeldingMaterialCertificate[]> {

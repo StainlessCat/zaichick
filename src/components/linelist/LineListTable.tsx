@@ -54,6 +54,7 @@ interface LineListTableProps {
   canEdit: boolean;
   canSelectForCircuit?: boolean;
   lineCircuitsMap?: Map<string, LineCircuitBindingSummary[]>;
+  lineTechCardWarningsMap?: Map<string, { jointsCount: number; tooltip: string }>;
   onOpenTestingCircuits?: () => void;
   columnFilters: Partial<Record<LineListColumnKey, string[]>>;
   setColumnFilters: React.Dispatch<
@@ -101,6 +102,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
   canEdit,
   canSelectForCircuit = false,
   lineCircuitsMap,
+  lineTechCardWarningsMap,
   onOpenTestingCircuits,
   columnFilters,
   setColumnFilters,
@@ -592,7 +594,8 @@ export const LineListTable: React.FC<LineListTableProps> = ({
           </td>
         );
 
-      case 'computedStatus':
+      case 'computedStatus': {
+        const tcWarn = lineTechCardWarningsMap?.get(item.uniqueLineId);
         return (
           <td
             key={colKey}
@@ -600,7 +603,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
             className="py-2.5 px-3 border-r border-slate-200"
           >
             <div className="flex flex-col gap-1">
-              <div>
+              <div className="flex flex-wrap items-center gap-1">
                 {status.ndtStatus === 'sufficient' ? (
                   <span
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs"
@@ -625,6 +628,15 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                     —
                   </span>
                 )}
+                {tcWarn && tcWarn.jointsCount > 0 && (
+                  <span
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums font-bold bg-amber-50 text-amber-900 border border-amber-300"
+                    title={tcWarn.tooltip}
+                  >
+                    <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" />
+                    <span>ТК ! {tcWarn.jointsCount}</span>
+                  </span>
+                )}
               </div>
               {onChangeLineStatus && (
                 <RecordStatusActions
@@ -640,6 +652,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
             </div>
           </td>
         );
+      }
 
       case 'idStatus':
         return (

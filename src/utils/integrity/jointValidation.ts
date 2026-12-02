@@ -21,6 +21,7 @@ import {
   validateWelderAdmissionSheetScope,
   validateWelderNaksAttestation,
 } from '../weldingLogic';
+import { evaluateJointTechCardCompliance } from '../techCardCompliance';
 import {
   JointValidationSummary,
   sanitizeAndParseDateISO,
@@ -607,18 +608,53 @@ export function validateWeldJointComprehensive(params: {
       });
     }
 
-    // Попадание толщины стенки в диапазон ТК
-    if (
-      joint.wallThickness < selectedTc.minWallThicknessMm ||
-      joint.wallThickness > selectedTc.maxWallThicknessMm
-    ) {
+    // Попадание толщин стенок обеих сторон (S1 / S2 и Sn макс) в диапазон ТК
+    const sMin = selectedTc.minWallThicknessMm;
+    const sMax = selectedTc.maxWallThicknessMm;
+    const snMax =
+      selectedTc.maxJoinedWallThicknessMm !== null &&
+      selectedTc.maxJoinedWallThicknessMm !== undefined
+        ? Math.max(sMax, selectedTc.maxJoinedWallThicknessMm)
+        : sMax;
+    const minSideWall = Math.min(elem1Wall, elem2Wall);
+    const maxSideWall = Math.max(elem1Wall, elem2Wall);
+    if (minSideWall < sMin || minSideWall > sMax || maxSideWall > snMax) {
+      const rangeLabel =
+        selectedTc.maxJoinedWallThicknessMm && selectedTc.maxJoinedWallThicknessMm > sMax
+          ? `${sMin}…${sMax} мм, Sn макс ≤ ${selectedTc.maxJoinedWallThicknessMm} мм`
+          : `${sMin}…${sMax} мм`;
       issues.push({
         id: 'tech-tc-wall-range',
         category: 'tech',
         severity: 'warning',
         field: 'techCardNumber',
-        title: 'Толщина стенки не соответствует техкарте (ТК)',
-        message: `Толщина стенки S=${joint.wallThickness} мм выходит за диапазон техкарты ${selectedTc.number} (${selectedTc.minWallThicknessMm}…${selectedTc.maxWallThicknessMm} мм).`,
+        title: 'Толщины стенок не соответствуют техкарте',
+        message: `Фактические толщины S1=${elem1Wall} мм / S2=${elem2Wall} мм выходят за диапазон техкарты ${selectedTc.number}: ${rangeLabel}.`,
+      });
+    }
+
+    // Расширенные неблокирующие предупреждения по ТК: статус, сочетание, подогрев, зимний порог, ОПО НАКС
+    const tcCompliance = evaluateJointTechCardCompliance({
+      joint,
+      techCard: selectedTc,
+      welders,
+    });
+    for (const w of tcCompliance.warnings) {
+      if (w.code === 'wall_thickness') continue;
+      issues.push({
+        id: `tech-${w.id}`,
+        category: 'tech',
+        severity: 'warning',
+        field:
+          w.code === 'preheat_corridor'
+            ? 'preheatTemp'
+            : w.code === 'extreme_cold'
+              ? 'ambientTemp'
+              : w.code === 'opo_naks'
+                ? 'welderStamp'
+                : 'techCardNumber',
+        title: w.title,
+        message: w.message,
       });
     }
 

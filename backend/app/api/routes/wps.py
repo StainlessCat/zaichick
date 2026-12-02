@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import defer, selectinload
 
 from app.api.deps import (
     get_client_ip,
@@ -14,10 +14,10 @@ from app.api.deps import (
     get_db_session,
     require_dept_access,
 )
-from app.models.enums import DepartmentEnum, RecordStatusEnum, SystemRoleEnum
+from app.models.enums import DepartmentEnum, ElementCombinationEnum, RecordStatusEnum, SystemRoleEnum
 from app.models.joint import WeldJoint
 from app.models.user import User
-from app.models.welding_tech import TechCard, TechCardPreheatRule
+from app.models.welding_tech import TechCard, TechCardDocument, TechCardPreheatRule
 from app.schemas.auth import RecordStatusChangeRequest
 from app.schemas.domain import PaginatedResponse, TechCardCreate, TechCardOut, TechCardUpdate
 from app.services.audit_service import extract_changed_fields, record_audit_log
@@ -38,12 +38,42 @@ router = APIRouter(prefix="/api/wps", tags=["wps"])
 WPS_ALLOWED_DEPTS = (DepartmentEnum.OGS,)
 
 
+def _tech_card_load_options():
+    return (
+        selectinload(TechCard.preheat_rules),
+        selectinload(TechCard.documents).options(defer(TechCardDocument.file_data)),
+    )
+
+
+def _normalize_element_combinations(
+    primary: ElementCombinationEnum,
+    combinations: list[ElementCombinationEnum] | list[str] | None,
+) -> tuple[ElementCombinationEnum, list[str]]:
+    seen: list[str] = []
+    if combinations:
+        for item in combinations:
+            val = item.value if isinstance(item, ElementCombinationEnum) else str(item)
+            if val and val not in seen:
+                seen.append(val)
+    if not seen:
+        seen = [primary.value]
+    primary_out = primary
+    if primary.value not in seen:
+        try:
+            primary_out = ElementCombinationEnum(seen[0])
+        except ValueError:
+            seen.insert(0, primary.value)
+    return primary_out, seen
+
+
 def _validate_tech_card_ranges(
     min_d: float,
     max_d: float,
     min_s: float,
     max_s: float,
     preheat_rules: list | None = None,
+    max_joined_s: float | None = None,
+    thermal_weather_regime: dict | None = None,
 ) -> None:
     if min_d > max_d:
         raise HTTPException(
@@ -55,6 +85,19 @@ def _validate_tech_card_ranges(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Минимальная толщина стенки не может превышать максимальную толщину.",
         )
+    if max_joined_s is not None and max_joined_s < min_s:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Предельная номинальная толщина присоединяемого элемента не может быть меньше минимальной толщины стенки.",
+        )
+    if thermal_weather_regime:
+        ip_min = thermal_weather_regime.get("interpass_min_temp_c")
+        ip_max = thermal_weather_regime.get("interpass_max_temp_c")
+        if ip_min is not None and ip_max is not None and ip_min > ip_max:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Минимальная межслойная температура не может превышать максимальную.",
+            )
     if preheat_rules:
         for rule in preheat_rules:
             if rule.ambient_min_c > rule.ambient_max_c:
@@ -62,7 +105,14 @@ def _validate_tech_card_ranges(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail="В режиме подогрева нижний предел температуры воздуха не может превышать верхний.",
                 )
-
+            if (
+                rule.max_preheat_temp_c is not None
+                and rule.max_preheat_temp_c < rule.min_preheat_temp_c
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                    detail="Максимальная температура подогрева не может быть ниже минимальной.",
+                )
 
 
 @router.get("", response_model=PaginatedResponse[TechCardOut])
@@ -73,7 +123,7 @@ async def list_tech_cards(
     _: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> PaginatedResponse[TechCardOut]:
-    stmt = select(TechCard).options(selectinload(TechCard.preheat_rules))
+    stmt = select(TechCard).options(*_tech_card_load_options())
     if search:
         pat = f"%{search.strip()}%"
         stmt = stmt.where(
@@ -81,6 +131,7 @@ async def list_tech_cards(
                 TechCard.number.ilike(pat),
                 TechCard.title.ilike(pat),
                 TechCard.ntd.ilike(pat),
+                TechCard.document_code.ilike(pat),
             )
         )
     all_rows = list(
@@ -121,12 +172,28 @@ async def create_tech_card(
             f"Техкарта «{payload.number.strip()}» уже существует.",
         )
 
+    thermal_dict = (
+        payload.thermal_weather_regime.model_dump()
+        if payload.thermal_weather_regime is not None
+        else None
+    )
+    interruption_dict = (
+        payload.interruption_policy.model_dump()
+        if payload.interruption_policy is not None
+        else None
+    )
     _validate_tech_card_ranges(
         payload.min_diameter_mm,
         payload.max_diameter_mm,
         payload.min_wall_thickness_mm,
         payload.max_wall_thickness_mm,
         payload.preheat_rules,
+        max_joined_s=payload.max_joined_wall_thickness_mm,
+        thermal_weather_regime=thermal_dict,
+    )
+
+    primary_comb, comb_list = _normalize_element_combinations(
+        payload.element_combination, payload.element_combinations
     )
 
     now = datetime.now(timezone.utc)
@@ -138,14 +205,42 @@ async def create_tech_card(
         title=payload.title.strip(),
         welding_type=payload.welding_type,
         joint_kind=payload.joint_kind,
-        element_combination=payload.element_combination,
+        element_combination=primary_comb,
+        element_combinations=comb_list,
         ntd=payload.ntd.strip(),
         steel_group=payload.steel_group.strip(),
+        steel_strength_class=(
+            payload.steel_strength_class.strip() if payload.steel_strength_class else None
+        ),
+        max_carbon_equivalent=payload.max_carbon_equivalent,
         min_diameter_mm=payload.min_diameter_mm,
         max_diameter_mm=payload.max_diameter_mm,
         min_wall_thickness_mm=payload.min_wall_thickness_mm,
         max_wall_thickness_mm=payload.max_wall_thickness_mm,
+        max_joined_wall_thickness_mm=payload.max_joined_wall_thickness_mm,
         recommended_materials=payload.recommended_materials,
+        required_opo_groups=(
+            [g.model_dump() for g in payload.required_opo_groups]
+            if payload.required_opo_groups is not None
+            else None
+        ),
+        required_supervisor_level=(
+            payload.required_supervisor_level.strip()
+            if payload.required_supervisor_level
+            else None
+        ),
+        thermal_weather_regime=thermal_dict,
+        interruption_policy=interruption_dict,
+        document_code=payload.document_code.strip() if payload.document_code else None,
+        revision=payload.revision.strip() if payload.revision else None,
+        is_special_process=payload.is_special_process,
+        approval_status=payload.approval_status,
+        approved_date=payload.approved_date,
+        approval_signatories=(
+            [s.model_dump() for s in payload.approval_signatories]
+            if payload.approval_signatories is not None
+            else None
+        ),
         sort_order=payload.sort_order,
         record_status=RecordStatusEnum.DRAFT,
         created_by_id=current_user.id,
@@ -160,10 +255,12 @@ async def create_tech_card(
             ambient_min_c=rule.ambient_min_c,
             ambient_max_c=rule.ambient_max_c,
             min_preheat_temp_c=rule.min_preheat_temp_c,
+            max_preheat_temp_c=rule.max_preheat_temp_c,
             condition_label=rule.condition_label.strip(),
         )
         for rule in payload.preheat_rules
     ]
+    tc.documents = []
     session.add(tc)
     await session.flush()
 
@@ -201,7 +298,7 @@ async def update_tech_card(
     tc = (
         await session.execute(
             select(TechCard)
-            .options(selectinload(TechCard.preheat_rules))
+            .options(*_tech_card_load_options())
             .where(TechCard.id == tech_card_id)
         )
     ).scalar_one_or_none()
@@ -267,13 +364,36 @@ async def update_tech_card(
         if "max_wall_thickness_mm" in patch_data and patch_data["max_wall_thickness_mm"] is not None
         else tc.max_wall_thickness_mm
     )
+    next_max_joined_s = (
+        patch_data["max_joined_wall_thickness_mm"]
+        if "max_joined_wall_thickness_mm" in patch_data
+        else tc.max_joined_wall_thickness_mm
+    )
+    next_thermal = (
+        patch_data["thermal_weather_regime"]
+        if "thermal_weather_regime" in patch_data
+        else tc.thermal_weather_regime
+    )
     _validate_tech_card_ranges(
         next_min_d,
         next_max_d,
         next_min_s,
         next_max_s,
         payload.preheat_rules,
+        max_joined_s=next_max_joined_s,
+        thermal_weather_regime=next_thermal,
     )
+
+    if "element_combinations" in patch_data or "element_combination" in patch_data:
+        eff_primary = patch_data.get("element_combination") or tc.element_combination
+        eff_combs = (
+            patch_data["element_combinations"]
+            if "element_combinations" in patch_data
+            else tc.element_combinations
+        )
+        primary_comb, comb_list = _normalize_element_combinations(eff_primary, eff_combs)
+        patch_data["element_combination"] = primary_comb
+        patch_data["element_combinations"] = comb_list
 
     apply_patch_fields(tc, patch_data, skip={"preheat_rules"})
     if payload.preheat_rules is not None:
@@ -284,6 +404,7 @@ async def update_tech_card(
                 ambient_min_c=rule.ambient_min_c,
                 ambient_max_c=rule.ambient_max_c,
                 min_preheat_temp_c=rule.min_preheat_temp_c,
+                max_preheat_temp_c=rule.max_preheat_temp_c,
                 condition_label=rule.condition_label.strip(),
             )
             for rule in payload.preheat_rules
@@ -327,7 +448,7 @@ async def change_tech_card_status(
     tc = (
         await session.execute(
             select(TechCard)
-            .options(selectinload(TechCard.preheat_rules))
+            .options(*_tech_card_load_options())
             .where(TechCard.id == tech_card_id)
         )
     ).scalar_one_or_none()

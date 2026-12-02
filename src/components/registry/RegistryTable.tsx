@@ -27,6 +27,10 @@ import {
   getJointLabRequestStatus,
   validateJointForLabRequestSubmission,
 } from '../../utils/laboratoryLogic';
+import {
+  evaluateJointTechCardCompliance,
+  TechCardAdvisoryWarning,
+} from '../../utils/techCardCompliance';
 import { ExcelColumnFilter } from '../ExcelColumnFilter';
 import { RecordStatusBadge } from '../RecordStatusControls';
 import { RegistryTableProps } from './types';
@@ -60,6 +64,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
   labRequests,
   testCircuits,
   welders,
+  techCards = [],
   duplicateJointIds,
   canCreateLabRequest,
 }) => {
@@ -134,6 +139,14 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
     return { leftMap, lastStickyKey };
   }, [activeColumnDefs, columnWidths]);
 
+  const techCardByNumber = useMemo(() => {
+    const map = new Map<string, (typeof techCards)[number]>();
+    for (const tc of techCards) {
+      if (tc.number) map.set(tc.number, tc);
+    }
+    return map;
+  }, [techCards]);
+
   // Мемоизация тяжёлых вычислений статусов и проверки паспортов, чтобы клик по чекбоксу не пересчитывал таблицу
   const rowMetaMap = useMemo(() => {
     const map = new Map<
@@ -142,17 +155,29 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
         missingFields: string[];
         labStatus: JointLabRequestStatus;
         labValidation: { canSubmit: boolean; reasons: string[] };
+        tcWarnings: TechCardAdvisoryWarning[];
       }
     >();
     for (const joint of filteredAndSortedJoints) {
+      const matchedTc = joint.techCardNumber
+        ? techCardByNumber.get(joint.techCardNumber)
+        : undefined;
+      const tcWarnings = matchedTc
+        ? evaluateJointTechCardCompliance({
+            joint,
+            techCard: matchedTc,
+            welders,
+          }).warnings
+        : [];
       map.set(joint.id, {
         missingFields: getMissingPassportFields(joint),
         labStatus: getJointLabRequestStatus(joint, labRequests),
         labValidation: validateJointForLabRequestSubmission(joint, welders),
+        tcWarnings,
       });
     }
     return map;
-  }, [filteredAndSortedJoints, labRequests, welders]);
+  }, [filteredAndSortedJoints, labRequests, welders, techCardByNumber]);
 
   const rowVirtualizer = useVirtualizer({
     count: filteredAndSortedJoints.length,
@@ -650,6 +675,33 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
 
                         const rawVal = joint[col.key];
                         const strVal = String(rawVal ?? '');
+
+                        if (col.key === 'techCardNumber') {
+                          const tcWarnings = meta?.tcWarnings ?? [];
+                          const warnTooltip =
+                            tcWarnings.length > 0
+                              ? `${strVal || 'ТК'} · Замечания по ТК:\n${tcWarnings
+                                  .map((w) => `• ${w.title}: ${w.message}`)
+                                  .join('\n')}`
+                              : strVal || '—';
+                          return (
+                            <td
+                              key={col.key}
+                              style={cellStyle}
+                              className={`box-border py-2 px-2.5 border-b border-slate-200 font-mono text-slate-800 whitespace-nowrap overflow-hidden text-ellipsis ${stickyBorderClass}`}
+                              title={warnTooltip}
+                            >
+                              <div className="inline-flex items-center gap-1 min-w-0 max-w-full">
+                                {tcWarnings.length > 0 && (
+                                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                )}
+                                <span className="truncate">
+                                  {strVal || <span className="text-slate-300">—</span>}
+                                </span>
+                              </div>
+                            </td>
+                          );
+                        }
 
                         if (
                           col.key === 'lrv1Code' ||

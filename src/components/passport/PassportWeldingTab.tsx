@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CloudSun,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react';
 import type {
   WeldJoint,
@@ -33,8 +34,10 @@ import {
   Input,
   Select,
 } from '../ui';
+import { classifyJointElements, findMatchingTechCard } from '../../utils/pipe/weldingNorms';
 import { WelderStampCombobox } from './WelderStampCombobox';
 import { PassportWelderAdmissionSummary } from './PassportWelderAdmissionSummary';
+import { PassportTechCardSummary } from './PassportTechCardSummary';
 
 export const WELDING_TYPE_OPTIONS: WeldingType[] = [
   'РАД',
@@ -63,7 +66,13 @@ export interface PassportWeldingTabProps {
   archivedStationTemp?: string;
   selectedTechCard?: TechCardItem;
   weldingTypeValidation: { isValid: boolean; message: string };
-  preheatValidation: { isValid: boolean; message: string; requiredMinC: number };
+  preheatValidation: {
+    isValid: boolean;
+    message: string;
+    requiredMinC: number;
+    requiredMaxC?: number | null;
+    isOverheated?: boolean;
+  };
   handleSelectTechCard: (tcNumber: string) => void;
   handleWelder1Change: (newStamp: string) => void;
   handleWelder2Change: (newStamp: string) => void;
@@ -114,7 +123,50 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
       isAng ? g.category === 'Угловое' : g.category === 'Стыковое'
     );
   }, [form.jointKind]);
+  const allWeldersForTc = useMemo(
+    () => [...personalWelders, ...brigadeProfiles],
+    [personalWelders, brigadeProfiles]
+  );
+
+  const suggestedTechCard = useMemo(() => {
+    const diam = Number(form.elem1DiameterMm || form.diameterMm) || 0;
+    const wall1 = Number(form.elem1WallThickness || form.wallThickness) || 0;
+    const wall2 = Number(form.elem2WallThickness || form.wallThickness) || wall1;
+    if (!techCards.length || diam <= 0) return undefined;
+    const elementCombination =
+      form.elem1Name || form.elem2Name
+        ? classifyJointElements(undefined, form.elem1Name, undefined, form.elem2Name)
+        : undefined;
+    return (
+      findMatchingTechCard(techCards, {
+        diameterMm: diam,
+        wallThicknessMm: wall1,
+        wallThickness2Mm: wall2,
+        jointKind: form.jointKind || 'Стыковое',
+        elementCombination,
+        weldingType: form.weldingType || undefined,
+      }) || undefined
+    );
+  }, [
+    techCards,
+    form.elem1DiameterMm,
+    form.diameterMm,
+    form.elem1WallThickness,
+    form.elem2WallThickness,
+    form.wallThickness,
+    form.jointKind,
+    form.elem1Name,
+    form.elem2Name,
+    form.weldingType,
+  ]);
+
+  const showSuggestTechCardAction =
+    Boolean(suggestedTechCard) &&
+    suggestedTechCard?.number !== form.techCardNumber &&
+    rbac.canEditPrepAndWeldingFields;
+
   return (
+    <div className="space-y-4">
     <fieldset
       disabled={!rbac.canEditPrepAndWeldingFields}
       className={`space-y-4 border-0 p-0 m-0 min-w-0 ${
@@ -201,7 +253,19 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
           </div>
 
           <div className="lg:col-span-4">
-            <FormField label="Техкарта *">
+            <FormField
+              label="Техкарта *"
+              labelAdornment={
+                showSuggestTechCardAction && suggestedTechCard ? (
+                  <FieldActionIcon
+                    icon={<Sparkles className="w-3 h-3" />}
+                    tooltip={`Подобрать ТК по параметрам стыка: ${suggestedTechCard.number}`}
+                    align="right"
+                    onClick={() => handleSelectTechCard(suggestedTechCard.number)}
+                  />
+                ) : undefined
+              }
+            >
               <Select
                 value={form.techCardNumber}
                 onChange={(e) => handleSelectTechCard(e.target.value)}
@@ -580,10 +644,13 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
                         preheatTemp: String(preheatValidation.requiredMinC),
                       }))
                     }
-                    className="shrink-0 text-[11px] font-mono font-semibold"
+                    className="shrink-0 text-[11px] font-mono tabular-nums font-semibold"
                     title="Подставить минимальную температуру подогрева по ТК"
                   >
-                    ≥ +{preheatValidation.requiredMinC} °C
+                    {preheatValidation.requiredMaxC &&
+                    preheatValidation.requiredMaxC >= preheatValidation.requiredMinC
+                      ? `+${preheatValidation.requiredMinC}…+${preheatValidation.requiredMaxC} °C`
+                      : `≥ +${preheatValidation.requiredMinC} °C`}
                   </Button>
                 )}
               </div>
@@ -753,5 +820,12 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
         </div>
       </div>
     </fieldset>
+
+    <PassportTechCardSummary
+      form={form}
+      selectedTechCard={selectedTechCard}
+      welders={allWeldersForTc}
+    />
+    </div>
   );
 };

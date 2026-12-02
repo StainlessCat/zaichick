@@ -272,7 +272,8 @@ class WelderNdtQuotaOut(BaseModel):
 class PreheatRuleIn(BaseModel):
     ambient_min_c: float
     ambient_max_c: float
-    min_preheat_temp_c: float
+    min_preheat_temp_c: float = Field(ge=0.0, le=800.0)
+    max_preheat_temp_c: float | None = Field(default=None, ge=0.0, le=800.0)
     condition_label: str = Field(min_length=1, max_length=255)
 
 
@@ -282,6 +283,53 @@ class PreheatRuleOut(PreheatRuleIn):
     tech_card_id: uuid.UUID
 
 
+TechCardApprovalStatus = Literal["Черновик", "На согласовании", "Утверждена", "Архив"]
+TechCardDocumentType = Literal["TECH_CARD_SCAN", "APPROVAL_SHEET", "APPENDIX", "OTHER"]
+
+
+class TechCardThermalWeatherRegime(BaseModel):
+    interpass_min_temp_c: float | None = Field(default=None, ge=0.0, le=800.0)
+    interpass_max_temp_c: float | None = Field(default=None, ge=0.0, le=800.0)
+    wind_shelter_threshold_ms: float | None = Field(default=None, ge=0.0, le=60.0)
+    shelter_on_precipitation: bool = True
+    extreme_cold_threshold_c: float | None = Field(default=None, ge=-70.0, le=20.0)
+    extreme_cold_notes: str | None = Field(default=None, max_length=1000)
+    insulation_belt_required: bool = False
+    insulation_cool_to_ambient_delta_c: float | None = Field(default=None, ge=0.0, le=200.0)
+
+
+class TechCardInterruptionPolicy(BaseModel):
+    mode: Literal["continuous_only", "allowed_with_conditions"] = "allowed_with_conditions"
+    min_fill_fraction: str | None = Field(default=None, max_length=64)
+    max_pause_hours: float | None = Field(default=None, ge=0.0, le=720.0)
+    require_reheat_before_resume: bool = True
+    require_insulation_during_pause: bool = True
+    notes: str | None = Field(default=None, max_length=1000)
+
+
+class TechCardApprovalSignatory(BaseModel):
+    role: str = Field(min_length=1, max_length=128)
+    organization: str = Field(default="", max_length=255)
+    full_name: str = Field(default="", max_length=255)
+    signed_date: str | None = Field(default=None, max_length=32)
+
+
+class TechCardDocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    tech_card_id: uuid.UUID
+    doc_type: TechCardDocumentType
+    title: str | None = None
+    original_filename: str
+    mime_type: str
+    file_size_bytes: int
+    sha256_hash: str
+    notes: str | None = None
+    uploaded_by_id: uuid.UUID | None = None
+    uploaded_by_name: str | None = None
+    created_at: datetime | None = None
+
+
 class TechCardCreate(BaseModel):
     legacy_id: str | None = None
     number: str = Field(min_length=1, max_length=128)
@@ -289,13 +337,27 @@ class TechCardCreate(BaseModel):
     welding_type: WeldingTypeEnum
     joint_kind: JointKindEnum
     element_combination: ElementCombinationEnum
+    element_combinations: list[ElementCombinationEnum] | None = None
     ntd: str = Field(min_length=1, max_length=255)
     steel_group: str = ""
+    steel_strength_class: str | None = Field(default=None, max_length=64)
+    max_carbon_equivalent: float | None = Field(default=None, ge=0.05, le=1.5)
     min_diameter_mm: float = Field(default=0.0, ge=0.0)
     max_diameter_mm: float = Field(default=9999.0, ge=0.0)
     min_wall_thickness_mm: float = Field(default=0.0, ge=0.0)
     max_wall_thickness_mm: float = Field(default=999.0, ge=0.0)
+    max_joined_wall_thickness_mm: float | None = Field(default=None, ge=0.0, le=200.0)
     recommended_materials: str = ""
+    required_opo_groups: list[NaksOpoGroupScope] | None = None
+    required_supervisor_level: str | None = Field(default=None, max_length=64)
+    thermal_weather_regime: TechCardThermalWeatherRegime | None = None
+    interruption_policy: TechCardInterruptionPolicy | None = None
+    document_code: str | None = Field(default=None, max_length=128)
+    revision: str | None = Field(default=None, max_length=64)
+    is_special_process: bool = False
+    approval_status: TechCardApprovalStatus = "Утверждена"
+    approved_date: date | None = None
+    approval_signatories: list[TechCardApprovalSignatory] | None = None
     sort_order: int = 0
     preheat_rules: list[PreheatRuleIn] = Field(default_factory=list)
 
@@ -307,13 +369,27 @@ class TechCardUpdate(BaseModel):
     welding_type: WeldingTypeEnum | None = None
     joint_kind: JointKindEnum | None = None
     element_combination: ElementCombinationEnum | None = None
+    element_combinations: list[ElementCombinationEnum] | None = None
     ntd: str | None = None
     steel_group: str | None = None
+    steel_strength_class: str | None = Field(default=None, max_length=64)
+    max_carbon_equivalent: float | None = Field(default=None, ge=0.05, le=1.5)
     min_diameter_mm: float | None = Field(default=None, ge=0.0)
     max_diameter_mm: float | None = Field(default=None, ge=0.0)
     min_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
     max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    max_joined_wall_thickness_mm: float | None = Field(default=None, ge=0.0, le=200.0)
     recommended_materials: str | None = None
+    required_opo_groups: list[NaksOpoGroupScope] | None = None
+    required_supervisor_level: str | None = Field(default=None, max_length=64)
+    thermal_weather_regime: TechCardThermalWeatherRegime | None = None
+    interruption_policy: TechCardInterruptionPolicy | None = None
+    document_code: str | None = Field(default=None, max_length=128)
+    revision: str | None = Field(default=None, max_length=64)
+    is_special_process: bool | None = None
+    approval_status: TechCardApprovalStatus | None = None
+    approved_date: date | None = None
+    approval_signatories: list[TechCardApprovalSignatory] | None = None
     sort_order: int | None = None
     preheat_rules: list[PreheatRuleIn] | None = None
 
@@ -327,18 +403,33 @@ class TechCardOut(BaseModel):
     welding_type: WeldingTypeEnum
     joint_kind: JointKindEnum
     element_combination: ElementCombinationEnum
+    element_combinations: list[str] | None = None
     ntd: str
     steel_group: str
+    steel_strength_class: str | None = None
+    max_carbon_equivalent: float | None = None
     min_diameter_mm: float
     max_diameter_mm: float
     min_wall_thickness_mm: float
     max_wall_thickness_mm: float
+    max_joined_wall_thickness_mm: float | None = None
     recommended_materials: str
+    required_opo_groups: list[NaksOpoGroupScope] | None = None
+    required_supervisor_level: str | None = None
+    thermal_weather_regime: TechCardThermalWeatherRegime | None = None
+    interruption_policy: TechCardInterruptionPolicy | None = None
+    document_code: str | None = None
+    revision: str | None = None
+    is_special_process: bool = False
+    approval_status: str = "Утверждена"
+    approved_date: date | None = None
+    approval_signatories: list[TechCardApprovalSignatory] | None = None
     sort_order: int
     record_status: RecordStatusEnum = RecordStatusEnum.DRAFT
     created_by_id: uuid.UUID | None = None
     version: int
     preheat_rules: list[PreheatRuleOut] = Field(default_factory=list)
+    documents: list[TechCardDocumentOut] = Field(default_factory=list)
     created_at: datetime | None = None
     updated_at: datetime | None = None
 

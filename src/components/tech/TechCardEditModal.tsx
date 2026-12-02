@@ -1,12 +1,11 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Check,
   Copy,
   FileCheck2,
   Loader2,
   PackageCheck,
-  Plus,
-  ThermometerSnowflake,
+  Paperclip,
   Trash2,
   X,
 } from 'lucide-react';
@@ -18,7 +17,22 @@ import {
   WeldingMaterialCertificate,
   WeldingType,
 } from '../../types/welding';
-import { formatPreheatConditionLabel } from '../../utils/weldingTechUtils';
+import { getTechCardElementCombinations } from '../../utils/weldingTechUtils';
+import {
+  ELEMENT_COMBINATION_OPTIONS,
+  isTechCardPersistedUuid,
+} from '../../utils/techCardCompliance';
+import { TechCardThermalSection } from './TechCardThermalSection';
+import { TechCardApprovalSection } from './TechCardApprovalSection';
+
+type ModalTab = 'general' | 'thermal' | 'interruption' | 'approval';
+
+const MODAL_TABS: Array<{ key: ModalTab; label: string }> = [
+  { key: 'general', label: 'Основные и область' },
+  { key: 'thermal', label: 'Подогрев и погода' },
+  { key: 'interruption', label: 'Перерывы и охлаждение' },
+  { key: 'approval', label: 'Согласование и сканы' },
+];
 
 export interface TechCardEditModalProps {
   tcModal: {
@@ -27,12 +41,14 @@ export interface TechCardEditModalProps {
     copiedFromId: string;
     copiedFromNumber: string;
   };
-  setTcModal: React.Dispatch<React.SetStateAction<{
-    isOpen: boolean;
-    item: TechCardItem | null;
-    copiedFromId: string;
-    copiedFromNumber: string;
-  }>>;
+  setTcModal: React.Dispatch<
+    React.SetStateAction<{
+      isOpen: boolean;
+      item: TechCardItem | null;
+      copiedFromId: string;
+      copiedFromNumber: string;
+    }>
+  >;
   tcForm: TechCardItem;
   setTcForm: React.Dispatch<React.SetStateAction<TechCardItem>>;
   techCards: TechCardItem[];
@@ -51,6 +67,14 @@ export interface TechCardEditModalProps {
   onAddPreheatRule: () => void;
   onRemovePreheatRule: (idx: number) => void;
   onDeleteTechCard?: (id: string) => Promise<{ ok: boolean; error?: string } | void> | void;
+  onOpenDocuments?: (card: TechCardItem) => void;
+}
+
+function parseOptionalNumber(raw: string): number | null {
+  const cleaned = raw.trim().replace(',', '.');
+  if (!cleaned) return null;
+  const n = Number(cleaned);
+  return Number.isNaN(n) ? null : n;
 }
 
 export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
@@ -74,12 +98,44 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
   onAddPreheatRule: addPreheatRule,
   onRemovePreheatRule: removePreheatRule,
   onDeleteTechCard,
+  onOpenDocuments,
 }) => {
+  const [activeTab, setActiveTab] = useState<ModalTab>('general');
+
+  useEffect(() => {
+    if (tcModal.isOpen) {
+      setActiveTab('general');
+    }
+  }, [tcModal.isOpen, tcModal.item?.id]);
+
   if (!tcModal.isOpen) return null;
 
+  const selectedCombinations = getTechCardElementCombinations(tcForm);
+  const canOpenHeaderScans = Boolean(
+    tcModal.item && onOpenDocuments && isTechCardPersistedUuid(tcModal.item.id)
+  );
+  const docsCount =
+    tcModal.item?.documentsCount ?? tcModal.item?.documents?.length ?? 0;
+
+  const toggleElementCombination = (comb: ElementCombination) => {
+    setTcForm((prev) => {
+      const current = getTechCardElementCombinations(prev);
+      const exists = current.includes(comb);
+      if (exists && current.length === 1) {
+        return prev;
+      }
+      const next = exists
+        ? current.filter((c) => c !== comb)
+        : [...current, comb];
+      return {
+        ...prev,
+        elementCombination: next[0],
+        elementCombinations: next,
+      };
+    });
+  };
+
   return (
-    <>
-  {tcModal.isOpen && (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 zaychick-drawer-wrap"
       role="dialog"
@@ -90,8 +146,8 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
         className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
         onClick={closeTcModal}
       />
-      <div className="relative z-10 w-full max-w-2xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col zaychick-drawer-panel">
-        <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
+      <div className="relative z-10 w-full max-w-3xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
+        <div className="flex items-center justify-between gap-2 px-6 py-3.5 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <FileCheck2 className="w-5 h-5 text-sky-300 shrink-0" />
             <h2 className="text-sm font-bold truncate">
@@ -102,14 +158,51 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                   : 'Новая технологическая карта на сварку'}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={closeTcModal}
-            disabled={isSaving}
-            className="p-1 rounded text-sky-100 hover:text-white cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {canOpenHeaderScans && tcModal.item && (
+              <button
+                type="button"
+                onClick={() => onOpenDocuments?.(tcModal.item!)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/15 hover:bg-white/25 text-xs font-semibold cursor-pointer"
+              >
+                <Paperclip className="w-3.5 h-3.5" />
+                <span>Сканы</span>
+                <span className="font-mono tabular-nums text-[11px] text-sky-200">
+                  · {docsCount}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={closeTcModal}
+              disabled={isSaving}
+              aria-label="Закрыть окно редактирования ТК"
+              className="p-1 rounded text-sky-100 hover:text-white cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Сегментированная панель вкладок */}
+        <div className="px-6 pt-3 pb-0 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-1 shrink-0">
+          {MODAL_TABS.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                  isActive
+                    ? 'border-[#1e3799] text-[#1e3799] bg-white rounded-t-md'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         <form
@@ -122,371 +215,383 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
             </div>
           )}
 
-          {/* Копирование данных из существующей ТК при создании новой */}
-          {!tcModal.item && techCards.length > 0 && (
-            <div className="p-3 rounded-lg bg-sky-50/70 border border-sky-200 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="tc-copy-source-select"
-                  className="flex items-center gap-1.5 font-bold text-[#1e3799]"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Заполнить на основе существующей ТК</span>
-                </label>
-                {tcModal.copiedFromId && (
-                  <button
-                    type="button"
-                    onClick={() => handleApplyTemplateInModal('')}
-                    className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 underline cursor-pointer"
-                  >
-                    Очистить форму
-                  </button>
-                )}
-              </div>
-              <select
-                id="tc-copy-source-select"
-                value={tcModal.copiedFromId}
-                onChange={(e) => handleApplyTemplateInModal(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-sky-300 rounded-md text-xs text-slate-800"
-              >
-                <option value="">— Создать с нуля —</option>
-                {techCards.map((tc) => (
-                  <option key={tc.id} value={tc.id}>
-                    {tc.number} · {tc.weldingType} · Ø {tc.minDiameterMm}–{tc.maxDiameterMm} мм ·{' '}
-                    {tc.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">Шифр ТК *</label>
-              <input
-                type="text"
-                required
-                value={tcForm.number}
-                onChange={(e) =>
-                  setTcForm((prev) => ({ ...prev, number: e.target.value }))
-                }
-                placeholder="Напр.: ТК-045-РАД/РД-01"
-                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono font-bold text-[#1e3799]"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">Способ сварки</label>
-              <select
-                value={tcForm.weldingType}
-                onChange={(e) =>
-                  setTcForm((prev) => ({
-                    ...prev,
-                    weldingType: e.target.value as WeldingType,
-                  }))
-                }
-                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-              >
-                <option value="РАД+РД">РАД+РД</option>
-                <option value="РАД">РАД</option>
-                <option value="РД">РД</option>
-                <option value="МП">МП</option>
-                <option value="АФ">АФ</option>
-                <option value="АПГ">АПГ</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                НТД / Регламент *
-              </label>
-              <input
-                type="text"
-                required
-                value={tcForm.ntd}
-                onChange={(e) =>
-                  setTcForm((prev) => ({ ...prev, ntd: e.target.value }))
-                }
-                placeholder="СТО Газпром 15-1.1-002-2023"
-                className="w-full px-3 py-2 border border-slate-300 rounded-md"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                Тип соединения *
-              </label>
-              <select
-                value={tcForm.jointKind || 'Стыковое'}
-                onChange={(e) =>
-                  setTcForm((prev) => ({
-                    ...prev,
-                    jointKind: e.target.value as JointKind,
-                  }))
-                }
-                className="w-full px-3 py-2 border border-slate-300 rounded-md font-medium"
-              >
-                <option value="Стыковое">Стыковое соединение</option>
-                <option value="Угловое">Угловое соединение</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                Тип элементов *
-              </label>
-              <select
-                value={tcForm.elementCombination || 'Труба+Труба'}
-                onChange={(e) =>
-                  setTcForm((prev) => ({
-                    ...prev,
-                    elementCombination: e.target.value as ElementCombination,
-                  }))
-                }
-                className="w-full px-3 py-2 border border-slate-300 rounded-md font-medium"
-              >
-                <option value="Труба+Труба">Труба + Труба</option>
-                <option value="Труба+СДТ">Труба + СДТ</option>
-                <option value="СДТ+СДТ">СДТ + СДТ</option>
-                <option value="Труба+ЗРА">Труба + ЗРА</option>
-                <option value="СДТ+ЗРА">СДТ + ЗРА</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                Группа и марки сталей
-              </label>
-              <input
-                type="text"
-                value={tcForm.steelGroup}
-                onChange={(e) =>
-                  setTcForm((prev) => ({ ...prev, steelGroup: e.target.value }))
-                }
-                placeholder="Напр.: М01 · 09Г2С, Ст20"
-                className="w-full px-3 py-2 border border-slate-300 rounded-md"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-medium text-slate-700 mb-1">
-              Наименование технологической карты *
-            </label>
-            <input
-              type="text"
-              required
-              value={tcForm.title}
-              onChange={(e) =>
-                setTcForm((prev) => ({ ...prev, title: e.target.value }))
-              }
-              placeholder="Сварка технологических трубопроводов из стали 09Г2С"
-              className="w-full px-3 py-2 border border-slate-300 rounded-md"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                Мин. диаметр, мм
-              </label>
-              <input
-                type="number"
-                min={10}
-                max={2520}
-                value={tcForm.minDiameterMm}
-                onChange={(e) =>
-                  setTcForm((prev) => ({
-                    ...prev,
-                    minDiameterMm: Number(e.target.value),
-                  }))
-                }
-                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                Макс. диаметр, мм
-              </label>
-              <input
-                type="number"
-                min={10}
-                max={2520}
-                value={tcForm.maxDiameterMm}
-                onChange={(e) =>
-                  setTcForm((prev) => ({
-                    ...prev,
-                    maxDiameterMm: Number(e.target.value),
-                  }))
-                }
-                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                Мин. толщина S, мм
-              </label>
-              <input
-                type="number"
-                step="0.5"
-                min={1}
-                max={150}
-                value={tcForm.minWallThicknessMm}
-                onChange={(e) =>
-                  setTcForm((prev) => ({
-                    ...prev,
-                    minWallThicknessMm: Number(e.target.value),
-                  }))
-                }
-                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-              />
-            </div>
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                Макс. толщина S, мм
-              </label>
-              <input
-                type="number"
-                step="0.5"
-                min={1}
-                max={150}
-                value={tcForm.maxWallThicknessMm}
-                onChange={(e) =>
-                  setTcForm((prev) => ({
-                    ...prev,
-                    maxWallThicknessMm: Number(e.target.value),
-                  }))
-                }
-                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="block font-medium text-slate-700">
-              Применяемые сварочные материалы
-            </label>
-            <input
-              type="text"
-              value={tcForm.recommendedMaterials}
-              onChange={(e) =>
-                setTcForm((prev) => ({
-                  ...prev,
-                  recommendedMaterials: e.target.value,
-                }))
-              }
-              placeholder="Напр.: Св-08Г2С Ø2.0 / УОНИ-13/55 Ø3.0"
-              className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-            />
-            {sortedMaterialsForPicker.length > 0 && (
-              <div className="flex items-center gap-2">
-                <PackageCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <select
-                  value=""
-                  onChange={(e) => handleAppendMaterialFromDirectory(e.target.value)}
-                  className="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-md text-[11px] text-slate-700"
-                >
-                  <option value="">Добавить из справочника сварочных материалов...</option>
-                  {sortedMaterialsForPicker.map((m) => (
-                    <option key={m.id} value={m.brandAndDiameter}>
-                      {m.brandAndDiameter} · {m.weldingMethod}
-                      {m.status === 'На испытании' ? ' · На испытании' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-[#1e3799]">
-                Режимы температуры подогрева в зависимости от T окружающей среды
-              </span>
-              <button
-                type="button"
-                onClick={addPreheatRule}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-sky-300 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>Добавить режим</span>
-              </button>
-            </div>
-
-            {tcForm.preheatRules.length === 0 ? (
-              <div className="p-3 rounded-lg bg-slate-50 border border-dashed border-slate-300 text-center text-[11px] text-slate-500">
-                Режимы подогрева не заданы. Нажмите «Добавить режим», чтобы задать температурный диапазон.
-              </div>
-            ) : (
-              tcForm.preheatRules.map((rule, idx) => (
-                <div
-                  key={idx}
-                  className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5"
-                >
-                  <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 items-end">
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        T возд. от, °C
-                      </label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={rule.ambientMinC}
-                        onChange={(e) =>
-                          updatePreheatRule(idx, {
-                            ambientMinC: Number(e.target.value),
-                          })
-                        }
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        T возд. до, °C
-                      </label>
-                      <input
-                        type="number"
-                        step="0.1"
-                        value={rule.ambientMaxC}
-                        onChange={(e) =>
-                          updatePreheatRule(idx, {
-                            ambientMaxC: Number(e.target.value),
-                          })
-                        }
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
-                        Мин. подогрев, °C
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={600}
-                        value={rule.minPreheatTempC}
-                        onChange={(e) =>
-                          updatePreheatRule(idx, {
-                            minPreheatTempC: Number(e.target.value),
-                          })
-                        }
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold text-[#1e3799]"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => removePreheatRule(idx)}
-                      className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                      title="Удалить строку режима подогрева"
+          {activeTab === 'general' && (
+            <>
+              {!tcModal.item && techCards.length > 0 && (
+                <div className="p-3 rounded-lg bg-sky-50/70 border border-sky-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="tc-copy-source-select"
+                      className="flex items-center gap-1.5 font-bold text-[#1e3799]"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Заполнить на основе существующей ТК</span>
+                    </label>
+                    {tcModal.copiedFromId && (
+                      <button
+                        type="button"
+                        onClick={() => handleApplyTemplateInModal('')}
+                        className="text-[11px] font-semibold text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                      >
+                        Очистить форму
+                      </button>
+                    )}
                   </div>
-                  <div className="text-[10px] text-slate-500 font-mono">
-                    {formatPreheatConditionLabel(rule)}
+                  <select
+                    id="tc-copy-source-select"
+                    value={tcModal.copiedFromId}
+                    onChange={(e) => handleApplyTemplateInModal(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-sky-300 rounded-md text-xs text-slate-800"
+                  >
+                    <option value="">— Создать с нуля —</option>
+                    {techCards.map((tc) => (
+                      <option key={tc.id} value={tc.id}>
+                        {tc.number} · {tc.weldingType} · Ø {tc.minDiameterMm}–{tc.maxDiameterMm} мм ·{' '}
+                        {tc.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Шифр ТК *</label>
+                  <input
+                    type="text"
+                    required
+                    value={tcForm.number}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({ ...prev, number: e.target.value }))
+                    }
+                    placeholder="Напр.: ЛГСС-РД-9477"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono font-bold text-[#1e3799]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">Способ сварки</label>
+                  <select
+                    value={tcForm.weldingType}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        weldingType: e.target.value as WeldingType,
+                      }))
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+                  >
+                    <option value="РАД+РД">РАД+РД</option>
+                    <option value="РАД">РАД</option>
+                    <option value="РД">РД</option>
+                    <option value="МП">МП</option>
+                    <option value="АФ">АФ</option>
+                    <option value="АПГ">АПГ</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    НТД / Регламент *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={tcForm.ntd}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({ ...prev, ntd: e.target.value }))
+                    }
+                    placeholder="СТО Газпром 15-1.1-002-2023"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-700 mb-1">
+                  Наименование технологической карты *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={tcForm.title}
+                  onChange={(e) =>
+                    setTcForm((prev) => ({ ...prev, title: e.target.value }))
+                  }
+                  placeholder="Сварка технологических трубопроводов из стали 09Г2С"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Тип соединения *
+                  </label>
+                  <select
+                    value={tcForm.jointKind || 'Стыковое'}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        jointKind: e.target.value as JointKind,
+                      }))
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-medium"
+                  >
+                    <option value="Стыковое">Стыковое соединение</option>
+                    <option value="Угловое">Угловое соединение</option>
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Сочетания свариваемых элементов *
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ELEMENT_COMBINATION_OPTIONS.map((opt) => {
+                      const active = selectedCombinations.includes(opt.value);
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => toggleElementCombination(opt.value)}
+                          className={`px-2.5 py-1.5 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#1e3799] text-white border-[#1e3799]'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-              ))
-            )}
-          </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Мин. диаметр, мм
+                  </label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={2520}
+                    value={tcForm.minDiameterMm}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        minDiameterMm: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Макс. диаметр, мм
+                  </label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={2520}
+                    value={tcForm.maxDiameterMm}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        maxDiameterMm: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Мин. S, мм
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={1}
+                    max={150}
+                    value={tcForm.minWallThicknessMm}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        minWallThicknessMm: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Макс. S, мм
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={1}
+                    max={150}
+                    value={tcForm.maxWallThicknessMm}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        maxWallThicknessMm: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label
+                    className="block font-medium text-slate-700 mb-1"
+                    title="Максимальная номинальная толщина присоединяемой детали СДТ / ЗРА"
+                  >
+                    Sn макс, мм
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={1}
+                    max={200}
+                    value={tcForm.maxJoinedWallThicknessMm ?? ''}
+                    placeholder="—"
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        maxJoinedWallThicknessMm: parseOptionalNumber(e.target.value),
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Группа и марки сталей
+                  </label>
+                  <input
+                    type="text"
+                    value={tcForm.steelGroup}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({ ...prev, steelGroup: e.target.value }))
+                    }
+                    placeholder="Напр.: М01 · 09Г2С, Ст20"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Класс прочности сталей
+                  </label>
+                  <input
+                    type="text"
+                    value={tcForm.steelStrengthClass || ''}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        steelStrengthClass: e.target.value,
+                      }))
+                    }
+                    placeholder="Напр.: К42–К54"
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-700 mb-1">
+                    Макс. Cэкв, %
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min={0}
+                    max={1}
+                    value={tcForm.maxCarbonEquivalent ?? ''}
+                    placeholder="0.43"
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        maxCarbonEquivalent: parseOptionalNumber(e.target.value),
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block font-medium text-slate-700">
+                  Применяемые сварочные материалы
+                </label>
+                <input
+                  type="text"
+                  value={tcForm.recommendedMaterials}
+                  onChange={(e) =>
+                    setTcForm((prev) => ({
+                      ...prev,
+                      recommendedMaterials: e.target.value,
+                    }))
+                  }
+                  placeholder="Напр.: Св-08Г2С Ø2.0 / УОНИ-13/55 Ø3.0"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+                />
+                {sortedMaterialsForPicker.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <PackageCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <select
+                      value=""
+                      onChange={(e) => handleAppendMaterialFromDirectory(e.target.value)}
+                      className="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-md text-[11px] text-slate-700"
+                    >
+                      <option value="">Добавить из справочника сварочных материалов...</option>
+                      {sortedMaterialsForPicker.map((m) => (
+                        <option key={m.id} value={m.brandAndDiameter}>
+                          {m.brandAndDiameter} · {m.weldingMethod}
+                          {m.status === 'На испытании' ? ' · На испытании' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
+          {activeTab === 'thermal' && (
+            <TechCardThermalSection
+              mode="thermal"
+              tcForm={tcForm}
+              setTcForm={setTcForm}
+              onUpdatePreheatRule={updatePreheatRule}
+              onAddPreheatRule={addPreheatRule}
+              onRemovePreheatRule={removePreheatRule}
+            />
+          )}
+
+          {activeTab === 'interruption' && (
+            <TechCardThermalSection
+              mode="interruption"
+              tcForm={tcForm}
+              setTcForm={setTcForm}
+              onUpdatePreheatRule={updatePreheatRule}
+              onAddPreheatRule={addPreheatRule}
+              onRemovePreheatRule={removePreheatRule}
+            />
+          )}
+
+          {activeTab === 'approval' && (
+            <TechCardApprovalSection
+              tcForm={tcForm}
+              setTcForm={setTcForm}
+              isEditingExisting={Boolean(tcModal.item)}
+              onOpenDocuments={
+                tcModal.item && onOpenDocuments
+                  ? () => onOpenDocuments(tcModal.item!)
+                  : undefined
+              }
+            />
+          )}
 
           <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-200">
             <div>
@@ -574,7 +679,5 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
         </form>
       </div>
     </div>
-  )}
-    </>
   );
 };

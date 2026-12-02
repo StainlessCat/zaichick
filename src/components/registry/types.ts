@@ -4,6 +4,7 @@ import {
   NdtLabRequest,
   ProjectLineItem,
   RecordStatus,
+  TechCardItem,
   TestCircuit,
   WelderProfile,
   WeldJoint,
@@ -96,6 +97,7 @@ export interface RegistryTableProps {
   labRequests: NdtLabRequest[];
   testCircuits?: TestCircuit[];
   welders: WelderProfile[];
+  techCards?: TechCardItem[];
   duplicateJointIds: Set<string>;
   canCreateLabRequest: boolean;
   onChangeJointStatus?: (

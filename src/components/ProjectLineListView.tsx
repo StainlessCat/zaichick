@@ -35,6 +35,7 @@ import {
   useLineListState,
 } from './linelist';
 import type { LineActualLengthSummary } from '../utils/weldingLogic';
+import { evaluateJointTechCardCompliance } from '../utils/techCardCompliance';
 import { useAuth, useAppContext } from '../context';
 
 export interface ProjectLineListViewProps {
@@ -81,6 +82,8 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
 
   const lineList = props.lineList ?? app.projectLineList;
   const joints = props.joints ?? app.joints;
+  const techCards = app.techCards ?? [];
+  const welders = app.welders ?? [];
   const facilities = props.facilities ?? app.derivedFacilities;
   const selectedObjectName = props.selectedObjectName ?? app.selectedObjectName;
   const selectedRdCode = props.selectedRdCode ?? app.selectedRdCode;
@@ -104,6 +107,45 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
 
   const canManageCircuits = canManageTestCircuits(auth.currentUser);
   const testCircuits = app.testCircuits;
+
+  const lineTechCardWarningsMap = useMemo(() => {
+    const map = new Map<string, { jointsCount: number; tooltip: string }>();
+    if (!techCards.length || !joints.length) return map;
+    const tcByNumber = new Map(techCards.map((tc) => [tc.number, tc]));
+    const bucket = new Map<string, { jointsCount: number; lines: string[] }>();
+
+    for (const joint of joints) {
+      if (!joint.uniqueLineId || !joint.techCardNumber) continue;
+      const tc = tcByNumber.get(joint.techCardNumber);
+      if (!tc) continue;
+      const { warnings } = evaluateJointTechCardCompliance({
+        joint,
+        techCard: tc,
+        welders,
+      });
+      if (warnings.length === 0) continue;
+      const entry = bucket.get(joint.uniqueLineId) || { jointsCount: 0, lines: [] };
+      entry.jointsCount += 1;
+      if (entry.lines.length < 5) {
+        entry.lines.push(
+          `Ст. ${joint.jointNumber}: ${warnings.map((w) => w.title).join('; ')}`
+        );
+      }
+      bucket.set(joint.uniqueLineId, entry);
+    }
+
+    for (const [lineId, entry] of bucket.entries()) {
+      const more =
+        entry.jointsCount > entry.lines.length
+          ? `\n… и ещё стыков: ${entry.jointsCount - entry.lines.length}`
+          : '';
+      map.set(lineId, {
+        jointsCount: entry.jointsCount,
+        tooltip: `Предупреждения по ТК · стыков: ${entry.jointsCount}\n${entry.lines.join('\n')}${more}`,
+      });
+    }
+    return map;
+  }, [joints, techCards, welders]);
 
   const [showStructureManager, setShowStructureManager] = useState(false);
   const [confirmDeleteLineId, setConfirmDeleteLineId] = useState<string | null>(null);
@@ -491,6 +533,7 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
         canEdit={canEdit}
         canSelectForCircuit={canManageCircuits && Boolean(onAssignLinesToCircuit)}
         lineCircuitsMap={state.lineCircuitsMap}
+        lineTechCardWarningsMap={lineTechCardWarningsMap}
         onOpenTestingCircuits={onOpenTestingCircuits}
         columnFilters={state.columnFilters}
         setColumnFilters={state.setColumnFilters}

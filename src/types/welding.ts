@@ -537,6 +537,7 @@ export interface PreheatRegimeRule {
   ambientMinC: number; // Нижний предел T возд., °C
   ambientMaxC: number; // Верхний предел T возд., °C
   minPreheatTempC: number; // Мин. требуемая температура подогрева, °C (0 = не требуется)
+  maxPreheatTempC?: number | null; // Макс. допустимая температура подогрева, °C (коридор подогрева)
   conditionLabel: string; // Текстовое описание диапазона
 }
 
@@ -548,25 +549,95 @@ export type ElementCombination =
   | 'Труба+ЗРА'
   | 'СДТ+ЗРА';
 
+export type TechCardApprovalStatus =
+  | 'Черновик'
+  | 'На согласовании'
+  | 'Утверждена'
+  | 'Архив';
+
+export type TechCardDocumentType =
+  | 'TECH_CARD_SCAN'
+  | 'APPROVAL_SHEET'
+  | 'APPENDIX'
+  | 'OTHER';
+
+export interface TechCardDocumentMeta {
+  id: string;
+  techCardId: string;
+  docType: TechCardDocumentType;
+  title?: string;
+  originalFilename: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  sha256Hash: string;
+  notes?: string;
+  uploadedById?: string | null;
+  uploadedByName?: string;
+  createdAt?: string;
+}
+
+export interface TechCardThermalWeatherRegime {
+  interpassMinTempC?: number | null;
+  interpassMaxTempC?: number | null;
+  windShelterThresholdMs?: number | null;
+  shelterOnPrecipitation?: boolean;
+  extremeColdThresholdC?: number | null;
+  extremeColdNotes?: string;
+  insulationBeltRequired?: boolean;
+  insulationCoolToAmbientDeltaC?: number | null;
+}
+
+export interface TechCardInterruptionPolicy {
+  mode: 'continuous_only' | 'allowed_with_conditions';
+  minFillFraction?: string;
+  maxPauseHours?: number | null;
+  requireReheatBeforeResume?: boolean;
+  requireInsulationDuringPause?: boolean;
+  notes?: string;
+}
+
+export interface TechCardApprovalSignatory {
+  role: string;
+  organization?: string;
+  fullName?: string;
+  signedDate?: string;
+}
+
 /**
  * Технологическая карта (ТК) на сварку в разделе «Технология сварочного производства»
  */
 export interface TechCardItem {
   id: string;
   version?: number;
-  number: string; // Шифр ТК (напр. ТК-045-РАД/РД-01)
+  number: string; // Шифр ТК (напр. ЛГСС-РД-9478)
   title: string; // Наименование ТК
   weldingType: WeldingType; // Способ сварки
-  jointKind: JointKind; // Тип соединения (строго 'Стыковое' | 'Угловое')
-  elementCombination: ElementCombination; // Типы свариваемых элементов ('Труба+Труба' | 'Труба+СДТ' | 'СДТ+СДТ' | 'Труба+ЗРА' | 'СДТ+ЗРА')
+  jointKind: JointKind; // Тип соединения ('Стыковое' | 'Угловое')
+  elementCombination: ElementCombination; // Основное сочетание элементов (для обратной совместимости)
+  elementCombinations?: ElementCombination[]; // Полный набор охватываемых сочетаний элементов
   ntd: string; // НТД на сварку
   steelGroup: string; // Группа и марки свариваемых сталей
+  steelStrengthClass?: string; // Класс прочности сталей (напр. К42–К54)
+  maxCarbonEquivalent?: number | null; // Максимальный углеродный эквивалент C_IIW, %
   minDiameterMm: number; // Мин. диаметр свариваемых элементов, мм
   maxDiameterMm: number; // Макс. диаметр свариваемых элементов, мм
   minWallThicknessMm: number; // Мин. толщина стенки, мм
   maxWallThicknessMm: number; // Макс. толщина стенки, мм
+  maxJoinedWallThicknessMm?: number | null; // Предельная номинальная толщина присоединяемой детали Sn макс, мм
   recommendedMaterials: string; // Применяемые сварочные материалы
+  requiredOpoGroups?: NaksOpoGroupScope[]; // Требуемые пункты ОПО НАКС (напр. НГДО п. 3)
+  requiredSupervisorLevel?: string; // Требуемый уровень специалистов сварочного производства
   preheatRules: PreheatRegimeRule[]; // Режимы подогрева при разных T окр. среды
+  thermalWeatherRegime?: TechCardThermalWeatherRegime; // Межслойная T, ветер, осадки, мороз, термопояс
+  interruptionPolicy?: TechCardInterruptionPolicy; // Политика перерывов при сварке
+  documentCode?: string; // Код / обозначение документа
+  revision?: string; // Номер редакции / изменения
+  isSpecialProcess?: boolean; // Отметка «Особо ответственный процесс»
+  approvalStatus?: TechCardApprovalStatus; // Статус согласования ТК
+  approvedDate?: string; // Дата утверждения (YYYY-MM-DD)
+  approvalSignatories?: TechCardApprovalSignatory[]; // Согласующие стороны
+  documents?: TechCardDocumentMeta[]; // Прикреплённые PDF/сканы ТК
+  documentsCount?: number; // Число прикреплённых файлов ТК
   recordStatus?: RecordStatus;
   createdById?: string | null;
 }

@@ -18,23 +18,54 @@ import {
  */
 
 export function normalizeTechCard(tc: Partial<TechCardItem>): TechCardItem {
+  const primaryComb = (tc.elementCombination as ElementCombination) || 'Труба+Труба';
+  const combinations =
+    Array.isArray(tc.elementCombinations) && tc.elementCombinations.length > 0
+      ? Array.from(new Set(tc.elementCombinations))
+      : [primaryComb];
+
   return {
     id: tc.id || `tc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    version: tc.version,
     number: tc.number || '',
     title: tc.title || tc.number || 'Технологическая карта сварки',
     weldingType: (tc.weldingType as WeldingType) || 'РД',
     jointKind: (tc.jointKind as JointKind) || 'Стыковое',
-    elementCombination: (tc.elementCombination as ElementCombination) || 'Труба+Труба',
+    elementCombination: combinations[0] || primaryComb,
+    elementCombinations: combinations,
     ntd: tc.ntd || 'СТО Газпром 15-1.1-002-2023',
     steelGroup: tc.steelGroup || '',
+    steelStrengthClass: tc.steelStrengthClass,
+    maxCarbonEquivalent: tc.maxCarbonEquivalent ?? null,
     minDiameterMm: Number(tc.minDiameterMm) || 0,
     maxDiameterMm: Number(tc.maxDiameterMm) || 9999,
     minWallThicknessMm: Number(tc.minWallThicknessMm) || 0,
     maxWallThicknessMm: Number(tc.maxWallThicknessMm) || 999,
+    maxJoinedWallThicknessMm: tc.maxJoinedWallThicknessMm ?? null,
     recommendedMaterials: tc.recommendedMaterials || '',
+    requiredOpoGroups: Array.isArray(tc.requiredOpoGroups)
+      ? tc.requiredOpoGroups.map((g) => ({
+          group: g.group,
+          points: [...(g.points || [])],
+        }))
+      : undefined,
+    requiredSupervisorLevel: tc.requiredSupervisorLevel,
     preheatRules: Array.isArray(tc.preheatRules)
       ? tc.preheatRules.map((r: PreheatRegimeRule) => ({ ...r }))
       : [],
+    thermalWeatherRegime: tc.thermalWeatherRegime ? { ...tc.thermalWeatherRegime } : undefined,
+    interruptionPolicy: tc.interruptionPolicy ? { ...tc.interruptionPolicy } : undefined,
+    documentCode: tc.documentCode,
+    revision: tc.revision,
+    isSpecialProcess: Boolean(tc.isSpecialProcess),
+    approvalStatus: tc.approvalStatus || 'Утверждена',
+    approvedDate: tc.approvedDate,
+    approvalSignatories: Array.isArray(tc.approvalSignatories)
+      ? tc.approvalSignatories.map((s) => ({ ...s }))
+      : undefined,
+    documents: Array.isArray(tc.documents) ? tc.documents.map((d) => ({ ...d })) : undefined,
+    recordStatus: tc.recordStatus,
+    createdById: tc.createdById,
   };
 }
 

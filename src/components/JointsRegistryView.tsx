@@ -121,6 +121,7 @@ const JointsRegistryViewComponent: React.FC<JointsRegistryViewProps> = (props) =
   const filteredAndSortedJoints = props.filteredAndSortedJoints;
   const lines = props.lines ?? app.projectLineList ?? [];
   const welders = props.welders ?? app.welders ?? [];
+  const techCards = app.techCards ?? [];
   const labRequests = props.labRequests ?? app.labRequests ?? [];
   const testCircuits = props.testCircuits ?? app.testCircuits ?? [];
   const currentUserFullName =
@@ -422,6 +423,7 @@ const JointsRegistryViewComponent: React.FC<JointsRegistryViewProps> = (props) =
         labRequests={labRequests}
         testCircuits={testCircuits}
         welders={welders}
+        techCards={techCards}
         duplicateJointIds={duplicateJointIds}
         canCreateLabRequest={canSubmitLabRequest}
         onChangeJointStatus={onChangeJointStatus}
