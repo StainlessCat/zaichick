@@ -97,6 +97,11 @@ const MAIN_NAV_ITEMS: MainNavItem[] = [
     title: 'База материалов и комплектующих',
   },
   {
+    id: 'incoming_control',
+    shortLabel: 'Входной контроль',
+    title: 'Входной контроль МТР',
+  },
+  {
     id: 'welding_tech',
     shortLabel: 'Технология',
     title: 'Технология сварочного производства',
@@ -161,6 +166,11 @@ const INDUSTRIAL_NAV_GROUPS: IndustrialNavGroup[] = [
         id: 'lrv_catalog',
         label: 'Материалы',
         title: 'База материалов и комплектующих',
+      },
+      {
+        id: 'incoming_control',
+        label: 'Входной контроль',
+        title: 'Входной контроль МТР',
       },
     ],
   },
@@ -261,9 +271,21 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
 
   const canManageObjects = isAuthenticated && (perms.isSuperAdmin || perms.canEditLineList);
   const canViewAudit = isAuthenticated && perms.canViewAuditLogs;
-  const visibleNavItems = MAIN_NAV_ITEMS.filter(
-    (item) => item.id !== 'audit_log' || canViewAudit
-  );
+  const canAccessIncomingControl = isAuthenticated && perms.canAccessIncomingControlSection;
+  const visibleNavItems = MAIN_NAV_ITEMS.filter((item) => {
+    if (item.id === 'audit_log') return canViewAudit;
+    if (item.id === 'incoming_control') return canAccessIncomingControl;
+    return true;
+  });
+  const visibleIndustrialGroups = INDUSTRIAL_NAV_GROUPS.map((group) => {
+    if (!group.items) return group;
+    return {
+      ...group,
+      items: group.items.filter(
+        (item) => item.id !== 'incoming_control' || canAccessIncomingControl
+      ),
+    };
+  });
 
   useEffect(() => {
     if (!isFacilityMenuOpen && !isAccountMenuOpen && !openNavGroup) return;
@@ -527,7 +549,7 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
           aria-label="Основная навигация по разделам программы"
         >
           <div className="max-w-[1920px] mx-auto px-3 sm:px-6 flex flex-wrap items-center justify-start lg:justify-center gap-2 sm:gap-4 lg:gap-8 xl:gap-12">
-            {INDUSTRIAL_NAV_GROUPS.map((group) => {
+            {visibleIndustrialGroups.map((group) => {
               const activeChild = group.items?.find((item) => item.id === activeSection);
               const isDirectActive = Boolean(group.sectionId && activeSection === group.sectionId);
               const isActive = isDirectActive || Boolean(activeChild);

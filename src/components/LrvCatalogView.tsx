@@ -3,7 +3,7 @@ import { usePersistentState } from '../hooks/usePersistentState';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { FacilityObject, LRVItem, WeldJoint } from '../types/welding';
 import { MaterialBatchAct, MaterialItemWithControl } from '../types/materialControl';
-import { useAuth, useAppContext } from '../context';
+import { useAuth, useAppContext, useIsDbConnected } from '../context';
 import {
   exportLrvCatalogToExcel,
   exportLrvFilteredToXlsx,
@@ -23,6 +23,7 @@ import { formatInspectorShortName } from '../utils/rbac';
 import { useResizableColumns } from '../utils/useResizableColumns';
 import { MaterialPartialReplaceModal } from './materials/MaterialPartialReplaceModal';
 import { AddIncomingControlActModal } from './materials/AddIncomingControlActModal';
+import { IncomingControlDocPreviewModal } from './incomingControl/IncomingControlDocPreviewModal';
 import { LrvToolbar, LrvStatusCounts, LrvStatusFilter } from './lrv/LrvToolbar';
 import { LrvItemFormModal } from './lrv/LrvItemFormModal';
 import { LrvSupersedeModal } from './lrv/LrvSupersedeModal';
@@ -59,6 +60,7 @@ const DEFAULT_COL_WIDTHS: Record<string, number> = Object.fromEntries(
 export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
   const auth = useAuth();
   const app = useAppContext();
+  const isDbConnected = useIsDbConnected();
 
   const joints = props.joints ?? app?.joints ?? [];
   const selectedObjectName = props.selectedObjectName ?? app?.selectedObjectName ?? 'ALL';
@@ -141,6 +143,7 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
     editingBatch: MaterialBatchAct | null;
   } | null>(null);
   const [supersedeModalItem, setSupersedeModalItem] = useState<LRVItem | null>(null);
+  const [docPreviewItem, setDocPreviewItem] = useState<LRVItem | null>(null);
   const [bulkDeleteBlockMessage, setBulkDeleteBlockMessage] = useState<string | null>(null);
   const [confirmDeleteLrvId, setConfirmDeleteLrvId] = useState<string | null>(null);
   const [excelUploadMessage, setExcelUploadMessage] = useState<{
@@ -686,6 +689,7 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
           setSelectedLrvIds((prev) => prev.filter((x) => x !== id));
         }}
         onCancelConfirmDelete={() => setConfirmDeleteLrvId(null)}
+        onOpenScans={(item) => setDocPreviewItem(item)}
         hasDeleteHandler={Boolean(onDeleteLrvItems)}
       />
 
@@ -734,6 +738,20 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
         onClose={() => setSupersedeModalItem(null)}
         onConfirm={handleConfirmSupersede}
         joints={joints}
+      />
+
+      <IncomingControlDocPreviewModal
+        isOpen={Boolean(docPreviewItem)}
+        onClose={() => setDocPreviewItem(null)}
+        title={
+          docPreviewItem
+            ? `Сканы ВК · ${docPreviewItem.shortName}`
+            : 'Документы входного контроля'
+        }
+        lrvItemId={docPreviewItem?.id}
+        lrvCode={docPreviewItem?.lrvCode}
+        rdCode={docPreviewItem?.rdCode}
+        isServerConnected={Boolean(isDbConnected && auth.isAuthenticated)}
       />
     </div>
   );

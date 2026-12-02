@@ -38,6 +38,8 @@ class DepartmentEnum(str, enum.Enum):
     OGS = "OGS"
     PIL = "PIL"
     SK = "SK"
+    VK = "VK"
+    OMTO = "OMTO"
     ALL = "ALL"  # Strictly reserved for SUPERADMIN
 
 
@@ -139,6 +141,13 @@ class LrvElementCategoryEnum(str, enum.Enum):
 class LrvUnitEnum(str, enum.Enum):
     PCS = "шт"
     METER = "м"
+    KG = "кг"
+    TON = "т"
+    M3 = "м³"
+    M2 = "м²"
+    LITER = "л"
+    PACK = "упак"
+    SET = "компл"
 
 
 class LrvStatusEnum(str, enum.Enum):

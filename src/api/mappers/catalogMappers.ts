@@ -5,6 +5,8 @@ import type {
   JointKind,
   LRVItem,
   LrvElementCategory,
+  LrvMaterialScope,
+  LrvUnit,
   ProjectLineItem,
   TechCardItem,
   WelderAdmissionSheet,
@@ -112,6 +114,29 @@ export function mapLineToUpdatePayload(line: ProjectLineItem): Record<string, un
   };
 }
 
+const VALID_LRV_UNITS = new Set<LrvUnit>([
+  'шт',
+  'м',
+  'кг',
+  'т',
+  'м³',
+  'м²',
+  'л',
+  'упак',
+  'компл',
+]);
+
+function normalizeLrvUnit(raw: unknown): LrvUnit {
+  const s = String(raw || 'шт').trim() as LrvUnit;
+  return VALID_LRV_UNITS.has(s) ? s : 'шт';
+}
+
+function normalizeMaterialScope(raw: unknown): LrvMaterialScope | undefined {
+  const s = String(raw || '').trim();
+  if (s === 'piping' || s === 'welding_consumable' || s === 'general') return s;
+  return undefined;
+}
+
 function normalizeBatchActs(raw: unknown, materialId: string): MaterialBatchAct[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -128,12 +153,16 @@ function normalizeBatchActs(raw: unknown, materialId: string): MaterialBatchAct[
         actNumber: String(entry.actNumber || ''),
         actDate: String(entry.actDate || ''),
         certificateNumber: String(entry.certificateNumber || ''),
+        certificateDate: entry.certificateDate ? String(entry.certificateDate) : undefined,
+        manufacturingNtd: entry.manufacturingNtd ? String(entry.manufacturingNtd) : undefined,
         heatNumber: entry.heatNumber ? String(entry.heatNumber) : undefined,
+        batchNumber: entry.batchNumber ? String(entry.batchNumber) : undefined,
+        bundleNumber: entry.bundleNumber ? String(entry.bundleNumber) : undefined,
         serialNumbers: Array.isArray(entry.serialNumbers)
           ? entry.serialNumbers.map(String).filter(Boolean)
           : undefined,
         quantity: Number(entry.quantity ?? 0),
-        unit: entry.unit === 'м' ? 'м' : 'шт',
+        unit: normalizeLrvUnit(entry.unit),
         verdict,
         inspectorName: entry.inspectorName ? String(entry.inspectorName) : undefined,
         rejectionReason: entry.rejectionReason ? String(entry.rejectionReason) : undefined,
@@ -141,6 +170,13 @@ function normalizeBatchActs(raw: unknown, materialId: string): MaterialBatchAct[
         replacementDate: entry.replacementDate ? String(entry.replacementDate) : undefined,
         replacedByBatchId: entry.replacedByBatchId ? String(entry.replacedByBatchId) : undefined,
         notes: entry.notes ? String(entry.notes) : undefined,
+        incomingControlActId: entry.incomingControlActId
+          ? String(entry.incomingControlActId)
+          : undefined,
+        actFormType: entry.actFormType ? String(entry.actFormType) : undefined,
+        documentIds: Array.isArray(entry.documentIds)
+          ? entry.documentIds.map(String).filter(Boolean)
+          : undefined,
       };
     });
 }
@@ -174,6 +210,7 @@ export function mapLrvDto(dto: Record<string, unknown>): LRVItem {
     objectName: String(dto.object_name || ''),
     shortName: String(dto.short_name || ''),
     category: dto.category ? (String(dto.category) as LrvElementCategory) : undefined,
+    materialScope: normalizeMaterialScope(dto.material_scope),
     connectionType: dto.connection_type ? String(dto.connection_type) : undefined,
     material: String(dto.material || ''),
     ntd: String(dto.ntd || ''),
@@ -189,7 +226,7 @@ export function mapLrvDto(dto: Record<string, unknown>): LRVItem {
     wallThickness2: dto.wall_thickness2 != null ? Number(dto.wall_thickness2) : undefined,
     specQty,
     totalSpecQty: specQty,
-    unit: (dto.unit === 'м' ? 'м' : 'шт') as 'шт' | 'м',
+    unit: normalizeLrvUnit(dto.unit),
     status: (dto.status === 'superseded' || dto.status === 'archived' ? dto.status : 'active'),
     replacementLetter: dto.replacement_letter ? String(dto.replacement_letter) : undefined,
     replacementDate: dto.replacement_date ? String(dto.replacement_date) : undefined,
@@ -216,6 +253,7 @@ export function mapLrvToCreatePayload(item: LRVItem, facilityId: string): Record
     object_name: item.objectName,
     short_name: item.shortName,
     category: item.category || null,
+    material_scope: item.materialScope || null,
     connection_type: asNullableStr(item.connectionType),
     material: item.material || '',
     ntd: item.ntd || '',
@@ -248,6 +286,7 @@ export function mapLrvToUpdatePayload(item: LRVItem): Record<string, unknown> {
     object_name: item.objectName,
     short_name: item.shortName,
     category: item.category || null,
+    material_scope: item.materialScope || null,
     connection_type: asNullableStr(item.connectionType),
     material: item.material,
     ntd: item.ntd,
@@ -1006,6 +1045,10 @@ export function mapMaterialDto(dto: Record<string, unknown>): WeldingMaterialCer
     certificateNumber: String(dto.certificate_number || ''),
     incomingControlAct: String(dto.incoming_control_act || ''),
     incomingControlDate: dto.incoming_control_date ? String(dto.incoming_control_date) : '',
+    lrvCode: dto.lrv_code ? String(dto.lrv_code) : undefined,
+    incomingControlActId: dto.incoming_control_act_id
+      ? String(dto.incoming_control_act_id)
+      : undefined,
     electrodeCoatingType: dto.electrode_coating_type
       ? String(dto.electrode_coating_type)
       : undefined,
@@ -1035,6 +1078,8 @@ export function mapMaterialToPayload(
     certificate_number: mat.certificateNumber || '',
     incoming_control_act: mat.incomingControlAct || '',
     incoming_control_date: asIsoDateOrNull(mat.incomingControlDate),
+    lrv_code: asNullableStr(mat.lrvCode),
+    incoming_control_act_id: mat.incomingControlActId || null,
     electrode_coating_type: asNullableStr(mat.electrodeCoatingType),
     is_gazprom_approved: Boolean(mat.isGazpromApproved),
     gazprom_registry_number: asNullableStr(mat.gazpromRegistryNumber),

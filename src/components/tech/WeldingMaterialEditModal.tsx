@@ -216,7 +216,7 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block font-medium text-slate-700 mb-1">
                 № акта входного контроля
@@ -250,6 +250,23 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
                     incomingControlDate: e.target.value,
                   }))
                 }
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">
+                Код ЛРВ
+              </label>
+              <input
+                type="text"
+                value={matForm.lrvCode || ''}
+                onChange={(e) =>
+                  setMatForm((prev) => ({
+                    ...prev,
+                    lrvCode: e.target.value,
+                  }))
+                }
+                placeholder="ЛРВ-СМ-001"
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
               />
             </div>

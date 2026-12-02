@@ -27,6 +27,8 @@ DEPARTMENT_LABELS_RU: dict[DepartmentEnum, str] = {
     DepartmentEnum.OGS: "ОГС",
     DepartmentEnum.PIL: "ПИЛ",
     DepartmentEnum.SK: "СК",
+    DepartmentEnum.VK: "ВК",
+    DepartmentEnum.OMTO: "ОМТО",
     DepartmentEnum.ALL: "Все отделы",
 }
 
@@ -47,6 +49,8 @@ class RolePermissions:
     can_edit_welding_tech: bool
     can_edit_line_list: bool
     can_edit_lrv_catalog: bool
+    can_access_incoming_control: bool
+    can_manage_incoming_control: bool
     can_create_or_delete_joints: bool
     can_edit_prep_and_welding_fields: bool
     can_edit_ndt_fields: bool
@@ -187,7 +191,7 @@ def validate_role_department_pair(role: SystemRoleEnum, department: DepartmentEn
     if role != SystemRoleEnum.SUPERADMIN and department == DepartmentEnum.ALL:
         raise ValueError(
             "Отдел ALL допустим исключительно для роли SUPERADMIN. "
-            "Для остальных ролей укажите конкретный отдел (PTO, OGS, PIL, SK)."
+            "Для остальных ролей укажите конкретный отдел (PTO, OGS, PIL, SK, VK, OMTO)."
         )
 
 
@@ -222,6 +226,8 @@ def get_role_permissions(
             can_edit_welding_tech=True,
             can_edit_line_list=True,
             can_edit_lrv_catalog=True,
+            can_access_incoming_control=True,
+            can_manage_incoming_control=True,
             can_create_or_delete_joints=True,
             can_edit_prep_and_welding_fields=True,
             can_edit_ndt_fields=True,
@@ -248,6 +254,8 @@ def get_role_permissions(
             can_edit_welding_tech=False,
             can_edit_line_list=False,
             can_edit_lrv_catalog=False,
+            can_access_incoming_control=department in (DepartmentEnum.VK, DepartmentEnum.OMTO),
+            can_manage_incoming_control=False,
             can_create_or_delete_joints=False,
             can_edit_prep_and_welding_fields=False,
             can_edit_ndt_fields=False,
@@ -261,7 +269,9 @@ def get_role_permissions(
     dept_label = DEPARTMENT_LABELS_RU.get(department, getattr(department, "value", str(department)))
 
     can_edit_line_list = department == DepartmentEnum.PTO and is_dept_admin
-    can_edit_lrv_catalog = department == DepartmentEnum.PTO and is_dept_admin
+    can_edit_lrv_catalog = department in (DepartmentEnum.PTO, DepartmentEnum.VK, DepartmentEnum.OMTO) and is_dept_admin
+    can_access_incoming_control = department in (DepartmentEnum.VK, DepartmentEnum.OMTO)
+    can_manage_incoming_control = department in (DepartmentEnum.VK, DepartmentEnum.OMTO)
     can_create_or_delete_joints = department == DepartmentEnum.PTO
     can_edit_prep_and_welding = department == DepartmentEnum.PTO
     can_edit_welding_tech = department == DepartmentEnum.OGS and is_dept_admin
@@ -292,6 +302,8 @@ def get_role_permissions(
         can_edit_welding_tech=can_edit_welding_tech,
         can_edit_line_list=can_edit_line_list,
         can_edit_lrv_catalog=can_edit_lrv_catalog,
+        can_access_incoming_control=can_access_incoming_control,
+        can_manage_incoming_control=can_manage_incoming_control,
         can_create_or_delete_joints=can_create_or_delete_joints,
         can_edit_prep_and_welding_fields=can_edit_prep_and_welding,
         can_edit_ndt_fields=can_edit_ndt,

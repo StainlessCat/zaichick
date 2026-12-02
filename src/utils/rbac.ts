@@ -8,7 +8,13 @@ import {
   WeldJointFieldKey,
 } from '../types/welding';
 
-export type RbacRoleCategory = 'admin' | 'technologist' | 'pto' | 'ndt' | 'customer';
+export type RbacRoleCategory =
+  | 'admin'
+  | 'technologist'
+  | 'pto'
+  | 'ndt'
+  | 'incoming_control'
+  | 'customer';
 
 export const ROLE_RANK: Record<SystemRole, number> = {
   VIEWER: 0,
@@ -29,6 +35,8 @@ export const DEPARTMENT_LABELS_RU: Record<DepartmentCode, string> = {
   OGS: 'ОГС',
   PIL: 'ПИЛ',
   SK: 'СК',
+  VK: 'ВК',
+  OMTO: 'ОМТО',
   ALL: 'Все отделы',
 };
 
@@ -77,6 +85,7 @@ export interface RolePermissions {
   canEditWeldingTech: boolean;
   canEditLineList: boolean;
   canEditLrvCatalog: boolean;
+  canAccessIncomingControlSection: boolean;
   canManageIncomingControl: boolean;
   canCreateOrDeleteJoints: boolean;
   canEditPrepAndWeldingFields: boolean;
@@ -286,6 +295,8 @@ export function resolveUserDepartment(
     user.departmentCode === 'OGS' ||
     user.departmentCode === 'PIL' ||
     user.departmentCode === 'SK' ||
+    user.departmentCode === 'VK' ||
+    user.departmentCode === 'OMTO' ||
     user.departmentCode === 'ALL'
   ) {
     if (user.departmentCode === 'ALL' && sysRole !== 'SUPERADMIN') {
@@ -295,7 +306,14 @@ export function resolveUserDepartment(
   }
 
   const rawDept = String(user.department || '').trim().toUpperCase();
-  if (rawDept === 'PTO' || rawDept === 'OGS' || rawDept === 'PIL' || rawDept === 'SK') {
+  if (
+    rawDept === 'PTO' ||
+    rawDept === 'OGS' ||
+    rawDept === 'PIL' ||
+    rawDept === 'SK' ||
+    rawDept === 'VK' ||
+    rawDept === 'OMTO'
+  ) {
     return rawDept;
   }
   if (rawDept === 'ALL' && sysRole === 'SUPERADMIN') {
@@ -312,6 +330,17 @@ export function resolveUserDepartment(
   if (br === 'VIEWER') return 'SK';
 
   const combined = `${user.role || ''} ${user.department || ''} ${user.login || ''}`.toLowerCase();
+  if (combined.includes('омто') || combined.includes('снабж') || combined.startsWith('omto_')) {
+    return 'OMTO';
+  }
+  if (
+    combined.includes('входной контроль') ||
+    combined.includes('инженер вк') ||
+    /(?:^|[\s(/.,-])вк(?:$|[\s)/.,-])/.test(combined) ||
+    combined.startsWith('vk_')
+  ) {
+    return 'VK';
+  }
   if (
     combined.includes('заказчик') ||
     combined.includes('стройконтрол') ||
@@ -355,6 +384,7 @@ export function detectRbacRoleCategory(
 
   if (sysRole === 'SUPERADMIN') return 'admin';
   if (sysRole === 'VIEWER' || dept === 'SK') return 'customer';
+  if (dept === 'VK' || dept === 'OMTO') return 'incoming_control';
   if (dept === 'OGS') return 'technologist';
   if (dept === 'PIL') return 'ndt';
   return 'pto';
@@ -395,6 +425,7 @@ export function getUserRolePermissions(
       canEditWeldingTech: true,
       canEditLineList: true,
       canEditLrvCatalog: true,
+      canAccessIncomingControlSection: true,
       canManageIncomingControl: true,
       canCreateOrDeleteJoints: true,
       canEditPrepAndWeldingFields: true,
@@ -427,6 +458,7 @@ export function getUserRolePermissions(
       canEditWeldingTech: false,
       canEditLineList: false,
       canEditLrvCatalog: false,
+      canAccessIncomingControlSection: isActive && (dept === 'VK' || dept === 'OMTO'),
       canManageIncomingControl: false,
       canCreateOrDeleteJoints: false,
       canEditPrepAndWeldingFields: false,
@@ -434,6 +466,41 @@ export function getUserRolePermissions(
       canManageTestCircuits: false,
       canForceCloseTestCircuit: false,
       canViewAuditLogs: false,
+    };
+  }
+
+  if (dept === 'VK' || dept === 'OMTO') {
+    const deptRu = DEPARTMENT_LABELS_RU[dept];
+    const desc = isDeptAdmin
+      ? `Администратор отдела ${deptRu}: оформление и утверждение актов входного контроля, ведение библиотеки сертификатов и шаблонов комиссий, редактирование базы материалов и управление пользователями ${deptRu}.`
+      : `Инженер отдела ${deptRu}: оформление и проведение актов входного контроля, загрузка сертификатов и сканов, работа с шаблонами комиссий.`;
+    return {
+      category: 'incoming_control',
+      categoryLabel: `${SYSTEM_ROLE_LABELS_RU[sysRole]} · ${deptRu}`,
+      systemRole: sysRole,
+      department: dept,
+      isActive: true,
+      isSuperAdmin: false,
+      isDeptAdmin,
+      canManageUsers: isDeptAdmin,
+      canManageAllUsers: false,
+      canPurgeProject: false,
+      canApproveRecords: isDeptAdmin,
+      canUnlockRecords: false,
+      canEditDirectories: isDeptAdmin,
+      allowedScopeSummary: desc,
+      roleDescription: desc,
+      canEditWeldingTech: false,
+      canEditLineList: false,
+      canEditLrvCatalog: isDeptAdmin,
+      canAccessIncomingControlSection: true,
+      canManageIncomingControl: true,
+      canCreateOrDeleteJoints: false,
+      canEditPrepAndWeldingFields: false,
+      canEditNdtFields: false,
+      canManageTestCircuits: false,
+      canForceCloseTestCircuit: false,
+      canViewAuditLogs: isDeptAdmin,
     };
   }
 
@@ -460,7 +527,8 @@ export function getUserRolePermissions(
       canEditWeldingTech: false,
       canEditLineList: false,
       canEditLrvCatalog: false,
-      canManageIncomingControl: true,
+      canAccessIncomingControlSection: false,
+      canManageIncomingControl: false,
       canCreateOrDeleteJoints: false,
       canEditPrepAndWeldingFields: false,
       canEditNdtFields: false,
@@ -493,6 +561,7 @@ export function getUserRolePermissions(
       canEditWeldingTech: isDeptAdmin,
       canEditLineList: false,
       canEditLrvCatalog: false,
+      canAccessIncomingControlSection: false,
       canManageIncomingControl: false,
       canCreateOrDeleteJoints: false,
       canEditPrepAndWeldingFields: false,
@@ -526,7 +595,8 @@ export function getUserRolePermissions(
       canEditWeldingTech: false,
       canEditLineList: false,
       canEditLrvCatalog: false,
-      canManageIncomingControl: true,
+      canAccessIncomingControlSection: false,
+      canManageIncomingControl: false,
       canCreateOrDeleteJoints: false,
       canEditPrepAndWeldingFields: false,
       canEditNdtFields: true,
@@ -559,7 +629,8 @@ export function getUserRolePermissions(
     canEditWeldingTech: false,
     canEditLineList: isDeptAdmin,
     canEditLrvCatalog: isDeptAdmin,
-    canManageIncomingControl: true,
+    canAccessIncomingControlSection: false,
+    canManageIncomingControl: false,
     canCreateOrDeleteJoints: true,
     canEditPrepAndWeldingFields: true,
     canEditNdtFields: false,

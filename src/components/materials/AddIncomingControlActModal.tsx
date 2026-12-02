@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { FilePlus2, Save, X, AlertTriangle } from 'lucide-react';
 import { useModalDismiss } from '../../hooks/useModalDismiss';
 import { MaterialBatchAct } from '../../types/materialControl';
-import { LRVItem } from '../../types/welding';
+import { LRV_UNIT_OPTIONS, LRVItem, LrvUnit } from '../../types/welding';
 import { Button } from '../ui';
 
 interface AddIncomingControlActModalProps {
@@ -37,7 +37,7 @@ export const AddIncomingControlActModal: React.FC<AddIncomingControlActModalProp
   const [certificateNumber, setCertificateNumber] = useState('');
   const [heatNumber, setHeatNumber] = useState('');
   const [quantity, setQuantity] = useState<string>('');
-  const [unit, setUnit] = useState<'шт' | 'м'>('шт');
+  const [unit, setUnit] = useState<LrvUnit>('шт');
   const [serialNumbers, setSerialNumbers] = useState('');
   const [verdict, setVerdict] = useState<'accepted' | 'rejected' | 'pending'>('accepted');
   const [inspectorName, setInspectorName] = useState('');
@@ -54,7 +54,7 @@ export const AddIncomingControlActModal: React.FC<AddIncomingControlActModalProp
       setCertificateNumber(editingBatch.certificateNumber || '');
       setHeatNumber(editingBatch.heatNumber || '');
       setQuantity(String(editingBatch.quantity ?? ''));
-      setUnit(editingBatch.unit === 'м' ? 'м' : 'шт');
+      setUnit((editingBatch.unit as LrvUnit) || (material.unit as LrvUnit) || 'шт');
       setSerialNumbers((editingBatch.serialNumbers || []).join(', '));
       setVerdict(
         editingBatch.verdict === 'rejected'
@@ -72,7 +72,7 @@ export const AddIncomingControlActModal: React.FC<AddIncomingControlActModalProp
       setCertificateNumber('');
       setHeatNumber('');
       setQuantity(String(remainingQty > 0 ? remainingQty : 1));
-      setUnit(material.unit === 'м' ? 'м' : 'шт');
+      setUnit((material.unit as LrvUnit) || 'шт');
       setSerialNumbers('');
       setVerdict('accepted');
       setInspectorName(defaultInspectorName);
@@ -265,11 +265,14 @@ export const AddIncomingControlActModal: React.FC<AddIncomingControlActModalProp
                   id="modalUnitSelect"
                   aria-label="Единица измерения количества"
                   value={unit}
-                  onChange={(e) => setUnit(e.target.value as 'шт' | 'м')}
-                  className="w-20 px-2.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-[#1e3799]/25 focus:border-[#1e3799] outline-none"
+                  onChange={(e) => setUnit(e.target.value as LrvUnit)}
+                  className="w-24 px-2.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 bg-white focus:ring-2 focus:ring-[#1e3799]/25 focus:border-[#1e3799] outline-none"
                 >
-                  <option value="шт">шт</option>
-                  <option value="м">м</option>
+                  {LRV_UNIT_OPTIONS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
                 </select>
               </div>
               <span className="text-[11px] text-slate-500 mt-1 block tabular-nums">

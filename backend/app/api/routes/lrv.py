@@ -41,8 +41,10 @@ from app.services.rbac import (
 )
 
 router = APIRouter(prefix="/api/lrv", tags=["lrv"])
-LRV_ALLOWED_DEPTS = (DepartmentEnum.PTO,)
+LRV_ALLOWED_DEPTS = (DepartmentEnum.PTO, DepartmentEnum.VK, DepartmentEnum.OMTO)
 LRV_INCOMING_CONTROL_DEPTS = (
+    DepartmentEnum.VK,
+    DepartmentEnum.OMTO,
     DepartmentEnum.PTO,
     DepartmentEnum.SK,
     DepartmentEnum.PIL,
@@ -82,6 +84,7 @@ def _build_lrv_item(payload: LrvItemCreate, created_by_id: uuid.UUID | None = No
         object_name=payload.object_name.strip(),
         short_name=payload.short_name.strip(),
         category=payload.category,
+        material_scope=payload.material_scope,
         connection_type=payload.connection_type,
         material=payload.material.strip(),
         ntd=payload.ntd.strip(),

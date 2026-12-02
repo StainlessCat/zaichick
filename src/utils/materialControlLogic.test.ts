@@ -222,13 +222,15 @@ describe('LRV Category, Persistence Mappers & Incoming Control RBAC', () => {
     expect(updatePayload.replacement_notice).toEqual(notice);
   });
 
-  it('grants incoming control rights to PTO, SK, PIL operators and SUPERADMIN, denies VIEWER and OGS', () => {
+  it('grants incoming control rights to VK, OMTO operators/admins and SUPERADMIN, denies PTO, SK, PIL, OGS, and VIEWER', () => {
     expect(getUserRolePermissions({ login: 'admin', systemRole: 'SUPERADMIN', departmentCode: 'ALL' }).canManageIncomingControl).toBe(true);
-    expect(getUserRolePermissions({ login: 'sk_op', systemRole: 'OPERATOR', departmentCode: 'SK' }).canManageIncomingControl).toBe(true);
-    expect(getUserRolePermissions({ login: 'pil_op', systemRole: 'OPERATOR', departmentCode: 'PIL' }).canManageIncomingControl).toBe(true);
-    expect(getUserRolePermissions({ login: 'pto_op', systemRole: 'OPERATOR', departmentCode: 'PTO' }).canManageIncomingControl).toBe(true);
+    expect(getUserRolePermissions({ login: 'vk_op', systemRole: 'OPERATOR', departmentCode: 'VK' }).canManageIncomingControl).toBe(true);
+    expect(getUserRolePermissions({ login: 'omto_op', systemRole: 'OPERATOR', departmentCode: 'OMTO' }).canManageIncomingControl).toBe(true);
+    expect(getUserRolePermissions({ login: 'sk_op', systemRole: 'OPERATOR', departmentCode: 'SK' }).canManageIncomingControl).toBe(false);
+    expect(getUserRolePermissions({ login: 'pil_op', systemRole: 'OPERATOR', departmentCode: 'PIL' }).canManageIncomingControl).toBe(false);
+    expect(getUserRolePermissions({ login: 'pto_op', systemRole: 'OPERATOR', departmentCode: 'PTO' }).canManageIncomingControl).toBe(false);
     expect(getUserRolePermissions({ login: 'ogs_op', systemRole: 'DEPT_ADMIN', departmentCode: 'OGS' }).canManageIncomingControl).toBe(false);
-    expect(getUserRolePermissions({ login: 'viewer', systemRole: 'VIEWER', departmentCode: 'SK' }).canManageIncomingControl).toBe(false);
+    expect(getUserRolePermissions({ login: 'viewer', systemRole: 'VIEWER', departmentCode: 'VK' }).canManageIncomingControl).toBe(false);
     expect(getUserRolePermissions(null).canManageIncomingControl).toBe(false);
   });
 });

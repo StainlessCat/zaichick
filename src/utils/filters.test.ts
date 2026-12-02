@@ -146,10 +146,12 @@ test('filters: computeColumnUniqueValues counts frequencies and sorts in Russian
   ]);
 });
 
-test('filters: filterLrvCatalogByRd correctly restricts or bypasses', () => {
+test('filters: filterLrvCatalogByRd correctly restricts or bypasses and excludes non-piping scopes', () => {
   const sampleLrv: LRVItem[] = [
     { id: '1', rdCode: 'RD-01', name: 'Труба 219х8' } as unknown as LRVItem,
-    { id: '2', rdCode: 'RD-02', name: 'Отвод 90 219х8' } as unknown as LRVItem,
+    { id: '2', rdCode: 'RD-02', name: 'Отвод 90 219х8', materialScope: 'piping' } as unknown as LRVItem,
+    { id: '3', rdCode: 'RD-01', name: 'Бетон B25', materialScope: 'general' } as unknown as LRVItem,
+    { id: '4', rdCode: 'RD-01', name: 'Электроды УОНИ 13/55', materialScope: 'welding_consumable' } as unknown as LRVItem,
   ];
   assert.equal(filterLrvCatalogByRd(sampleLrv, 'RD-01').length, 1);
   assert.equal(filterLrvCatalogByRd(sampleLrv, 'RD-01', true).length, 2);

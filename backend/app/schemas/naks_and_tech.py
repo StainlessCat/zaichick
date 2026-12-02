@@ -443,6 +443,8 @@ class WeldingMaterialCreate(BaseModel):
     certificate_number: str = ""
     incoming_control_act: str = ""
     incoming_control_date: date | None = None
+    lrv_code: str | None = Field(default=None, max_length=128)
+    incoming_control_act_id: uuid.UUID | None = None
     electrode_coating_type: str | None = Field(default=None, max_length=16)
     is_gazprom_approved: bool = False
     gazprom_registry_number: str | None = Field(default=None, max_length=128)
@@ -459,6 +461,8 @@ class WeldingMaterialUpdate(BaseModel):
     certificate_number: str | None = None
     incoming_control_act: str | None = None
     incoming_control_date: date | None = None
+    lrv_code: str | None = Field(default=None, max_length=128)
+    incoming_control_act_id: uuid.UUID | None = None
     electrode_coating_type: str | None = Field(default=None, max_length=16)
     is_gazprom_approved: bool | None = None
     gazprom_registry_number: str | None = Field(default=None, max_length=128)
@@ -477,6 +481,8 @@ class WeldingMaterialOut(BaseModel):
     certificate_number: str
     incoming_control_act: str
     incoming_control_date: date | None = None
+    lrv_code: str | None = None
+    incoming_control_act_id: uuid.UUID | None = None
     electrode_coating_type: str | None = None
     is_gazprom_approved: bool = False
     gazprom_registry_number: str | None = None

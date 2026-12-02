@@ -40,11 +40,21 @@ export function toDepartmentCode(
   roleHint?: SystemRole | string
 ): DepartmentCode {
   const raw = String(input || '').trim().toUpperCase();
-  if (raw === 'PTO' || raw === 'OGS' || raw === 'PIL' || raw === 'SK' || raw === 'ALL') {
+  if (
+    raw === 'PTO' ||
+    raw === 'OGS' ||
+    raw === 'PIL' ||
+    raw === 'SK' ||
+    raw === 'VK' ||
+    raw === 'OMTO' ||
+    raw === 'ALL'
+  ) {
     return raw;
   }
   const low = String(input || '').toLowerCase();
   if (low.includes('все отделы') || low.includes('администрац')) return 'ALL';
+  if (low.includes('омто') || low.includes('снабж')) return 'OMTO';
+  if (low.includes('входн') || low === 'вк' || low.includes('инженер вк')) return 'VK';
   if (low.includes('огс') || low.includes('сварщик') || low.includes('технолог')) return 'OGS';
   if (low.includes('пил') || low.includes('лнк') || low.includes('лаборатор') || low.includes('дефект')) return 'PIL';
   if (low.includes('ск') || low.includes('стройконтрол') || low.includes('заказчик')) return 'SK';

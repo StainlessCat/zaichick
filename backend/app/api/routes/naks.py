@@ -485,6 +485,8 @@ async def create_material(
         certificate_number=payload.certificate_number.strip(),
         incoming_control_act=payload.incoming_control_act.strip(),
         incoming_control_date=payload.incoming_control_date,
+        lrv_code=payload.lrv_code.strip() if payload.lrv_code else None,
+        incoming_control_act_id=payload.incoming_control_act_id,
         electrode_coating_type=(
             payload.electrode_coating_type.strip() if payload.electrode_coating_type else None
         ),

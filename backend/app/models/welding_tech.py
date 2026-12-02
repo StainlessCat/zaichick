@@ -354,6 +354,13 @@ class WeldingMaterial(Base):
     certificate_number: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     incoming_control_act: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     incoming_control_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    lrv_code: Mapped[str | None] = mapped_column(String(128), nullable=True, index=True)
+    incoming_control_act_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("incoming_control_acts.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     electrode_coating_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
     is_gazprom_approved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     gazprom_registry_number: Mapped[str | None] = mapped_column(String(128), nullable=True)

@@ -31,6 +31,7 @@ import { WeldingTechView } from '../WeldingTechView';
 import { WeldingJournalsView } from '../WeldingJournalsView';
 import { ReadinessReportView } from '../ReadinessReportView';
 import { LrvCatalogView } from '../LrvCatalogView';
+import { IncomingControlView } from '../incomingControl/IncomingControlView';
 import { AuditHistoryView } from '../AuditHistoryView';
 import { WikiView } from '../wiki';
 import { TestCircuitsView } from '../TestCircuitsView';
@@ -551,6 +552,10 @@ export const AppMainContent: React.FC<AppMainContentProps> = (props) => {
             setActiveSection('registry');
           }}
         />
+      )}
+
+      {activeSection === 'incoming_control' && (
+        <IncomingControlView onUpdateLrvBatches={dirActions.handleUpdateLrvBatches} />
       )}
 
       {activeSection === 'audit_log' &&

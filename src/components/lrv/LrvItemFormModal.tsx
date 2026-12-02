@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, Check, PackagePlus, X } from 'lucide-react';
 import { useModalDismiss } from '../../hooks/useModalDismiss';
-import { LRVItem, LrvElementCategory } from '../../types/welding';
+import {
+  LRV_MATERIAL_SCOPE_LABELS,
+  LRV_UNIT_OPTIONS,
+  LRVItem,
+  LrvElementCategory,
+  LrvMaterialScope,
+  LrvUnit,
+} from '../../types/welding';
 import { detectLrvElementType, isDualDimensionElement } from '../../utils/pipeCalc';
 
 export interface LrvItemFormModalProps {
@@ -54,7 +61,8 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
   const [diameter2, setDiameter2] = useState('');
   const [wall2, setWall2] = useState('');
   const [specQty, setSpecQty] = useState('');
-  const [unit, setUnit] = useState<'шт' | 'м'>('шт');
+  const [unit, setUnit] = useState<LrvUnit>('шт');
+  const [materialScope, setMaterialScope] = useState<LrvMaterialScope>('piping');
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
@@ -80,6 +88,7 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
       setWall2(editingItem.wallThickness2 !== undefined ? String(editingItem.wallThickness2) : '');
       setSpecQty(editingItem.specQty ? String(editingItem.specQty) : '');
       setUnit(editingItem.unit || 'шт');
+      setMaterialScope(editingItem.materialScope || 'piping');
     } else {
       const initialRd =
         defaultRdCode && defaultRdCode !== 'ALL' ? defaultRdCode : allRds[0]?.code || '';
@@ -102,6 +111,7 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
       setWall2('');
       setSpecQty('');
       setUnit('шт');
+      setMaterialScope('piping');
     }
   }, [isOpen, editingItem, defaultRdCode, allRds]);
 
@@ -188,6 +198,7 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
       specQty: parsedQty,
       totalSpecQty: parsedQty,
       unit,
+      materialScope,
     };
 
     onSave(itemPayload, Boolean(editingItem));
@@ -300,6 +311,23 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
                 {ELEMENT_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Область применения
+              </label>
+              <select
+                value={materialScope}
+                onChange={(e) => setMaterialScope(e.target.value as LrvMaterialScope)}
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#1e3799]/25 focus:border-[#1e3799] outline-none"
+              >
+                {(Object.keys(LRV_MATERIAL_SCOPE_LABELS) as LrvMaterialScope[]).map((scopeKey) => (
+                  <option key={scopeKey} value={scopeKey}>
+                    {LRV_MATERIAL_SCOPE_LABELS[scopeKey]}
                   </option>
                 ))}
               </select>
@@ -492,11 +520,14 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">Ед. изм.</label>
                 <select
                   value={unit}
-                  onChange={(e) => setUnit(e.target.value as 'шт' | 'м')}
+                  onChange={(e) => setUnit(e.target.value as LrvUnit)}
                   className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#1e3799]/25 focus:border-[#1e3799] outline-none"
                 >
-                  <option value="шт">шт</option>
-                  <option value="м">м</option>
+                  {LRV_UNIT_OPTIONS.map((u) => (
+                    <option key={u} value={u}>
+                      {u}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>

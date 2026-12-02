@@ -1,4 +1,4 @@
-import { LRVItem } from './welding';
+import { LRVItem, LrvUnit } from './welding';
 
 /**
  * Заключение входного контроля по конкретной поступившей партии
@@ -29,17 +29,24 @@ export interface MaterialBatchAct {
   actNumber: string;               // Номер акта входного контроля
   actDate: string;                 // Дата подписания акта (ГГГГ-ММ-ДД)
   certificateNumber: string;       // Номер заводского сертификата или паспорта
+  certificateDate?: string;        // Дата сертификата или паспорта
+  manufacturingNtd?: string;       // НТД изготовления материала или изделия
   heatNumber?: string;             // Номер плавки / партии металла
-  serialNumbers?: string[];        // Заводские серийные номера изделий (для ЗРА, кранов)
+  batchNumber?: string;            // Номер партии
+  bundleNumber?: string;           // Номер пакета / связки
+  serialNumbers?: string[];        // Заводские серийные номера изделий
   quantity: number;                // Количество в данной партии
-  unit: 'шт' | 'м';
+  unit: LrvUnit;
   verdict: IncomingControlVerdict; // Заключение входного контроля
-  inspectorName?: string;          // ФИО контролера / дефектоскописта
+  inspectorName?: string;          // ФИО контролера / инженера ВК
   rejectionReason?: string;        // Причина отбраковки
   replacementLetter?: string;      // Номер письма-согласования замены
   replacementDate?: string;        // Дата письма-согласования
-  replacedByBatchId?: string;       // Идентификатор партии-заменителя
+  replacedByBatchId?: string;      // Идентификатор партии-заменителя
   notes?: string;                  // Примечания
+  incomingControlActId?: string;   // Ссылка на системный акт раздела «Входной контроль»
+  actFormType?: string;            // FORM_2_1 | FORM_3_3
+  documentIds?: string[];          // Идентификаторы привязанных сканов
 }
 
 /**

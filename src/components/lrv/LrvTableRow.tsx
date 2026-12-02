@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   Edit2,
+  Eye,
   FilePlus2,
   Trash2,
 } from 'lucide-react';
@@ -42,6 +43,7 @@ export interface LrvTableRowProps {
   onRequestDeleteOrSupersede: () => void;
   onConfirmDeleteSingle: () => void;
   onCancelConfirmDelete: () => void;
+  onOpenScans?: () => void;
 }
 
 function formatSizeSummary(item: LRVItem): { primary: string; secondary?: string } {
@@ -95,6 +97,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
   onRequestDeleteOrSupersede,
   onConfirmDeleteSingle,
   onCancelConfirmDelete,
+  onOpenScans,
 }) => {
   const batches = item.batches || [];
   const totalSpec = item.totalSpecQty ?? item.specQty;
@@ -480,6 +483,17 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
               </div>
             ) : (
               <div className="inline-flex items-center justify-center gap-1">
+                {onOpenScans && (
+                  <button
+                    type="button"
+                    onClick={onOpenScans}
+                    title="Просмотр сканов актов ВК и сертификатов"
+                    className="p-1.5 rounded-md text-slate-600 hover:text-[#1e3799] hover:bg-blue-50 transition-colors cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
                 {canManageIncomingControl && !isSuperseded && (
                   <button
                     type="button"
@@ -541,6 +555,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
               onEditAct={(_mat, batch) => onOpenEditAct(batch)}
               onDeleteAct={(_mat, batchId) => onDeleteAct(batchId)}
               onReplaceBatch={(_mat, batch) => onOpenReplaceBatch(batch)}
+              onOpenScans={onOpenScans ? () => onOpenScans() : undefined}
             />
           </td>
         </tr>

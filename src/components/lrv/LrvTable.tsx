@@ -50,6 +50,7 @@ export interface LrvTableProps {
   onRequestDeleteOrSupersede: (item: LRVItem) => void;
   onConfirmDeleteSingle: (id: string) => void;
   onCancelConfirmDelete: () => void;
+  onOpenScans?: (item: LRVItem) => void;
   hasDeleteHandler: boolean;
 }
 
@@ -86,10 +87,11 @@ export const LrvTable: React.FC<LrvTableProps> = ({
   onRequestDeleteOrSupersede,
   onConfirmDeleteSingle,
   onCancelConfirmDelete,
+  onOpenScans,
   hasDeleteHandler,
 }) => {
   const showCheckboxes = canEditCatalog && hasDeleteHandler;
-  const showActionsCol = canEditCatalog || canManageIncomingControl;
+  const showActionsCol = canEditCatalog || canManageIncomingControl || Boolean(onOpenScans);
 
   const activeColumns = LRV_COLUMN_DEFINITIONS.filter((def) => visibleColumns.includes(def.key));
   const totalColSpan = 1 + (showCheckboxes ? 1 : 0) + activeColumns.length + (showActionsCol ? 1 : 0);
@@ -231,6 +233,7 @@ export const LrvTable: React.FC<LrvTableProps> = ({
                   onRequestDeleteOrSupersede={() => onRequestDeleteOrSupersede(item)}
                   onConfirmDeleteSingle={() => onConfirmDeleteSingle(item.id)}
                   onCancelConfirmDelete={onCancelConfirmDelete}
+                  onOpenScans={onOpenScans ? () => onOpenScans(item) : undefined}
                 />
               ))
             )}

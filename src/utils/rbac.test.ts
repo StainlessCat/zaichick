@@ -481,5 +481,58 @@ describe('Stage 1: Hierarchical RBAC (SystemRole × Department) & Record Locking
     expect(canUserEditJointField(ptoOperatorA, 'welderStamp', verifiedJoint)).toBe(false);
     expect(canUserEditJointField(ptoDeptAdmin, 'welderStamp', verifiedJoint)).toBe(true);
   });
+
+  test('14. Входной контроль: раздел и ведение доступны только ВК, ОМТО и SUPERADMIN', () => {
+    const vkOperator: UserAccount = {
+      id: 'u-vk-op',
+      login: 'vk_op',
+      fullName: 'Инженер ВК',
+      role: 'Инженер ВК',
+      department: 'VK',
+      systemRole: 'OPERATOR',
+      sessionNumber: 1,
+      isActive: true,
+    };
+    const omtoAdmin: UserAccount = {
+      id: 'u-omto-adm',
+      login: 'omto_adm',
+      fullName: 'Начальник ОМТО',
+      role: 'Инженер ОМТО',
+      department: 'OMTO',
+      systemRole: 'DEPT_ADMIN',
+      sessionNumber: 1,
+      isActive: true,
+    };
+    const vkViewer: UserAccount = {
+      id: 'u-vk-viewer',
+      login: 'vk_view',
+      fullName: 'Наблюдатель ВК',
+      role: 'Просмотр (Только чтение)',
+      department: 'VK',
+      systemRole: 'VIEWER',
+      sessionNumber: 1,
+      isActive: true,
+    };
+
+    expect(getUserRolePermissions(superAdmin).canAccessIncomingControlSection).toBe(true);
+    expect(getUserRolePermissions(superAdmin).canManageIncomingControl).toBe(true);
+
+    expect(getUserRolePermissions(vkOperator).canAccessIncomingControlSection).toBe(true);
+    expect(getUserRolePermissions(vkOperator).canManageIncomingControl).toBe(true);
+
+    expect(getUserRolePermissions(omtoAdmin).canAccessIncomingControlSection).toBe(true);
+    expect(getUserRolePermissions(omtoAdmin).canManageIncomingControl).toBe(true);
+    expect(getUserRolePermissions(omtoAdmin).canEditLrvCatalog).toBe(true);
+
+    // VIEWER в ВК не может вести акты
+    expect(getUserRolePermissions(vkViewer).canManageIncomingControl).toBe(false);
+
+    // ПТО и ОГС не видят раздел «Входной контроль» и не могут вести акты
+    expect(getUserRolePermissions(ptoDeptAdmin).canAccessIncomingControlSection).toBe(false);
+    expect(getUserRolePermissions(ptoDeptAdmin).canManageIncomingControl).toBe(false);
+    expect(getUserRolePermissions(ptoOperatorA).canAccessIncomingControlSection).toBe(false);
+    expect(getUserRolePermissions(ogsDeptAdmin).canAccessIncomingControlSection).toBe(false);
+    expect(getUserRolePermissions(ogsOperator).canAccessIncomingControlSection).toBe(false);
+  });
 });
 

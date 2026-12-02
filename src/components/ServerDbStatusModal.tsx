@@ -88,8 +88,8 @@ interface ServerDbStatusModalProps {
   onRetrySync?: () => Promise<boolean>;
 }
 
-const ALL_DEPARTMENTS: DepartmentCode[] = ['PTO', 'OGS', 'PIL', 'SK', 'ALL'];
-const NON_ALL_DEPARTMENTS: DepartmentCode[] = ['PTO', 'OGS', 'PIL', 'SK'];
+const ALL_DEPARTMENTS: DepartmentCode[] = ['PTO', 'OGS', 'PIL', 'SK', 'VK', 'OMTO', 'ALL'];
+const NON_ALL_DEPARTMENTS: DepartmentCode[] = ['PTO', 'OGS', 'PIL', 'SK', 'VK', 'OMTO'];
 const ALL_ROLES: SystemRole[] = ['SUPERADMIN', 'DEPT_ADMIN', 'OPERATOR', 'VIEWER'];
 const DEPT_ADMIN_ROLES: SystemRole[] = ['OPERATOR', 'VIEWER'];
 

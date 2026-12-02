@@ -2,10 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Eye,
   RotateCcw,
   Search,
   X,
 } from 'lucide-react';
+import { useAuth, useIsDbConnected } from '../../context';
+import { IncomingControlDocPreviewModal } from '../incomingControl/IncomingControlDocPreviewModal';
 import {
   LrvElementCategory,
   LRVItem,
@@ -129,6 +132,10 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
   onSelectLrv,
   onClearElement,
 }) => {
+  const { isAuthenticated } = useAuth();
+  const isDbConnected = useIsDbConnected();
+  const [isScansModalOpen, setIsScansModalOpen] = useState(false);
+
   const isFirst = slot === 1;
   const lrvCode = isFirst ? form.lrv1Code : form.lrv2Code;
   const elemName = isFirst ? form.elem1Name : form.elem2Name;
@@ -350,22 +357,35 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
           <span className="text-xs font-bold text-[#1e3799] whitespace-nowrap shrink-0">
             Элемент {slot}
           </span>
-          {!disabled && hasAnyElementData && (
-            <button
-              type="button"
-              onClick={() => {
-                setSizeInputText('');
-                setMaterialInputText('');
-                setBundleFilledHint(null);
-                onClearElement();
-              }}
-              aria-label={`Очистить все поля Элемента ${slot}`}
-              title={`Очистить все поля Элемента ${slot}`}
-              className="p-1 rounded border border-slate-200 bg-white text-slate-400 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <div className="flex items-center gap-1.5">
+            {(selectedLrvItem || lrvCode) && (
+              <button
+                type="button"
+                onClick={() => setIsScansModalOpen(true)}
+                title="Просмотр сканов актов ВК и сертификатов"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:text-[#1e3799] hover:border-[#1e3799]/40 hover:bg-blue-50/50 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <Eye className="w-3 h-3 text-[#1e3799]" />
+                <span>Сканы ВК</span>
+              </button>
+            )}
+            {!disabled && hasAnyElementData && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSizeInputText('');
+                  setMaterialInputText('');
+                  setBundleFilledHint(null);
+                  onClearElement();
+                }}
+                aria-label={`Очистить все поля Элемента ${slot}`}
+                title={`Очистить все поля Элемента ${slot}`}
+                className="p-1 rounded border border-slate-200 bg-white text-slate-400 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Каскадный подбор: 1. Тип -> 2. Типоразмер -> 3. Поиск и выбор изделия из базы ЛРВ */}
@@ -890,6 +910,16 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
           </div>
         )}
       </div>
+
+      <IncomingControlDocPreviewModal
+        isOpen={isScansModalOpen}
+        onClose={() => setIsScansModalOpen(false)}
+        title={`Сканы ВК · Элемент ${slot}${elemName ? ` · ${elemName}` : ''}`}
+        lrvItemId={selectedLrvItem?.id}
+        lrvCode={selectedLrvItem?.lrvCode || lrvCode || undefined}
+        rdCode={selectedLrvItem?.rdCode || form.rdCode || undefined}
+        isServerConnected={Boolean(isDbConnected && isAuthenticated)}
+      />
     </div>
   );
 };

@@ -185,7 +185,7 @@ class MaterialBatchActSchema(BaseModel):
     heatNumber: str | None = Field(default=None, max_length=255)
     serialNumbers: list[str] | None = None
     quantity: float = Field(gt=0.0)
-    unit: Literal["шт", "м"] = "шт"
+    unit: Literal["шт", "м", "кг", "т", "м³", "м²", "л", "упак", "компл"] = "шт"
     verdict: Literal["accepted", "rejected", "replaced", "pending"] = "accepted"
     inspectorName: str | None = Field(default=None, max_length=255)
     rejectionReason: str | None = Field(default=None, max_length=1024)
@@ -193,6 +193,13 @@ class MaterialBatchActSchema(BaseModel):
     replacementDate: str | None = Field(default=None, max_length=32)
     replacedByBatchId: str | None = Field(default=None, max_length=128)
     notes: str | None = Field(default=None, max_length=1024)
+    incomingControlActId: str | None = Field(default=None, max_length=128)
+    actFormType: str | None = Field(default=None, max_length=32)
+    certificateDate: str | None = Field(default=None, max_length=32)
+    manufacturingNtd: str | None = Field(default=None, max_length=255)
+    batchNumber: str | None = Field(default=None, max_length=255)
+    bundleNumber: str | None = Field(default=None, max_length=255)
+    documentIds: list[str] | None = None
 
 
 class MaterialReplacementNoticeSchema(BaseModel):
@@ -219,6 +226,7 @@ class LrvItemCreate(BaseModel):
     object_name: str = Field(min_length=1, max_length=255)
     short_name: str = Field(min_length=1, max_length=255)
     category: LrvElementCategoryEnum | None = None
+    material_scope: Literal["piping", "welding_consumable", "general"] | None = None
     connection_type: str | None = None
     material: str = ""
     ntd: str = ""
@@ -250,6 +258,7 @@ class LrvItemUpdate(BaseModel):
     object_name: str | None = None
     short_name: str | None = None
     category: LrvElementCategoryEnum | None = None
+    material_scope: Literal["piping", "welding_consumable", "general"] | None = None
     connection_type: str | None = None
     material: str | None = None
     ntd: str | None = None
@@ -291,6 +300,7 @@ class LrvItemOut(BaseModel):
     object_name: str
     short_name: str
     category: LrvElementCategoryEnum | None = None
+    material_scope: str | None = None
     connection_type: str | None = None
     material: str
     ntd: str

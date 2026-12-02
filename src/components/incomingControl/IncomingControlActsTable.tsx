@@ -1,0 +1,268 @@
+import React from 'react';
+import {
+  CheckCircle2,
+  Edit3,
+  FileText,
+  Lock,
+  Printer,
+  Trash2,
+  Unlock,
+} from 'lucide-react';
+import {
+  IC_FORM_SHORT_LABELS,
+  type IncomingControlAct,
+} from '../../types/incomingControl';
+import type { RecordStatus } from '../../types/welding';
+
+interface IncomingControlActsTableProps {
+  acts: IncomingControlAct[];
+  loading: boolean;
+  canManage: boolean;
+  canApprove: boolean;
+  canUnlock: boolean;
+  onEdit: (act: IncomingControlAct) => void;
+  onPrint: (act: IncomingControlAct) => void;
+  onPreviewDocs: (act: IncomingControlAct) => void;
+  onChangeStatus: (act: IncomingControlAct, target: RecordStatus) => void;
+  onDelete: (act: IncomingControlAct) => void;
+  onCreateFirst: () => void;
+}
+
+const STATUS_LABEL: Record<RecordStatus, { text: string; cls: string }> = {
+  DRAFT: { text: 'Черновик', cls: 'text-amber-700' },
+  VERIFIED: { text: 'Проведён', cls: 'text-emerald-700' },
+  LOCKED: { text: 'Закрыт', cls: 'text-slate-700' },
+};
+
+function formatDateRu(iso: string): string {
+  if (!iso) return '—';
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return iso;
+  return `${m[3]}.${m[2]}.${m[1]}`;
+}
+
+export const IncomingControlActsTable: React.FC<IncomingControlActsTableProps> = ({
+  acts,
+  loading,
+  canManage,
+  canApprove,
+  canUnlock,
+  onEdit,
+  onPrint,
+  onPreviewDocs,
+  onChangeStatus,
+  onDelete,
+  onCreateFirst,
+}) => {
+  if (loading) {
+    return (
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="divide-y divide-slate-100 p-4">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <div key={n} className="flex items-center gap-4 py-3">
+              <div className="h-4 w-20 animate-pulse rounded bg-slate-200" />
+              <div className="h-4 w-24 animate-pulse rounded bg-slate-200" />
+              <div className="h-4 flex-1 animate-pulse rounded bg-slate-200" />
+              <div className="h-4 w-28 animate-pulse rounded bg-slate-200" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (acts.length === 0) {
+    return (
+      <div className="rounded-lg border border-slate-200 bg-white px-6 py-12 text-center">
+        <div className="text-base font-semibold text-slate-900">
+          Акты входного контроля пока не зарегистрированы
+        </div>
+        <p className="mx-auto mt-1.5 max-w-lg text-sm text-slate-500">
+          Создайте первый акт по Форме № 2.1 или Форме № 3.3, привяжите позиции по кодам ЛРВ и
+          загрузите сканы сертификатов. После проведения партии появятся в базе материалов и паспорте
+          стыка.
+        </p>
+        {canManage && (
+          <button
+            type="button"
+            onClick={onCreateFirst}
+            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#1e3799] px-4 py-2 text-sm font-medium text-white hover:bg-[#15276e]"
+          >
+            Создать первый акт
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <table className="min-w-full border-collapse text-left text-xs">
+        <thead>
+          <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+            <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Акт №</th>
+            <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Дата</th>
+            <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Форма</th>
+            <th className="px-3.5 py-2.5 font-semibold">Объект и коды ЛРВ</th>
+            <th className="px-3.5 py-2.5 font-semibold">Продукция и сертификаты</th>
+            <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">Позиций</th>
+            <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Решение и статус</th>
+            <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">Действия</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">
+          {acts.map((act) => {
+            const st = STATUS_LABEL[act.recordStatus] || STATUS_LABEL.DRAFT;
+            const hasRejected = act.items.some((i) => i.verdict === 'rejected');
+            const lrvPreview = act.items
+              .map((i) => i.lrvCode)
+              .filter(Boolean)
+              .slice(0, 3)
+              .join(', ');
+            const extraLrvCount = Math.max(0, act.items.length - 3);
+            const firstItem = act.items[0];
+            const certList = Array.from(
+              new Set(act.items.map((i) => i.certificateNumber).filter(Boolean))
+            )
+              .slice(0, 2)
+              .join(', ');
+
+            return (
+              <tr
+                key={act.id}
+                className="transition-colors hover:bg-slate-50/80"
+              >
+                <td className="px-3.5 py-2.5 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                  {act.actNumber}
+                </td>
+                <td className="px-3.5 py-2.5 font-mono text-slate-700 tabular-nums whitespace-nowrap">
+                  {formatDateRu(act.actDate)}
+                </td>
+                <td className="px-3.5 py-2.5 text-slate-700 whitespace-nowrap">
+                  {IC_FORM_SHORT_LABELS[act.formType]}
+                </td>
+                <td className="max-w-[240px] px-3.5 py-2.5">
+                  <div className="truncate font-medium text-slate-900" title={act.objectName}>
+                    {act.objectName}
+                  </div>
+                  <div className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
+                    ЛРВ: {lrvPreview || '—'}
+                    {extraLrvCount > 0 ? ` +${extraLrvCount}` : ''}
+                  </div>
+                </td>
+                <td className="max-w-[320px] px-3.5 py-2.5">
+                  <div
+                    className="truncate text-slate-800"
+                    title={firstItem?.productName || ''}
+                  >
+                    {firstItem?.productName || '—'}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                    {certList && <span>Серт. {certList}</span>}
+                    {act.supplierName && (
+                      <>
+                        {certList && <span aria-hidden="true">·</span>}
+                        <span className="truncate">{act.supplierName}</span>
+                      </>
+                    )}
+                    {act.documents.length > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">Файлов: {act.documents.length}</span>
+                      </>
+                    )}
+                  </div>
+                </td>
+                <td className="px-3.5 py-2.5 text-right font-mono text-slate-700 tabular-nums whitespace-nowrap">
+                  {act.items.length}
+                </td>
+                <td className="px-3.5 py-2.5 whitespace-nowrap">
+                  <div className={`font-medium ${st.cls}`}>{st.text}</div>
+                  <div
+                    className={`mt-0.5 text-[11px] ${
+                      hasRejected ? 'text-red-600' : 'text-slate-500'
+                    }`}
+                  >
+                    {hasRejected ? 'Есть несоответствие' : 'Соответствует'}
+                  </div>
+                </td>
+                <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                  <div className="inline-flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onPreviewDocs(act)}
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                      title="Просмотр сканов и сертификатов"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-slate-500" />
+                      <span className="tabular-nums">{act.documents.length}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onPrint(act)}
+                      className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      title="Печать акта"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                    </button>
+                    {canManage && act.recordStatus !== 'LOCKED' && (
+                      <button
+                        type="button"
+                        onClick={() => onEdit(act)}
+                        className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-[#1e3799]"
+                        title="Редактировать акт"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {canManage && act.recordStatus === 'DRAFT' && (
+                      <button
+                        type="button"
+                        onClick={() => onChangeStatus(act, 'VERIFIED')}
+                        className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                        title="Провести акт и передать партии в базу материалов"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Провести</span>
+                      </button>
+                    )}
+                    {canApprove && act.recordStatus === 'VERIFIED' && (
+                      <button
+                        type="button"
+                        onClick={() => onChangeStatus(act, 'LOCKED')}
+                        className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        title="Закрыть акт от изменений"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {canUnlock && act.recordStatus === 'LOCKED' && (
+                      <button
+                        type="button"
+                        onClick={() => onChangeStatus(act, 'VERIFIED')}
+                        className="rounded-md border border-amber-200 bg-amber-50 p-1.5 text-amber-800 hover:bg-amber-100"
+                        title="Снять блокировку"
+                      >
+                        <Unlock className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                    {canManage && act.recordStatus !== 'LOCKED' && (
+                      <button
+                        type="button"
+                        onClick={() => onDelete(act)}
+                        className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                        title="Удалить акт"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+};

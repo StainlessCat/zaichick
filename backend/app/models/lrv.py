@@ -61,6 +61,7 @@ class LrvItem(Base):
     category: Mapped[LrvElementCategoryEnum | None] = mapped_column(
         pg_enum(LrvElementCategoryEnum, "lrv_category_enum"), nullable=True
     )
+    material_scope: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     connection_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
     material: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     ntd: Mapped[str] = mapped_column(String(255), nullable=False, default="")

@@ -3,6 +3,7 @@ import { usePersistentState } from '../../hooks/usePersistentState';
 import {
   Clock,
   Edit3,
+  Eye,
   Lock,
   PackageCheck,
   Plus,
@@ -12,6 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useAuth, useIsDbConnected } from '../../context';
 import {
   WeldingMaterialCertificate,
   WeldingType,
@@ -26,6 +28,7 @@ import {
   ColumnResizeHandle,
 } from '../../utils/useResizableColumns';
 import { Button, Input, Select } from '../ui';
+import { IncomingControlDocPreviewModal } from '../incomingControl/IncomingControlDocPreviewModal';
 import { WeldingMaterialEditModal } from './WeldingMaterialEditModal';
 
 export interface MaterialsDirectoryViewProps {
@@ -61,9 +64,12 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
   onDeleteMaterial,
   canEdit = true,
 }) => {
+  const { isAuthenticated } = useAuth();
+  const isDbConnected = useIsDbConnected();
   const [confirmDeleteMatId, setConfirmDeleteMatId] = useState<string | null>(null);
   const [confirmModalDelete, setConfirmModalDelete] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [scanPreviewMat, setScanPreviewMat] = useState<WeldingMaterialCertificate | null>(null);
 
   // Быстрый поиск и фильтры
   const [searchQuery, setSearchQuery] = usePersistentState('materials:searchQuery', '');
@@ -144,6 +150,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
           m.batchNumber.toLowerCase().includes(q) ||
           m.certificateNumber.toLowerCase().includes(q) ||
           m.incomingControlAct.toLowerCase().includes(q) ||
+          (m.lrvCode || '').toLowerCase().includes(q) ||
           (m.electrodeCoatingType || '').toLowerCase().includes(q) ||
           (m.gazpromRegistryNumber || '').toLowerCase().includes(q) ||
           (m.isGazpromApproved && 'газпром'.includes(q));
@@ -234,6 +241,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
       batchNumber: matForm.batchNumber.trim(),
       certificateNumber: matForm.certificateNumber.trim(),
       incomingControlAct: matForm.incomingControlAct.trim(),
+      lrvCode: matForm.lrvCode?.trim() || undefined,
       electrodeCoatingType: matForm.electrodeCoatingType?.trim() || undefined,
       isGazpromApproved: Boolean(
         matForm.isGazpromApproved || matForm.gazpromRegistryNumber?.trim()
@@ -615,7 +623,12 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                         }}
                         className="py-2.5 px-3 font-mono text-slate-700"
                       >
-                        {m.incomingControlAct || '—'}
+                        <div>{m.incomingControlAct || '—'}</div>
+                        {m.lrvCode && (
+                          <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                            ЛРВ {m.lrvCode}
+                          </div>
+                        )}
                       </td>
                       <td
                         style={{
@@ -672,9 +685,21 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                         className="py-2.5 px-3 text-center whitespace-nowrap"
                       >
                         {!canEdit ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                            <Lock className="w-3.5 h-3.5" />
-                          </span>
+                          <div className="inline-flex items-center justify-center gap-1">
+                            {m.lrvCode && (
+                              <button
+                                type="button"
+                                onClick={() => setScanPreviewMat(m)}
+                                className="p-1.5 rounded text-slate-600 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
+                                title="Просмотр сканов актов ВК и сертификатов"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                            )}
+                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                              <Lock className="w-3.5 h-3.5" />
+                            </span>
+                          </div>
                         ) : confirmDeleteMatId === m.id ? (
                           <div className="inline-flex items-center gap-1">
                             <button
@@ -697,6 +722,16 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                           </div>
                         ) : (
                           <div className="inline-flex items-center gap-1">
+                            {m.lrvCode && (
+                              <button
+                                type="button"
+                                onClick={() => setScanPreviewMat(m)}
+                                className="p-1.5 rounded text-slate-600 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
+                                title="Просмотр сканов актов ВК и сертификатов"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => openMatModal(m)}
@@ -767,6 +802,18 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
         onSubmit={handleMatSubmit}
         setMatModal={setMatModal}
         onDeleteMaterial={onDeleteMaterial}
+      />
+
+      <IncomingControlDocPreviewModal
+        isOpen={Boolean(scanPreviewMat)}
+        onClose={() => setScanPreviewMat(null)}
+        title={
+          scanPreviewMat
+            ? `Сканы ВК · ${scanPreviewMat.brandAndDiameter}`
+            : 'Документы входного контроля'
+        }
+        lrvCode={scanPreviewMat?.lrvCode}
+        isServerConnected={Boolean(isDbConnected && isAuthenticated)}
       />
     </div>
   );

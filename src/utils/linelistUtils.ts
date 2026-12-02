@@ -515,10 +515,29 @@ export function parseLrvCatalogRecords(
     );
     const specQty = parseNum(rawQtyStr) ?? 10;
     const rawUnit = getField(row, ['ед. изм.', 'ед.', 'единица']);
-    const unit: 'шт' | 'м' =
-      rawUnit.toLowerCase().includes('м') || rawQtyStr.toLowerCase().includes('м')
-        ? 'м'
-        : 'шт';
+    const lowerUnit = (rawUnit || rawQtyStr).trim().toLowerCase();
+    const unit: LRVItem['unit'] =
+      lowerUnit.includes('м³') || lowerUnit.includes('м3') || lowerUnit.includes('куб')
+        ? 'м³'
+        : lowerUnit.includes('м²') || lowerUnit.includes('м2') || lowerUnit.includes('кв')
+          ? 'м²'
+          : lowerUnit.includes('компл') || lowerUnit.includes('к-т')
+            ? 'компл'
+            : lowerUnit.includes('упак') || lowerUnit.includes('пач')
+              ? 'упак'
+              : lowerUnit.includes('кг')
+                ? 'кг'
+                : lowerUnit === 'т' || lowerUnit === 'т.' || lowerUnit.includes('тонн')
+                  ? 'т'
+                  : lowerUnit === 'л' || lowerUnit === 'л.' || lowerUnit.includes('литр')
+                    ? 'л'
+                    : lowerUnit === 'м' ||
+                        lowerUnit === 'м.' ||
+                        lowerUnit.includes('п.м') ||
+                        lowerUnit.includes('пог') ||
+                        lowerUnit.includes('метр')
+                      ? 'м'
+                      : 'шт';
 
     const rawCategory = getField(row, [
       'категория элемента',

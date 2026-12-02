@@ -9,6 +9,7 @@ import {
   Plus,
   Edit2,
   Trash2,
+  Eye,
 } from 'lucide-react';
 import { MaterialBatchAct } from '../../types/materialControl';
 import { LRVItem } from '../../types/welding';
@@ -22,6 +23,7 @@ interface MaterialBatchSubTableProps {
   onAddAct?: (material: LRVItem) => void;
   onEditAct?: (material: LRVItem, batch: MaterialBatchAct) => void;
   onDeleteAct?: (material: LRVItem, batchId: string) => void;
+  onOpenScans?: (material: LRVItem) => void;
 }
 
 export const MaterialBatchSubTable: React.FC<MaterialBatchSubTableProps> = ({
@@ -32,6 +34,7 @@ export const MaterialBatchSubTable: React.FC<MaterialBatchSubTableProps> = ({
   onAddAct,
   onEditAct,
   onDeleteAct,
+  onOpenScans,
 }) => {
   const batches = material.batches || [];
   const [confirmDeleteBatchId, setConfirmDeleteBatchId] = useState<string | null>(null);
@@ -48,16 +51,28 @@ export const MaterialBatchSubTable: React.FC<MaterialBatchSubTableProps> = ({
           <span className="text-slate-600 tabular-nums">Актов: {batches.length}</span>
         </div>
 
-        {canManageActs && onAddAct && (
-          <button
-            type="button"
-            onClick={() => onAddAct(material)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1e3799] text-white hover:bg-[#15286e] transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Внести акт ВК</span>
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {onOpenScans && (
+            <button
+              type="button"
+              onClick={() => onOpenScans(material)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Eye className="w-3.5 h-3.5 text-[#1e3799]" />
+              <span>Сканы ВК</span>
+            </button>
+          )}
+          {canManageActs && onAddAct && (
+            <button
+              type="button"
+              onClick={() => onAddAct(material)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#1e3799] text-white hover:bg-[#15286e] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Внести акт ВК</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {batches.length === 0 ? (

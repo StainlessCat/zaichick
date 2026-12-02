@@ -397,8 +397,10 @@ export function filterLrvCatalogByRd(
   rdCode: string,
   allowOtherRdCodes = false
 ): LRVItem[] {
-  if (allowOtherRdCodes) return catalog;
-  return catalog.filter((item) => item.rdCode === rdCode);
+  const pipingEligible = (item: LRVItem) =>
+    !item.materialScope || item.materialScope === 'piping';
+  if (allowOtherRdCodes) return catalog.filter(pipingEligible);
+  return catalog.filter((item) => item.rdCode === rdCode && pipingEligible(item));
 }
 
 /**

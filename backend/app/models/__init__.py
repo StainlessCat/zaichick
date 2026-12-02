@@ -21,6 +21,13 @@ from app.models.enums import (
 )
 from app.models.executive_doc import ExecutiveDoc
 from app.models.facility import CustomWeatherStation, Facility, FacilityRdCode
+from app.models.incoming_control import (
+    IncomingControlAct,
+    IncomingControlActDocLink,
+    IncomingControlActItem,
+    IncomingControlCommissionTemplate,
+    IncomingControlDocument,
+)
 from app.models.joint import WeldJoint
 from app.models.rate_limit import LoginRateLimit
 from app.models.lab_request import NdtLabRequestModel
@@ -54,6 +61,11 @@ __all__ = [
     "ExecutiveDoc",
     "Facility",
     "FacilityRdCode",
+    "IncomingControlAct",
+    "IncomingControlActDocLink",
+    "IncomingControlActItem",
+    "IncomingControlCommissionTemplate",
+    "IncomingControlDocument",
     "Inspector",
     "JointKindEnum",
     "JointTypeEnum",

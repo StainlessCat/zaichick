@@ -62,9 +62,31 @@ export type NdtMethod = 'РК' | 'УЗК' | 'ПВК' | 'МК' | 'РК+УЗК' | 
 
 export type SystemRole = 'SUPERADMIN' | 'DEPT_ADMIN' | 'OPERATOR' | 'VIEWER';
 
-export type DepartmentCode = 'PTO' | 'OGS' | 'PIL' | 'SK' | 'ALL';
+export type DepartmentCode = 'PTO' | 'OGS' | 'PIL' | 'SK' | 'VK' | 'OMTO' | 'ALL';
 
 export type RecordStatus = 'DRAFT' | 'VERIFIED' | 'LOCKED';
+
+export type LrvUnit = 'шт' | 'м' | 'кг' | 'т' | 'м³' | 'м²' | 'л' | 'упак' | 'компл';
+
+export const LRV_UNIT_OPTIONS: LrvUnit[] = [
+  'шт',
+  'м',
+  'кг',
+  'т',
+  'м³',
+  'м²',
+  'л',
+  'упак',
+  'компл',
+];
+
+export type LrvMaterialScope = 'piping' | 'welding_consumable' | 'general';
+
+export const LRV_MATERIAL_SCOPE_LABELS: Record<LrvMaterialScope, string> = {
+  piping: 'Элементы трубопровода',
+  welding_consumable: 'Сварочные материалы',
+  general: 'Общестрой и прочие МТР',
+};
 
 export type AppSection =
   | 'registry'
@@ -76,6 +98,7 @@ export type AppSection =
   | 'journals'
   | 'readiness'
   | 'lrv_catalog'
+  | 'incoming_control'
   | 'audit_log'
   | 'user_guide';
 
@@ -330,6 +353,7 @@ export interface LRVItem {
   objectName: string;
   shortName: string; // Краткое наименование элемента (Отвод 90°, Труба БШ, Переход К, Тройник переходной, Фланец)
   category?: LrvElementCategory;
+  materialScope?: LrvMaterialScope; // Опциональная категория материала (элементы трубопровода, сварочные материалы, общестрой)
   masterSubcategory?: MaterialMasterSubcategory; // Категория элемента (Труба, Отвод, Переход, Тройник, ЗРА, Фланец, Заглушка, Прочее)
   connectionType?: 'приварной' | 'фланцевый' | string; // Тип подсоединения (для ЗРА: приварной / фланцевый)
   material: string; // Сталь 09Г2С, 20, 12Х18Н10Т и т.д.
@@ -344,8 +368,8 @@ export interface LRVItem {
   dn2?: number; // Второй условный проход DN 2 (для переходов и переходных тройников; пусто для элементов с одним диаметром)
   diameterMm2?: number; // Второй диаметр Ø2, мм (для переходов и переходных тройников)
   wallThickness2?: number; // Вторая толщина стенки S2, мм (для переходов и переходных тройников)
-  specQty: number; // Количество по спецификации, шт / м
-  unit: 'шт' | 'м';
+  specQty: number; // Количество по спецификации
+  unit: LrvUnit;
   status?: 'active' | 'superseded' | 'archived'; // Статус позиции: активная / аннулирована (заменена) / архивная
   replacementLetter?: string; // № и дата официального письма согласования замены от института/Заказчика
   controlStatus?: import('./materialControl').MaterialControlStatus;
@@ -655,6 +679,8 @@ export interface WeldingMaterialCertificate {
   certificateNumber: string; // № сертификата качества
   incomingControlAct: string; // № акта входного контроля
   incomingControlDate: string; // Дата проведения входного контроля (YYYY-MM-DD / ДД.ММ.ГГ)
+  lrvCode?: string; // Связанный код ЛРВ проекта
+  incomingControlActId?: string; // Ссылка на проведённый акт ВК
   electrodeCoatingType?: string; // Тип покрытия электрода: Б, Р, РЦ, Ц, А, РА, РБ
   isGazpromApproved?: boolean; // Включён в Реестр сварочных материалов ПАО «Газпром»
   gazpromRegistryNumber?: string; // № свидетельства / записи в Реестре ПАО «Газпром»
