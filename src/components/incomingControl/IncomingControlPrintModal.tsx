@@ -4,6 +4,11 @@ import {
   IC_DOC_TYPE_LABELS,
   type IncomingControlAct,
 } from '../../types/incomingControl';
+import {
+  formatBatchAndBundle,
+  formatCombinedNtd,
+  normalizeInspectionMode,
+} from './incomingControlHelpers';
 
 interface IncomingControlPrintModalProps {
   act: IncomingControlAct | null;
@@ -46,10 +51,13 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
   if (!act) return null;
 
   const isForm33 = act.formType === 'FORM_3_3';
+  const firstItem = act.items[0];
+  const rdCode = act.rdCode || firstItem?.rdCode || '';
+  const constructionObjectText = act.constructionObject || act.objectName;
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-900/70 print:static print:bg-white">
-      {/* Панель управления (скрывается при печати) */}
+      {/* Панель управления */}
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3 print:hidden">
         <div>
           <div className="text-sm font-semibold text-slate-900">
@@ -84,16 +92,38 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
       {/* Лист A4 */}
       <div className="min-h-0 flex-1 overflow-y-auto p-6 print:overflow-visible print:p-0">
         <div className="ic-print-sheet mx-auto w-full max-w-[210mm] bg-white p-[14mm] text-black shadow-lg print:max-w-none print:p-0 print:shadow-none">
-          <div className="flex justify-end text-right text-[11px] leading-snug">
-            <div>
-              <div className="font-semibold">
-                {isForm33 ? 'Форма № 3.3' : 'Форма № 2.1'}
+          {/* Верхняя шапка бланка: организация слева, форма справа */}
+          <div className="flex items-start justify-between gap-6 text-[10.5px] leading-snug">
+            <div className="w-[62%] space-y-1">
+              <div className="border-b border-black pb-0.5">
+                <span className="font-semibold">Объединение, трест: </span>
+                <span>{act.orgTrust || '________________________________'}</span>
               </div>
-              <div>
-                {isForm33
-                  ? 'ВСН 012-88 Ч. II'
-                  : 'СП 392.1325800.2018'}
+              <div className="border-b border-black pb-0.5">
+                <span className="font-semibold">СМУ, СУ, ПМК, КТП: </span>
+                <span>{act.orgSmu || '________________________________'}</span>
               </div>
+              <div className="border-b border-black pb-0.5">
+                <span className="font-semibold">Участок: </span>
+                <span>{act.orgSite || '________________________________'}</span>
+              </div>
+            </div>
+
+            <div className="text-right shrink-0">
+              <div className="font-semibold">{isForm33 ? 'Форма № 3.3' : 'Форма № 2.1'}</div>
+              <div>{isForm33 ? 'ВСН 012-88 Ч. II' : 'СП 392.1325800.2018'}</div>
+            </div>
+          </div>
+
+          {/* Строительство и Объект */}
+          <div className="mt-3 space-y-1 text-[10.5px] leading-snug">
+            <div className="border-b border-black pb-0.5">
+              <span className="font-semibold">Строительство: </span>
+              <span>{act.constructionProject || '________________________________'}</span>
+            </div>
+            <div className="border-b border-black pb-0.5">
+              <span className="font-semibold">Объект: </span>
+              <span>{constructionObjectText}</span>
             </div>
           </div>
 
@@ -110,65 +140,54 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between text-[11px]">
+          <div className="mt-3 flex items-center justify-between text-[11px]">
             <div>
-              <span className="font-semibold">Объект строительства:</span> {act.objectName}
+              <span className="font-semibold">Осмотр:</span>{' '}
+              {normalizeInspectionMode(act.inspectionType)}
             </div>
             <div className="shrink-0 font-medium">{formatDateLongRu(act.actDate)}</div>
           </div>
 
-          <div className="mt-2.5 space-y-1 text-[11px] leading-relaxed">
-            <div>
-              <span className="font-semibold">Вид контроля:</span> {act.inspectionType}
-            </div>
-            {act.supplierName && (
+          <div className="mt-2 space-y-1 text-[11px] leading-relaxed">
+            {rdCode && (
               <div>
-                <span className="font-semibold">Поставщик:</span> {act.supplierName}
+                <span className="font-semibold">Шифр РД:</span> {rdCode}
               </div>
             )}
-            {act.contractOrWaybill && (
+            {firstItem && (
               <div>
-                <span className="font-semibold">Сопроводительный документ:</span>{' '}
-                {act.contractOrWaybill}
-              </div>
-            )}
-            {act.rdSpecRef && (
-              <div>
-                <span className="font-semibold">Рабочая документация и спецификация:</span>{' '}
-                {act.rdSpecRef}
-              </div>
-            )}
-            {act.otkCodes && (
-              <div>
-                <span className="font-semibold">Технологические карты сварки:</span> {act.otkCodes}
+                <span className="font-semibold">Код ЛРВ:</span> {firstItem.lrvCode}
+                {' · '}
+                <span className="font-semibold">Наименование:</span> {firstItem.productName}
+                {firstItem.geometry ? ` · Геометрия: ${firstItem.geometry}` : ''}
               </div>
             )}
           </div>
 
           <p className="mt-3 text-[11px] leading-relaxed">
             Комиссия в составе представителей, указанных ниже, провела входной контроль
-            поступивших изделий и материалов в следующем составе:
+            поступивших изделий и материалов по следующим паспортам и сертификатам качества:
           </p>
 
-          {/* Таблица позиций */}
+          {/* Таблица паспортов / сертификатов */}
           <table className="mt-2.5 w-full border-collapse border border-black text-[10px] leading-snug">
             <thead>
               <tr className="bg-slate-100 print:bg-transparent">
                 <th className="border border-black px-1.5 py-1 text-center font-semibold">№</th>
                 <th className="border border-black px-1.5 py-1 text-left font-semibold">
-                  Код ЛРВ и шифр РД
-                </th>
-                <th className="border border-black px-1.5 py-1 text-left font-semibold">
-                  Наименование продукции по сертификату
+                  № и дата паспорта / сертификата
                 </th>
                 <th className="border border-black px-1.5 py-1 text-right font-semibold">
-                  Кол-во
+                  Кол-во и доп. мера
                 </th>
                 <th className="border border-black px-1.5 py-1 text-left font-semibold">
-                  Сертификат / паспорт и НТД
+                  НТД изготовления
                 </th>
                 <th className="border border-black px-1.5 py-1 text-left font-semibold">
-                  Плавка, партия, заводские номера
+                  Завод-изготовитель
+                </th>
+                <th className="border border-black px-1.5 py-1 text-left font-semibold">
+                  Зав. №, партия/пакет, плавка
                 </th>
                 <th className="border border-black px-1.5 py-1 text-left font-semibold">
                   Результат
@@ -178,25 +197,27 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             <tbody>
               {act.items.map((item, idx) => {
                 const identParts: string[] = [];
-                if (item.heatNumber) identParts.push(`Плавка: ${item.heatNumber}`);
-                if (item.batchNumber) identParts.push(`Партия: ${item.batchNumber}`);
-                if (item.bundleNumber) identParts.push(`Пакет: ${item.bundleNumber}`);
                 if (item.serialNumbers.length > 0) {
                   identParts.push(`Зав. №: ${item.serialNumbers.join(', ')}`);
                 }
+                const batchLabel = formatBatchAndBundle(item);
+                if (batchLabel) identParts.push(`Партия/пакет: ${batchLabel}`);
+                if (item.heatNumber) identParts.push(`Плавка: ${item.heatNumber}`);
+                const ntdText = formatCombinedNtd(item);
+
                 return (
                   <tr key={item.id}>
                     <td className="border border-black px-1.5 py-1 text-center tabular-nums">
                       {idx + 1}
                     </td>
-                    <td className="border border-black px-1.5 py-1 font-mono">
-                      <div className="font-semibold">{item.lrvCode}</div>
-                      {item.rdCode && <div className="text-[9px]">{item.rdCode}</div>}
-                    </td>
                     <td className="border border-black px-1.5 py-1">
-                      <div>{item.productName}</div>
-                      {item.manufacturer && (
-                        <div className="text-[9px]">Изг.: {item.manufacturer}</div>
+                      <div>
+                        {item.certificateNumber ? `№ ${item.certificateNumber}` : '—'}
+                      </div>
+                      {item.certificateDate && (
+                        <div className="text-[9px]">
+                          от {formatDateShortRu(item.certificateDate)}
+                        </div>
                       )}
                     </td>
                     <td className="border border-black px-1.5 py-1 text-right tabular-nums whitespace-nowrap">
@@ -207,14 +228,9 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
                         <div className="text-[9px]">{item.secondaryQtyNote}</div>
                       )}
                     </td>
+                    <td className="border border-black px-1.5 py-1">{ntdText || '—'}</td>
                     <td className="border border-black px-1.5 py-1">
-                      <div>
-                        {item.certificateNumber ? `№ ${item.certificateNumber}` : '—'}
-                        {item.certificateDate ? ` от ${formatDateShortRu(item.certificateDate)}` : ''}
-                      </div>
-                      {item.manufacturingNtd && (
-                        <div className="text-[9px]">{item.manufacturingNtd}</div>
-                      )}
+                      {item.manufacturer || '—'}
                     </td>
                     <td className="border border-black px-1.5 py-1 font-mono text-[9.5px]">
                       {identParts.length > 0 ? identParts.join('; ') : '—'}
@@ -240,11 +256,19 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
               'Предъявленная продукция соответствует требованиям НТД и допущена к применению.'}
           </div>
 
-          {/* Перечень приложений */}
-          {act.documents.length > 0 && (
+          {/* Документация: сопроводительные документы и приложенные сканы */}
+          {((act.supportingDocs && act.supportingDocs.length > 0) ||
+            act.documents.length > 0) && (
             <div className="mt-3 text-[11px]">
-              <div className="font-semibold">Приложения к акту:</div>
+              <div className="font-semibold">Документация и приложения к акту:</div>
               <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-[10.5px]">
+                {(act.supportingDocs || []).map((sd) => (
+                  <li key={sd.id}>
+                    {sd.title || 'Сопроводительный документ'}
+                    {sd.number ? ` № ${sd.number}` : ''}
+                    {sd.date ? ` от ${formatDateShortRu(sd.date)}` : ''}
+                  </li>
+                ))}
                 {act.documents.map((doc) => (
                   <li key={doc.id}>
                     {IC_DOC_TYPE_LABELS[doc.docType] || doc.docType}
@@ -265,12 +289,12 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
               {(act.commissionMembers || []).map((m, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-[1.5fr_0.9fr_1fr] items-end gap-4"
+                  className="grid grid-cols-[1.6fr_0.8fr_1fr] items-end gap-4"
                 >
                   <div>
-                    <div className="font-medium">{m.roleLabel || 'Представитель'}</div>
+                    <div className="font-medium">{m.organization || '—'}</div>
                     <div className="text-[10px] text-slate-700 print:text-black">
-                      {[m.organization, m.position].filter(Boolean).join(', ') || '—'}
+                      {m.position || m.roleLabel || '—'}
                     </div>
                   </div>
                   <div className="border-b border-black pb-0.5 text-center text-[9px] text-slate-500 print:text-black">

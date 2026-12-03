@@ -20,6 +20,7 @@ from app.api.routes.exports import router as exports_router
 from app.api.routes.facilities import router as facilities_router
 from app.api.routes.imports import router as imports_router
 from app.api.routes.incoming_control import router as incoming_control_router
+from app.api.routes.incoming_control_catalog import router as incoming_control_catalog_router
 from app.api.routes.incoming_control_docs import router as incoming_control_docs_router
 from app.api.routes.joints import router as joints_router
 from app.api.routes.lab_requests import router as lab_requests_router
@@ -133,6 +134,7 @@ app.include_router(facilities_router)
 app.include_router(lines_router)
 app.include_router(lrv_router)
 app.include_router(incoming_control_router)
+app.include_router(incoming_control_catalog_router)
 app.include_router(incoming_control_docs_router)
 app.include_router(wps_router)
 app.include_router(tech_card_documents_router)

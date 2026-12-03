@@ -33,12 +33,35 @@ export const IC_DOC_TYPE_LABELS: Record<IncomingControlDocType, string> = {
   OTHER: 'Прочее приложение',
 };
 
-export const IC_INSPECTION_TYPE_OPTIONS: string[] = [
-  'Документарный и визуально-измерительный',
-  'Документарный',
-  'Визуально-измерительный',
-  'Документарный, визуальный и лабораторный',
-];
+export type IncomingControlInspectionMode = 'Сплошной' | 'Выборочный';
+
+export const IC_INSPECTION_OPTIONS: readonly IncomingControlInspectionMode[] = [
+  'Сплошной',
+  'Выборочный',
+] as const;
+
+export interface SupportingDocEntry {
+  id: string;
+  title: string;
+  number: string;
+  date?: string;
+}
+
+export interface IncomingControlHeaderDefaults {
+  orgTrust: string;
+  orgSmu: string;
+  orgSite: string;
+  constructionProject: string;
+  constructionObject: string;
+}
+
+export const EMPTY_IC_HEADER_DEFAULTS: IncomingControlHeaderDefaults = {
+  orgTrust: '',
+  orgSmu: '',
+  orgSite: '',
+  constructionProject: '',
+  constructionObject: '',
+};
 
 export interface CommissionMember {
   roleLabel: string;
@@ -47,12 +70,17 @@ export interface CommissionMember {
   fullName: string;
 }
 
-export const DEFAULT_COMMISSION_ROLES: CommissionMember[] = [
-  { roleLabel: 'Представитель подрядчика', organization: '', position: '', fullName: '' },
-  { roleLabel: 'Представитель генподрядчика', organization: '', position: '', fullName: '' },
-  { roleLabel: 'Строительный контроль Заказчика', organization: '', position: '', fullName: '' },
-  { roleLabel: 'Представитель Заказчика', organization: '', position: '', fullName: '' },
-];
+export interface ResponsiblePerson {
+  id: string;
+  facilityId: string;
+  organization: string;
+  position: string;
+  fullName: string;
+  roleLabel?: string;
+  createdById?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 export interface IncomingControlDocumentMeta {
   id: string;
@@ -83,12 +111,14 @@ export interface IncomingControlActItem {
   lrvCode: string;
   rdCode: string;
   productName: string;
+  geometry?: string;
   quantity: number;
   unit: LrvUnit;
   secondaryQtyNote?: string;
   certificateNumber: string;
   certificateDate?: string;
   manufacturingNtd: string;
+  manufacturingNtd2?: string;
   manufacturer?: string;
   heatNumber?: string;
   batchNumber?: string;
@@ -108,6 +138,14 @@ export interface IncomingControlAct {
   actDate: string;
   formType: IncomingControlFormType;
   inspectionType: string;
+  rdCode?: string;
+  orgTrust?: string;
+  orgSmu?: string;
+  orgSite?: string;
+  constructionProject?: string;
+  constructionObject?: string;
+  supportingDocs: SupportingDocEntry[];
+  /** Legacy nullable fields retained for compatibility with historical rows */
   supplierName?: string;
   contractOrWaybill?: string;
   otkCodes?: string;

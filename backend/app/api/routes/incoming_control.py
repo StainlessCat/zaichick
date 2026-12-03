@@ -27,6 +27,7 @@ from app.schemas.auth import RecordStatusChangeRequest
 from app.schemas.common import PaginatedResponse
 from app.schemas.incoming_control import (
     IncomingControlActCreate,
+    IncomingControlActItemIn,
     IncomingControlActOut,
     IncomingControlActUpdate,
     IncomingControlDocumentOut,
@@ -131,6 +132,40 @@ async def _emit_touched_lrvs(
         )
 
 
+def _build_act_item_orm(
+    act_id: uuid.UUID, item_in: IncomingControlActItemIn, idx: int
+) -> IncomingControlActItem:
+    return IncomingControlActItem(
+        id=uuid.uuid4(),
+        act_id=act_id,
+        lrv_item_id=item_in.lrv_item_id,
+        lrv_code=item_in.lrv_code.strip(),
+        rd_code=item_in.rd_code.strip(),
+        product_name=item_in.product_name.strip(),
+        geometry=item_in.geometry.strip() if item_in.geometry else None,
+        quantity=float(item_in.quantity),
+        unit=item_in.unit,
+        secondary_qty_note=item_in.secondary_qty_note.strip()
+        if item_in.secondary_qty_note
+        else None,
+        certificate_number=item_in.certificate_number.strip(),
+        certificate_date=item_in.certificate_date,
+        manufacturing_ntd=item_in.manufacturing_ntd.strip(),
+        manufacturing_ntd_2=item_in.manufacturing_ntd_2.strip()
+        if item_in.manufacturing_ntd_2
+        else None,
+        manufacturer=item_in.manufacturer.strip() if item_in.manufacturer else None,
+        heat_number=item_in.heat_number.strip() if item_in.heat_number else None,
+        batch_number=item_in.batch_number.strip() if item_in.batch_number else None,
+        bundle_number=item_in.bundle_number.strip() if item_in.bundle_number else None,
+        serial_numbers=[s.strip() for s in (item_in.serial_numbers or []) if s and s.strip()],
+        verdict=item_in.verdict,
+        rejection_reason=item_in.rejection_reason.strip() if item_in.rejection_reason else None,
+        notes=item_in.notes.strip() if item_in.notes else None,
+        sort_order=idx,
+    )
+
+
 @router.get("/next-number", response_model=NextActNumberOut)
 async def get_next_act_number(
     facility_id: uuid.UUID = Query(...),
@@ -186,7 +221,9 @@ async def list_incoming_control_acts(
                     IncomingControlActItem.lrv_code.ilike(pat),
                     IncomingControlActItem.rd_code.ilike(pat),
                     IncomingControlActItem.product_name.ilike(pat),
+                    IncomingControlActItem.geometry.ilike(pat),
                     IncomingControlActItem.certificate_number.ilike(pat),
+                    IncomingControlActItem.manufacturer.ilike(pat),
                     IncomingControlActItem.heat_number.ilike(pat),
                     IncomingControlActItem.batch_number.ilike(pat),
                 )
@@ -196,6 +233,7 @@ async def list_incoming_control_acts(
             or_(
                 IncomingControlAct.act_number.ilike(pat),
                 IncomingControlAct.object_name.ilike(pat),
+                IncomingControlAct.rd_code.ilike(pat),
                 IncomingControlAct.supplier_name.ilike(pat),
                 IncomingControlAct.otk_codes.ilike(pat),
                 IncomingControlAct.id.in_(item_match),
@@ -395,6 +433,17 @@ async def create_incoming_control_act(
         act_date=payload.act_date,
         form_type=payload.form_type,
         inspection_type=payload.inspection_type.strip(),
+        rd_code=payload.rd_code.strip() if payload.rd_code else None,
+        org_trust=payload.org_trust.strip() if payload.org_trust else None,
+        org_smu=payload.org_smu.strip() if payload.org_smu else None,
+        org_site=payload.org_site.strip() if payload.org_site else None,
+        construction_project=payload.construction_project.strip()
+        if payload.construction_project
+        else None,
+        construction_object=payload.construction_object.strip()
+        if payload.construction_object
+        else None,
+        supporting_docs=[d.model_dump(mode="json") for d in payload.supporting_docs],
         supplier_name=payload.supplier_name.strip() if payload.supplier_name else None,
         contract_or_waybill=payload.contract_or_waybill.strip() if payload.contract_or_waybill else None,
         otk_codes=payload.otk_codes.strip() if payload.otk_codes else None,
@@ -413,31 +462,7 @@ async def create_incoming_control_act(
     await session.flush()
 
     for idx, item_in in enumerate(payload.items):
-        session.add(
-            IncomingControlActItem(
-                id=uuid.uuid4(),
-                act_id=act.id,
-                lrv_item_id=item_in.lrv_item_id,
-                lrv_code=item_in.lrv_code.strip(),
-                rd_code=item_in.rd_code.strip(),
-                product_name=item_in.product_name.strip(),
-                quantity=float(item_in.quantity),
-                unit=item_in.unit,
-                secondary_qty_note=item_in.secondary_qty_note.strip() if item_in.secondary_qty_note else None,
-                certificate_number=item_in.certificate_number.strip(),
-                certificate_date=item_in.certificate_date,
-                manufacturing_ntd=item_in.manufacturing_ntd.strip(),
-                manufacturer=item_in.manufacturer.strip() if item_in.manufacturer else None,
-                heat_number=item_in.heat_number.strip() if item_in.heat_number else None,
-                batch_number=item_in.batch_number.strip() if item_in.batch_number else None,
-                bundle_number=item_in.bundle_number.strip() if item_in.bundle_number else None,
-                serial_numbers=[s.strip() for s in (item_in.serial_numbers or []) if s and s.strip()],
-                verdict=item_in.verdict,
-                rejection_reason=item_in.rejection_reason.strip() if item_in.rejection_reason else None,
-                notes=item_in.notes.strip() if item_in.notes else None,
-                sort_order=idx,
-            )
-        )
+        session.add(_build_act_item_orm(act.id, item_in, idx))
 
     for idx, doc_id in enumerate(dict.fromkeys(payload.document_ids)):
         exists_doc = (
@@ -553,6 +578,24 @@ async def update_incoming_control_act(
         act.form_type = payload.form_type
     if payload.inspection_type is not None:
         act.inspection_type = payload.inspection_type.strip()
+    if "rd_code" in patch_data:
+        act.rd_code = payload.rd_code.strip() if payload.rd_code else None
+    if "org_trust" in patch_data:
+        act.org_trust = payload.org_trust.strip() if payload.org_trust else None
+    if "org_smu" in patch_data:
+        act.org_smu = payload.org_smu.strip() if payload.org_smu else None
+    if "org_site" in patch_data:
+        act.org_site = payload.org_site.strip() if payload.org_site else None
+    if "construction_project" in patch_data:
+        act.construction_project = (
+            payload.construction_project.strip() if payload.construction_project else None
+        )
+    if "construction_object" in patch_data:
+        act.construction_object = (
+            payload.construction_object.strip() if payload.construction_object else None
+        )
+    if payload.supporting_docs is not None:
+        act.supporting_docs = [d.model_dump(mode="json") for d in payload.supporting_docs]
     if "supplier_name" in patch_data:
         act.supplier_name = payload.supplier_name.strip() if payload.supplier_name else None
     if "contract_or_waybill" in patch_data:
@@ -575,37 +618,7 @@ async def update_incoming_control_act(
             await session.delete(old_item)
         await session.flush()
         for idx, item_in in enumerate(payload.items):
-            session.add(
-                IncomingControlActItem(
-                    id=uuid.uuid4(),
-                    act_id=act.id,
-                    lrv_item_id=item_in.lrv_item_id,
-                    lrv_code=item_in.lrv_code.strip(),
-                    rd_code=item_in.rd_code.strip(),
-                    product_name=item_in.product_name.strip(),
-                    quantity=float(item_in.quantity),
-                    unit=item_in.unit,
-                    secondary_qty_note=item_in.secondary_qty_note.strip()
-                    if item_in.secondary_qty_note
-                    else None,
-                    certificate_number=item_in.certificate_number.strip(),
-                    certificate_date=item_in.certificate_date,
-                    manufacturing_ntd=item_in.manufacturing_ntd.strip(),
-                    manufacturer=item_in.manufacturer.strip() if item_in.manufacturer else None,
-                    heat_number=item_in.heat_number.strip() if item_in.heat_number else None,
-                    batch_number=item_in.batch_number.strip() if item_in.batch_number else None,
-                    bundle_number=item_in.bundle_number.strip() if item_in.bundle_number else None,
-                    serial_numbers=[
-                        s.strip() for s in (item_in.serial_numbers or []) if s and s.strip()
-                    ],
-                    verdict=item_in.verdict,
-                    rejection_reason=item_in.rejection_reason.strip()
-                    if item_in.rejection_reason
-                    else None,
-                    notes=item_in.notes.strip() if item_in.notes else None,
-                    sort_order=idx,
-                )
-            )
+            session.add(_build_act_item_orm(act.id, item_in, idx))
 
     if payload.document_ids is not None:
         for old_link in list(act.doc_links):

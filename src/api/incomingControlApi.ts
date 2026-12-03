@@ -1,13 +1,15 @@
 import type {
   CommissionMember,
-  CommissionTemplate,
   IncomingControlAct,
   IncomingControlActItem,
   IncomingControlDocScope,
   IncomingControlDocType,
   IncomingControlDocumentMeta,
   IncomingControlFormType,
+  IncomingControlHeaderDefaults,
   LrvLinkedIncomingControlSummary,
+  ResponsiblePerson,
+  SupportingDocEntry,
 } from '../types/incomingControl';
 import type { LrvUnit, RecordStatus } from '../types/welding';
 import { apiDownloadBlob, apiRequest } from './client';
@@ -50,12 +52,14 @@ function mapActItemDto(dto: Record<string, unknown>, idx: number): IncomingContr
     lrvCode: String(dto.lrv_code || ''),
     rdCode: String(dto.rd_code || ''),
     productName: String(dto.product_name || ''),
+    geometry: dto.geometry ? String(dto.geometry) : undefined,
     quantity: Number(dto.quantity ?? 0),
     unit: String(dto.unit || 'шт') as LrvUnit,
     secondaryQtyNote: dto.secondary_qty_note ? String(dto.secondary_qty_note) : undefined,
     certificateNumber: String(dto.certificate_number || ''),
     certificateDate: dto.certificate_date ? String(dto.certificate_date) : undefined,
     manufacturingNtd: String(dto.manufacturing_ntd || ''),
+    manufacturingNtd2: dto.manufacturing_ntd_2 ? String(dto.manufacturing_ntd_2) : undefined,
     manufacturer: dto.manufacturer ? String(dto.manufacturer) : undefined,
     heatNumber: dto.heat_number ? String(dto.heat_number) : undefined,
     batchNumber: dto.batch_number ? String(dto.batch_number) : undefined,
@@ -82,9 +86,28 @@ function mapCommissionMembers(raw: unknown): CommissionMember[] {
     }));
 }
 
+function mapSupportingDocs(raw: unknown): SupportingDocEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((d): d is Record<string, unknown> => Boolean(d && typeof d === 'object'))
+    .map((d, idx) => ({
+      id: String(d.id || `sdoc-${idx}`),
+      title: String(d.title || ''),
+      number: String(d.number || ''),
+      date: d.date ? String(d.date) : undefined,
+    }));
+}
+
 function mapActDto(dto: Record<string, unknown>): IncomingControlAct {
   const itemsRaw = Array.isArray(dto.items) ? dto.items : [];
   const docsRaw = Array.isArray(dto.documents) ? dto.documents : [];
+  const mappedItems = itemsRaw.map((item, idx) =>
+    mapActItemDto(item as Record<string, unknown>, idx)
+  );
+  const derivedRdCode = dto.rd_code
+    ? String(dto.rd_code)
+    : mappedItems[0]?.rdCode || undefined;
+
   return {
     id: String(dto.id || ''),
     facilityId: String(dto.facility_id || ''),
@@ -92,7 +115,14 @@ function mapActDto(dto: Record<string, unknown>): IncomingControlAct {
     actNumber: String(dto.act_number || ''),
     actDate: String(dto.act_date || ''),
     formType: (dto.form_type === 'FORM_3_3' ? 'FORM_3_3' : 'FORM_2_1') as IncomingControlFormType,
-    inspectionType: String(dto.inspection_type || 'Документарный и визуально-измерительный'),
+    inspectionType: String(dto.inspection_type || 'Сплошной'),
+    rdCode: derivedRdCode,
+    orgTrust: dto.org_trust ? String(dto.org_trust) : undefined,
+    orgSmu: dto.org_smu ? String(dto.org_smu) : undefined,
+    orgSite: dto.org_site ? String(dto.org_site) : undefined,
+    constructionProject: dto.construction_project ? String(dto.construction_project) : undefined,
+    constructionObject: dto.construction_object ? String(dto.construction_object) : undefined,
+    supportingDocs: mapSupportingDocs(dto.supporting_docs),
     supplierName: dto.supplier_name ? String(dto.supplier_name) : undefined,
     contractOrWaybill: dto.contract_or_waybill ? String(dto.contract_or_waybill) : undefined,
     otkCodes: dto.otk_codes ? String(dto.otk_codes) : undefined,
@@ -104,23 +134,34 @@ function mapActDto(dto: Record<string, unknown>): IncomingControlAct {
     createdById: dto.created_by_id ? String(dto.created_by_id) : null,
     createdByName: dto.created_by_name ? String(dto.created_by_name) : undefined,
     version: Number(dto.version ?? 1),
-    items: itemsRaw.map((item, idx) => mapActItemDto(item as Record<string, unknown>, idx)),
+    items: mappedItems,
     documents: docsRaw.map((d) => mapDocDto(d as Record<string, unknown>)),
     createdAt: dto.created_at ? String(dto.created_at) : undefined,
     updatedAt: dto.updated_at ? String(dto.updated_at) : undefined,
   };
 }
 
-function mapCommissionTemplateDto(dto: Record<string, unknown>): CommissionTemplate {
+function mapResponsiblePersonDto(dto: Record<string, unknown>): ResponsiblePerson {
   return {
     id: String(dto.id || ''),
     facilityId: String(dto.facility_id || ''),
-    name: String(dto.name || ''),
-    isDefault: Boolean(dto.is_default),
-    members: mapCommissionMembers(dto.members),
+    organization: String(dto.organization || ''),
+    position: String(dto.position || ''),
+    fullName: String(dto.full_name || ''),
+    roleLabel: dto.role_label ? String(dto.role_label) : '',
     createdById: dto.created_by_id ? String(dto.created_by_id) : null,
     createdAt: dto.created_at ? String(dto.created_at) : undefined,
     updatedAt: dto.updated_at ? String(dto.updated_at) : undefined,
+  };
+}
+
+function mapHeaderDefaultsDto(dto: Record<string, unknown>): IncomingControlHeaderDefaults {
+  return {
+    orgTrust: String(dto.org_trust || ''),
+    orgSmu: String(dto.org_smu || ''),
+    orgSite: String(dto.org_site || ''),
+    constructionProject: String(dto.construction_project || ''),
+    constructionObject: String(dto.construction_object || ''),
   };
 }
 
@@ -137,18 +178,23 @@ function mapLinkedSummaryDto(dto: Record<string, unknown>): LrvLinkedIncomingCon
   };
 }
 
-function serializeActItemPayload(item: IncomingControlActItem, idx: number): Record<string, unknown> {
+function serializeActItemPayload(
+  item: IncomingControlActItem,
+  idx: number
+): Record<string, unknown> {
   return {
     lrv_item_id: item.lrvItemId || null,
     lrv_code: item.lrvCode.trim(),
     rd_code: item.rdCode.trim(),
     product_name: item.productName.trim(),
+    geometry: item.geometry?.trim() || null,
     quantity: Number(item.quantity),
     unit: item.unit,
     secondary_qty_note: item.secondaryQtyNote?.trim() || null,
     certificate_number: item.certificateNumber.trim(),
     certificate_date: asIsoDateOrNull(item.certificateDate),
     manufacturing_ntd: item.manufacturingNtd.trim(),
+    manufacturing_ntd_2: item.manufacturingNtd2?.trim() || null,
     manufacturer: item.manufacturer?.trim() || null,
     heat_number: item.heatNumber?.trim() || null,
     batch_number: item.batchNumber?.trim() || null,
@@ -161,8 +207,21 @@ function serializeActItemPayload(item: IncomingControlActItem, idx: number): Rec
   };
 }
 
+function serializeSupportingDocs(docs: SupportingDocEntry[]): Record<string, unknown>[] {
+  return (docs || [])
+    .map((d) => ({
+      id: d.id || `sdoc-${Date.now()}`,
+      title: d.title.trim(),
+      number: d.number.trim(),
+      date: d.date?.trim() || null,
+    }))
+    .filter((d) => d.title || d.number || d.date);
+}
+
 export const incomingControlApi = {
-  async suggestNextNumber(facilityId: string): Promise<{ suggestedNumber: string; lastNumber?: string }> {
+  async suggestNextNumber(
+    facilityId: string
+  ): Promise<{ suggestedNumber: string; lastNumber?: string }> {
     const raw = await apiRequest<Record<string, unknown>>(
       `/api/incoming-control/next-number?facility_id=${encodeURIComponent(facilityId)}`
     );
@@ -207,10 +266,13 @@ export const incomingControlApi = {
       act_date: act.actDate,
       form_type: act.formType,
       inspection_type: act.inspectionType,
-      supplier_name: act.supplierName?.trim() || null,
-      contract_or_waybill: act.contractOrWaybill?.trim() || null,
-      otk_codes: act.otkCodes?.trim() || null,
-      rd_spec_ref: act.rdSpecRef?.trim() || null,
+      rd_code: act.rdCode?.trim() || null,
+      org_trust: act.orgTrust?.trim() || null,
+      org_smu: act.orgSmu?.trim() || null,
+      org_site: act.orgSite?.trim() || null,
+      construction_project: act.constructionProject?.trim() || null,
+      construction_object: act.constructionObject?.trim() || null,
+      supporting_docs: serializeSupportingDocs(act.supportingDocs),
       commission_members: act.commissionMembers,
       conclusion_text: act.conclusionText?.trim() || null,
       notes: act.notes?.trim() || null,
@@ -238,11 +300,16 @@ export const incomingControlApi = {
     if (act.actDate !== undefined) payload.act_date = act.actDate;
     if (act.formType !== undefined) payload.form_type = act.formType;
     if (act.inspectionType !== undefined) payload.inspection_type = act.inspectionType;
-    if (act.supplierName !== undefined) payload.supplier_name = act.supplierName?.trim() || null;
-    if (act.contractOrWaybill !== undefined)
-      payload.contract_or_waybill = act.contractOrWaybill?.trim() || null;
-    if (act.otkCodes !== undefined) payload.otk_codes = act.otkCodes?.trim() || null;
-    if (act.rdSpecRef !== undefined) payload.rd_spec_ref = act.rdSpecRef?.trim() || null;
+    if (act.rdCode !== undefined) payload.rd_code = act.rdCode?.trim() || null;
+    if (act.orgTrust !== undefined) payload.org_trust = act.orgTrust?.trim() || null;
+    if (act.orgSmu !== undefined) payload.org_smu = act.orgSmu?.trim() || null;
+    if (act.orgSite !== undefined) payload.org_site = act.orgSite?.trim() || null;
+    if (act.constructionProject !== undefined)
+      payload.construction_project = act.constructionProject?.trim() || null;
+    if (act.constructionObject !== undefined)
+      payload.construction_object = act.constructionObject?.trim() || null;
+    if (act.supportingDocs !== undefined)
+      payload.supporting_docs = serializeSupportingDocs(act.supportingDocs);
     if (act.commissionMembers !== undefined) payload.commission_members = act.commissionMembers;
     if (act.conclusionText !== undefined)
       payload.conclusion_text = act.conclusionText?.trim() || null;
@@ -281,7 +348,6 @@ export const incomingControlApi = {
     await apiRequest(`/api/incoming-control/acts/${actId}`, { method: 'DELETE' });
   },
 
-  // Read-only cross-module lookup for PTO / OGS / PIL / SK / VIEWER
   async listByLrvItem(lrvItemId: string): Promise<LrvLinkedIncomingControlSummary[]> {
     const raw = await apiRequest<Record<string, unknown>[]>(
       `/api/incoming-control/by-lrv/${encodeURIComponent(lrvItemId)}`
@@ -350,7 +416,10 @@ export const incomingControlApi = {
     return mapDocDto(dto);
   },
 
-  async fetchDocumentBlob(docId: string, download = false): Promise<{ blob: Blob; filename: string; headers: Headers }> {
+  async fetchDocumentBlob(
+    docId: string,
+    download = false
+  ): Promise<{ blob: Blob; filename: string; headers: Headers }> {
     return apiDownloadBlob(
       `/api/incoming-control/documents/${encodeURIComponent(docId)}/content${
         download ? '?download=true' : ''
@@ -365,58 +434,95 @@ export const incomingControlApi = {
     });
   },
 
-  // Commission Templates
-  async listCommissions(facilityId?: string): Promise<CommissionTemplate[]> {
+  // Responsible Persons Catalog
+  async listResponsiblePersons(facilityId?: string): Promise<ResponsiblePerson[]> {
     const qs = facilityId ? `?facility_id=${encodeURIComponent(facilityId)}` : '';
     const raw = await apiRequest<Record<string, unknown>[]>(
-      `/api/incoming-control/commissions${qs}`
+      `/api/incoming-control/responsible-persons${qs}`
     );
-    return Array.isArray(raw) ? raw.map(mapCommissionTemplateDto) : [];
+    return Array.isArray(raw) ? raw.map(mapResponsiblePersonDto) : [];
   },
 
-  async createCommission(payload: {
+  async createResponsiblePerson(payload: {
     facilityId: string;
-    name: string;
-    isDefault: boolean;
-    members: CommissionMember[];
-  }): Promise<CommissionTemplate> {
-    const dto = await apiRequest<Record<string, unknown>>('/api/incoming-control/commissions', {
-      method: 'POST',
-      body: JSON.stringify({
-        facility_id: payload.facilityId,
-        name: payload.name,
-        is_default: payload.isDefault,
-        members: payload.members,
-      }),
-    });
-    return mapCommissionTemplateDto(dto);
-  },
-
-  async updateCommission(
-    id: string,
-    payload: {
-      name?: string;
-      isDefault?: boolean;
-      members?: CommissionMember[];
-    }
-  ): Promise<CommissionTemplate> {
+    organization: string;
+    position: string;
+    fullName: string;
+    roleLabel?: string;
+  }): Promise<ResponsiblePerson> {
     const dto = await apiRequest<Record<string, unknown>>(
-      `/api/incoming-control/commissions/${encodeURIComponent(id)}`,
+      '/api/incoming-control/responsible-persons',
       {
-        method: 'PATCH',
+        method: 'POST',
         body: JSON.stringify({
-          ...(payload.name !== undefined ? { name: payload.name } : {}),
-          ...(payload.isDefault !== undefined ? { is_default: payload.isDefault } : {}),
-          ...(payload.members !== undefined ? { members: payload.members } : {}),
+          facility_id: payload.facilityId,
+          organization: payload.organization.trim(),
+          position: payload.position.trim(),
+          full_name: payload.fullName.trim(),
+          role_label: (payload.roleLabel || '').trim(),
         }),
       }
     );
-    return mapCommissionTemplateDto(dto);
+    return mapResponsiblePersonDto(dto);
   },
 
-  async deleteCommission(id: string): Promise<void> {
-    await apiRequest(`/api/incoming-control/commissions/${encodeURIComponent(id)}`, {
+  async updateResponsiblePerson(
+    id: string,
+    payload: {
+      organization?: string;
+      position?: string;
+      fullName?: string;
+      roleLabel?: string;
+    }
+  ): Promise<ResponsiblePerson> {
+    const dto = await apiRequest<Record<string, unknown>>(
+      `/api/incoming-control/responsible-persons/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...(payload.organization !== undefined
+            ? { organization: payload.organization.trim() }
+            : {}),
+          ...(payload.position !== undefined ? { position: payload.position.trim() } : {}),
+          ...(payload.fullName !== undefined ? { full_name: payload.fullName.trim() } : {}),
+          ...(payload.roleLabel !== undefined ? { role_label: payload.roleLabel.trim() } : {}),
+        }),
+      }
+    );
+    return mapResponsiblePersonDto(dto);
+  },
+
+  async deleteResponsiblePerson(id: string): Promise<void> {
+    await apiRequest(`/api/incoming-control/responsible-persons/${encodeURIComponent(id)}`, {
       method: 'DELETE',
     });
+  },
+
+  // Per-facility prefilled act header defaults
+  async getHeaderDefaults(facilityId: string): Promise<IncomingControlHeaderDefaults> {
+    const dto = await apiRequest<Record<string, unknown>>(
+      `/api/incoming-control/header-defaults?facility_id=${encodeURIComponent(facilityId)}`
+    );
+    return mapHeaderDefaultsDto(dto);
+  },
+
+  async saveHeaderDefaults(
+    facilityId: string,
+    defaults: IncomingControlHeaderDefaults
+  ): Promise<IncomingControlHeaderDefaults> {
+    const dto = await apiRequest<Record<string, unknown>>(
+      `/api/incoming-control/header-defaults?facility_id=${encodeURIComponent(facilityId)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          org_trust: defaults.orgTrust.trim(),
+          org_smu: defaults.orgSmu.trim(),
+          org_site: defaults.orgSite.trim(),
+          construction_project: defaults.constructionProject.trim(),
+          construction_object: defaults.constructionObject.trim(),
+        }),
+      }
+    );
+    return mapHeaderDefaultsDto(dto);
   },
 };

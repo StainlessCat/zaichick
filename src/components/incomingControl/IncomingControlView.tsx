@@ -19,14 +19,14 @@ import {
 import type { LRVItem, RecordStatus } from '../../types/welding';
 import { IncomingControlActModal } from './IncomingControlActModal';
 import { IncomingControlActsTable } from './IncomingControlActsTable';
-import { IncomingControlCommissionsTab } from './IncomingControlCommissionsTab';
 import { IncomingControlDocPreviewModal } from './IncomingControlDocPreviewModal';
 import { exportIncomingControlJournalToXlsx } from './incomingControlExcelExport';
 import { IncomingControlLibraryTab } from './IncomingControlLibraryTab';
 import { IncomingControlPrintModal } from './IncomingControlPrintModal';
+import { IncomingControlResponsibleCatalogTab } from './IncomingControlResponsibleCatalogTab';
 import { useIncomingControlState } from './useIncomingControlState';
 
-type IcSubTab = 'acts' | 'library' | 'commissions';
+type IcSubTab = 'acts' | 'library' | 'responsible';
 
 interface IncomingControlViewProps {
   onUpdateLrvBatches?: (item: LRVItem) => Promise<void> | void;
@@ -49,14 +49,21 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
 
   const facilities = app.derivedFacilities;
 
-  const [activeTab, setActiveTab] = useState<IcSubTab>('acts');
-  const [selectedFacilityId, setSelectedFacilityId] = useState<string>(() => {
+  // Global object selection — single source of truth across the entire application
+  const activeFacility = useMemo(() => {
     if (app.selectedObjectName && app.selectedObjectName !== 'ALL') {
-      const match = facilities.find((f) => f.name === app.selectedObjectName);
-      if (match) return match.id;
+      return (
+        facilities.find((f) => f.name === app.selectedObjectName) ||
+        facilities[0] ||
+        null
+      );
     }
-    return 'ALL';
-  });
+    return facilities[0] || null;
+  }, [app.selectedObjectName, facilities]);
+
+  const activeFacilityId = activeFacility?.id || null;
+
+  const [activeTab, setActiveTab] = useState<IcSubTab>('acts');
   const [formFilter, setFormFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [dateFrom, setDateFrom] = useState<string>('');
@@ -65,6 +72,7 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
 
   const [actModalOpen, setActModalOpen] = useState(false);
   const [editingAct, setEditingAct] = useState<IncomingControlAct | null>(null);
+  const [cloneSourceAct, setCloneSourceAct] = useState<IncomingControlAct | null>(null);
   const [printingAct, setPrintingAct] = useState<IncomingControlAct | null>(null);
   const [previewDocsState, setPreviewDocsState] = useState<{
     title: string;
@@ -84,12 +92,21 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
     reason: string;
   } | null>(null);
 
-  const icState = useIncomingControlState(canAccess, onUpdateLrvBatches);
+  const icState = useIncomingControlState(canAccess, activeFacilityId, onUpdateLrvBatches);
+
+  const objectActs = useMemo(() => {
+    if (!activeFacilityId) return icState.acts;
+    return icState.acts.filter((act) => act.facilityId === activeFacilityId);
+  }, [activeFacilityId, icState.acts]);
+
+  const objectDocuments = useMemo(() => {
+    if (!activeFacilityId) return icState.documents;
+    return icState.documents.filter((doc) => doc.facilityId === activeFacilityId);
+  }, [activeFacilityId, icState.documents]);
 
   const filteredActs = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return icState.acts.filter((act) => {
-      if (selectedFacilityId !== 'ALL' && act.facilityId !== selectedFacilityId) return false;
+    return objectActs.filter((act) => {
       if (formFilter !== 'ALL' && act.formType !== formFilter) return false;
       if (statusFilter !== 'ALL' && act.recordStatus !== statusFilter) return false;
       if (dateFrom && act.actDate < dateFrom) return false;
@@ -97,14 +114,16 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
       if (q) {
         const hay = [
           act.actNumber,
-          act.objectName,
-          act.supplierName || '',
-          act.otkCodes || '',
+          act.rdCode || '',
+          act.inspectionType || '',
+          ...act.supportingDocs.flatMap((d) => [d.title, d.number]),
           ...act.items.flatMap((i) => [
             i.lrvCode,
             i.rdCode,
             i.productName,
+            i.geometry || '',
             i.certificateNumber,
+            i.manufacturer || '',
             i.heatNumber || '',
             i.batchNumber || '',
             ...i.serialNumbers,
@@ -116,21 +135,21 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
       }
       return true;
     });
-  }, [dateFrom, dateTo, formFilter, icState.acts, search, selectedFacilityId, statusFilter]);
+  }, [dateFrom, dateTo, formFilter, objectActs, search, statusFilter]);
 
   const kpis = useMemo(() => {
     const conducted = filteredActs.filter(
       (a) => a.recordStatus === 'VERIFIED' || a.recordStatus === 'LOCKED'
     ).length;
-    const totalItems = filteredActs.reduce((acc, a) => acc + a.items.length, 0);
-    const libraryCount = icState.documents.filter((d) => d.scope === 'LIBRARY').length;
+    const totalCerts = filteredActs.reduce((acc, a) => acc + a.items.length, 0);
+    const libraryCount = objectDocuments.filter((d) => d.scope === 'LIBRARY').length;
     return {
       totalActs: filteredActs.length,
       conducted,
-      totalItems,
+      totalCerts,
       libraryCount,
     };
-  }, [filteredActs, icState.documents]);
+  }, [filteredActs, objectDocuments]);
 
   if (!canAccess) {
     return (
@@ -158,11 +177,19 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
 
   const handleOpenCreate = () => {
     setEditingAct(null);
+    setCloneSourceAct(null);
     setActModalOpen(true);
   };
 
   const handleOpenEdit = (act: IncomingControlAct) => {
+    setCloneSourceAct(null);
     setEditingAct(act);
+    setActModalOpen(true);
+  };
+
+  const handleCloneAct = (act: IncomingControlAct) => {
+    setEditingAct(null);
+    setCloneSourceAct(act);
     setActModalOpen(true);
   };
 
@@ -224,11 +251,19 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
         <div>
           <h1 className="text-lg font-bold tracking-tight text-slate-900">Входной контроль</h1>
           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums">
+            {activeFacility && (
+              <>
+                <span className="font-medium text-slate-700">
+                  {activeFacility.shortName || activeFacility.name}
+                </span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
             <span>Актов: {kpis.totalActs}</span>
             <span aria-hidden="true">·</span>
             <span>Проведено: {kpis.conducted}</span>
             <span aria-hidden="true">·</span>
-            <span>Позиций ЛРВ: {kpis.totalItems}</span>
+            <span>Сертификатов: {kpis.totalCerts}</span>
             <span aria-hidden="true">·</span>
             <span>В библиотеке: {kpis.libraryCount}</span>
           </div>
@@ -265,7 +300,7 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
         </div>
       </div>
 
-      {/* Вкладки и фильтр объекта */}
+      {/* Вкладки раздела (без локального выбора объекта) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
           <button
@@ -294,30 +329,17 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('commissions')}
+            onClick={() => setActiveTab('responsible')}
             className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-              activeTab === 'commissions'
+              activeTab === 'responsible'
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Users className="h-3.5 w-3.5" />
-            <span>Шаблоны комиссий</span>
+            <span>Ответственные лица</span>
           </button>
         </div>
-
-        <select
-          value={selectedFacilityId}
-          onChange={(e) => setSelectedFacilityId(e.target.value)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-[#1e3799] focus:outline-none"
-        >
-          <option value="ALL">Все объекты строительства</option>
-          {facilities.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.shortName || f.name}
-            </option>
-          ))}
-        </select>
       </div>
 
       {actionMessage && (
@@ -341,7 +363,7 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Поиск по № акта, коду ЛРВ, шифру РД, сертификату, плавке, партии…"
+                placeholder="Поиск по № акта, коду ЛРВ, шифру РД, геометрии, сертификату, заводу, плавке…"
                 className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#1e3799] focus:outline-none"
               />
             </div>
@@ -387,6 +409,7 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
             canApprove={canApprove}
             canUnlock={canUnlock}
             onEdit={handleOpenEdit}
+            onClone={handleCloneAct}
             onPrint={(act) => setPrintingAct(act)}
             onPreviewDocs={(act) =>
               setPreviewDocsState({
@@ -403,9 +426,8 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
 
       {activeTab === 'library' && (
         <IncomingControlLibraryTab
-          documents={icState.documents}
-          facilities={facilities}
-          selectedFacilityId={selectedFacilityId}
+          documents={objectDocuments}
+          activeFacility={activeFacility}
           canManage={canManage}
           onUpload={icState.uploadDocument}
           onPreview={(doc) =>
@@ -419,28 +441,35 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
         />
       )}
 
-      {activeTab === 'commissions' && (
-        <IncomingControlCommissionsTab
-          commissions={icState.commissions}
-          facilities={facilities}
-          selectedFacilityId={selectedFacilityId}
-          canManage={canManage}
-          onSave={icState.saveCommission}
-          onDelete={icState.deleteCommission}
+      {activeTab === 'responsible' && (
+        <IncomingControlResponsibleCatalogTab
+          activeFacility={activeFacility}
+          responsiblePersons={icState.responsiblePersons}
+          headerDefaults={icState.headerDefaults}
+          canWrite={canManage}
+          onSavePerson={icState.saveResponsiblePerson}
+          onDeletePerson={icState.deleteResponsiblePerson}
+          onSaveHeaderDefaults={icState.saveHeaderDefaults}
         />
       )}
 
       <IncomingControlActModal
         isOpen={actModalOpen}
         editingAct={editingAct}
-        facilities={facilities}
-        defaultFacilityId={selectedFacilityId !== 'ALL' ? selectedFacilityId : facilities[0]?.id}
+        cloneSourceAct={cloneSourceAct}
+        activeFacility={activeFacility}
         lrvCatalog={app.lrvCatalog}
-        libraryDocs={icState.documents}
-        commissions={icState.commissions}
-        onClose={() => setActModalOpen(false)}
-        onSuggestNextNumber={icState.suggestNextNumber}
+        libraryDocuments={objectDocuments}
+        responsiblePersons={icState.responsiblePersons}
+        headerDefaults={icState.headerDefaults}
+        suggestNextNumber={icState.suggestNextNumber}
+        onSaveHeaderDefaults={icState.saveHeaderDefaults}
         onUploadDocument={icState.uploadDocument}
+        onClose={() => {
+          setActModalOpen(false);
+          setEditingAct(null);
+          setCloneSourceAct(null);
+        }}
         onSave={async (draft) => {
           const saved = await icState.saveAct(draft);
           showToast(

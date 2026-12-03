@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   CheckCircle2,
+  Copy,
   Edit3,
   FileText,
   Lock,
@@ -13,6 +14,7 @@ import {
   type IncomingControlAct,
 } from '../../types/incomingControl';
 import type { RecordStatus } from '../../types/welding';
+import { formatDateRu, normalizeInspectionMode } from './incomingControlHelpers';
 
 interface IncomingControlActsTableProps {
   acts: IncomingControlAct[];
@@ -21,6 +23,7 @@ interface IncomingControlActsTableProps {
   canApprove: boolean;
   canUnlock: boolean;
   onEdit: (act: IncomingControlAct) => void;
+  onClone: (act: IncomingControlAct) => void;
   onPrint: (act: IncomingControlAct) => void;
   onPreviewDocs: (act: IncomingControlAct) => void;
   onChangeStatus: (act: IncomingControlAct, target: RecordStatus) => void;
@@ -34,13 +37,6 @@ const STATUS_LABEL: Record<RecordStatus, { text: string; cls: string }> = {
   LOCKED: { text: 'Закрыт', cls: 'text-slate-700' },
 };
 
-function formatDateRu(iso: string): string {
-  if (!iso) return '—';
-  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) return iso;
-  return `${m[3]}.${m[2]}.${m[1]}`;
-}
-
 export const IncomingControlActsTable: React.FC<IncomingControlActsTableProps> = ({
   acts,
   loading,
@@ -48,6 +44,7 @@ export const IncomingControlActsTable: React.FC<IncomingControlActsTableProps> =
   canApprove,
   canUnlock,
   onEdit,
+  onClone,
   onPrint,
   onPreviewDocs,
   onChangeStatus,
@@ -78,9 +75,9 @@ export const IncomingControlActsTable: React.FC<IncomingControlActsTableProps> =
           Акты входного контроля пока не зарегистрированы
         </div>
         <p className="mx-auto mt-1.5 max-w-lg text-sm text-slate-500">
-          Создайте первый акт по Форме № 2.1 или Форме № 3.3, привяжите позиции по кодам ЛРВ и
-          загрузите сканы сертификатов. После проведения партии появятся в базе материалов и паспорте
-          стыка.
+          Создайте первый акт по Форме № 2.1 или Форме № 3.3, укажите материал по коду ЛРВ,
+          сертификаты качества и прикрепите сканы. После проведения партии поступят в базу
+          материалов и паспорт стыка.
         </p>
         {canManage && (
           <button
@@ -102,10 +99,12 @@ export const IncomingControlActsTable: React.FC<IncomingControlActsTableProps> =
           <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
             <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Акт №</th>
             <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Дата</th>
-            <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Форма</th>
-            <th className="px-3.5 py-2.5 font-semibold">Объект и коды ЛРВ</th>
-            <th className="px-3.5 py-2.5 font-semibold">Продукция и сертификаты</th>
-            <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">Позиций</th>
+            <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Форма и осмотр</th>
+            <th className="px-3.5 py-2.5 font-semibold">Код ЛРВ и шифр РД</th>
+            <th className="px-3.5 py-2.5 font-semibold">Материал и сертификаты</th>
+            <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">
+              Сертификатов
+            </th>
             <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Решение и статус</th>
             <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">Действия</th>
           </tr>
@@ -114,61 +113,58 @@ export const IncomingControlActsTable: React.FC<IncomingControlActsTableProps> =
           {acts.map((act) => {
             const st = STATUS_LABEL[act.recordStatus] || STATUS_LABEL.DRAFT;
             const hasRejected = act.items.some((i) => i.verdict === 'rejected');
-            const lrvPreview = act.items
-              .map((i) => i.lrvCode)
-              .filter(Boolean)
-              .slice(0, 3)
-              .join(', ');
-            const extraLrvCount = Math.max(0, act.items.length - 3);
             const firstItem = act.items[0];
+            const rdCode = act.rdCode || firstItem?.rdCode || '';
             const certList = Array.from(
               new Set(act.items.map((i) => i.certificateNumber).filter(Boolean))
             )
               .slice(0, 2)
               .join(', ');
+            const manufacturer = firstItem?.manufacturer || '';
+            const totalDocs = act.documents.length + (act.supportingDocs?.length || 0);
 
             return (
-              <tr
-                key={act.id}
-                className="transition-colors hover:bg-slate-50/80"
-              >
+              <tr key={act.id} className="transition-colors hover:bg-slate-50/80">
                 <td className="px-3.5 py-2.5 font-mono font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                   {act.actNumber}
                 </td>
                 <td className="px-3.5 py-2.5 font-mono text-slate-700 tabular-nums whitespace-nowrap">
                   {formatDateRu(act.actDate)}
                 </td>
-                <td className="px-3.5 py-2.5 text-slate-700 whitespace-nowrap">
-                  {IC_FORM_SHORT_LABELS[act.formType]}
-                </td>
-                <td className="max-w-[240px] px-3.5 py-2.5">
-                  <div className="truncate font-medium text-slate-900" title={act.objectName}>
-                    {act.objectName}
-                  </div>
-                  <div className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
-                    ЛРВ: {lrvPreview || '—'}
-                    {extraLrvCount > 0 ? ` +${extraLrvCount}` : ''}
+                <td className="px-3.5 py-2.5 whitespace-nowrap">
+                  <div className="text-slate-800">{IC_FORM_SHORT_LABELS[act.formType]}</div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">
+                    {normalizeInspectionMode(act.inspectionType)}
                   </div>
                 </td>
-                <td className="max-w-[320px] px-3.5 py-2.5">
+                <td className="max-w-[220px] px-3.5 py-2.5">
+                  <div className="truncate font-mono font-medium text-slate-900">
+                    {firstItem?.lrvCode || '—'}
+                  </div>
+                  <div className="mt-0.5 truncate text-[11px] text-slate-500" title={rdCode}>
+                    {rdCode || '—'}
+                  </div>
+                </td>
+                <td className="max-w-[340px] px-3.5 py-2.5">
                   <div
-                    className="truncate text-slate-800"
+                    className="truncate font-medium text-slate-800"
                     title={firstItem?.productName || ''}
                   >
                     {firstItem?.productName || '—'}
+                    {firstItem?.geometry ? ` · ${firstItem.geometry}` : ''}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                     {certList && <span>Серт. {certList}</span>}
-                    {act.supplierName && (
+                    {manufacturer && (
                       <>
                         {certList && <span aria-hidden="true">·</span>}
-                        <span className="truncate">{act.supplierName}</span>
+                        <span className="truncate">{manufacturer}</span>
                       </>
                     )}
-                    {act.documents.length > 0 && (
+                    {totalDocs > 0 && (
                       <>
-                        <span aria-hidden="true">·</span>
-                        <span className="tabular-nums">Файлов: {act.documents.length}</span>
+                        {(certList || manufacturer) && <span aria-hidden="true">·</span>}
+                        <span className="tabular-nums">Док.: {totalDocs}</span>
                       </>
                     )}
                   </div>
@@ -192,7 +188,7 @@ export const IncomingControlActsTable: React.FC<IncomingControlActsTableProps> =
                       type="button"
                       onClick={() => onPreviewDocs(act)}
                       className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
-                      title="Просмотр сканов и сертификатов"
+                      title="Просмотр прикреплённых сканов"
                     >
                       <FileText className="h-3.5 w-3.5 text-slate-500" />
                       <span className="tabular-nums">{act.documents.length}</span>
@@ -205,6 +201,16 @@ export const IncomingControlActsTable: React.FC<IncomingControlActsTableProps> =
                     >
                       <Printer className="h-3.5 w-3.5" />
                     </button>
+                    {canManage && (
+                      <button
+                        type="button"
+                        onClick={() => onClone(act)}
+                        className="rounded-md border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-[#1e3799]"
+                        title="Создать новый акт на базе этого"
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                     {canManage && act.recordStatus !== 'LOCKED' && (
                       <button
                         type="button"

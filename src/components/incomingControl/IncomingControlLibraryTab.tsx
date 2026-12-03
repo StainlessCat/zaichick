@@ -9,8 +9,7 @@ import type { FacilityObject } from '../../types/welding';
 
 interface IncomingControlLibraryTabProps {
   documents: IncomingControlDocumentMeta[];
-  facilities: FacilityObject[];
-  selectedFacilityId: string;
+  activeFacility: FacilityObject | null;
   canManage: boolean;
   onUpload: (params: {
     file: File;
@@ -46,8 +45,7 @@ function formatSize(bytes: number): string {
 
 export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps> = ({
   documents,
-  facilities,
-  selectedFacilityId,
+  activeFacility,
   canManage,
   onUpload,
   onPreview,
@@ -57,9 +55,6 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
   const [typeFilter, setTypeFilter] = useState<string>('ALL');
   const [showUploadForm, setShowUploadForm] = useState(false);
 
-  const [uploadFacilityId, setUploadFacilityId] = useState(
-    selectedFacilityId !== 'ALL' ? selectedFacilityId : facilities[0]?.id || ''
-  );
   const [docType, setDocType] = useState<IncomingControlDocType>('FACTORY_CERT');
   const [docNumber, setDocNumber] = useState('');
   const [docDate, setDocDate] = useState('');
@@ -70,16 +65,10 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
   const [formError, setFormError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const facilityMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const f of facilities) map.set(f.id, f.shortName || f.name);
-    return map;
-  }, [facilities]);
-
   const filteredDocs = useMemo(() => {
     const q = search.trim().toLowerCase();
     return documents.filter((doc) => {
-      if (selectedFacilityId !== 'ALL' && doc.facilityId !== selectedFacilityId) return false;
+      if (activeFacility && doc.facilityId !== activeFacility.id) return false;
       if (typeFilter !== 'ALL' && doc.docType !== typeFilter) return false;
       if (q) {
         const hay = `${doc.docNumber || ''} ${doc.issuer || ''} ${doc.title || ''} ${
@@ -89,14 +78,13 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
       }
       return true;
     });
-  }, [documents, search, selectedFacilityId, typeFilter]);
+  }, [activeFacility, documents, search, typeFilter]);
 
   const handleSubmitUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
-    const effFacilityId = uploadFacilityId || facilities[0]?.id || '';
-    if (!effFacilityId) {
-      setFormError('Выберите объект строительства');
+    if (!activeFacility) {
+      setFormError('Сначала выберите объект строительства в верхней панели программы.');
       return;
     }
     if (!file) {
@@ -107,7 +95,7 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
     try {
       await onUpload({
         file,
-        facilityId: effFacilityId,
+        facilityId: activeFacility.id,
         scope: 'LIBRARY',
         docType,
         docNumber: docNumber.trim() || undefined,
@@ -139,7 +127,7 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Поиск по номеру, поставщику, файлу…"
+              placeholder="Поиск по номеру, заводу, наименованию, файлу…"
               className="w-64 rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#1e3799] focus:outline-none"
             />
           </div>
@@ -164,7 +152,9 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3799] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#15276e] whitespace-nowrap"
           >
             <FilePlus2 className="h-3.5 w-3.5" />
-            <span>{showUploadForm ? 'Скрыть форму загрузки' : 'Загрузить документ в библиотеку'}</span>
+            <span>
+              {showUploadForm ? 'Скрыть форму загрузки' : 'Загрузить документ в библиотеку'}
+            </span>
           </button>
         )}
       </div>
@@ -178,22 +168,6 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
             Новый переиспользуемый документ объекта
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">
-                Объект строительства
-              </label>
-              <select
-                value={uploadFacilityId}
-                onChange={(e) => setUploadFacilityId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#1e3799] focus:outline-none"
-              >
-                {facilities.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.shortName || f.name}
-                  </option>
-                ))}
-              </select>
-            </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">Тип документа</label>
               <select
@@ -221,7 +195,9 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">Дата документа</label>
+              <label className="mb-1 block text-xs font-medium text-slate-600">
+                Дата документа
+              </label>
               <input
                 type="date"
                 value={docDate}
@@ -241,7 +217,7 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
                 className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:border-[#1e3799] focus:outline-none"
               />
             </div>
-            <div>
+            <div className="md:col-span-2">
               <label className="mb-1 block text-xs font-medium text-slate-600">
                 Краткое наименование
               </label>
@@ -310,10 +286,12 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
                 <th className="px-3.5 py-2.5 font-semibold">Документ и файл</th>
                 <th className="px-3.5 py-2.5 font-semibold">Тип</th>
                 <th className="px-3.5 py-2.5 font-semibold whitespace-nowrap">Номер и дата</th>
-                <th className="px-3.5 py-2.5 font-semibold">Организация / объект</th>
+                <th className="px-3.5 py-2.5 font-semibold">Завод-изготовитель / организация</th>
                 <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">Размер</th>
                 <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">В актах</th>
-                <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">Действия</th>
+                <th className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">
+                  Действия
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -336,9 +314,6 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
                   </td>
                   <td className="max-w-[220px] px-3.5 py-2.5">
                     <div className="truncate text-slate-800">{doc.issuer || '—'}</div>
-                    <div className="truncate text-[11px] text-slate-500">
-                      {facilityMap.get(doc.facilityId) || 'Объект'}
-                    </div>
                   </td>
                   <td className="px-3.5 py-2.5 text-right font-mono text-slate-600 tabular-nums whitespace-nowrap">
                     {formatSize(doc.fileSizeBytes)}

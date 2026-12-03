@@ -27,6 +27,7 @@ from app.models.incoming_control import (
     IncomingControlActItem,
     IncomingControlCommissionTemplate,
     IncomingControlDocument,
+    IncomingControlResponsiblePerson,
 )
 from app.models.joint import WeldJoint
 from app.models.rate_limit import LoginRateLimit
@@ -66,6 +67,7 @@ __all__ = [
     "IncomingControlActItem",
     "IncomingControlCommissionTemplate",
     "IncomingControlDocument",
+    "IncomingControlResponsiblePerson",
     "Inspector",
     "JointKindEnum",
     "JointTypeEnum",

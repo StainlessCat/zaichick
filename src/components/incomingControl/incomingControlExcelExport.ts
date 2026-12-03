@@ -5,6 +5,11 @@ import {
 import { formatDateDDMMYY } from '../../utils/weldingLogic';
 import { buildXlsxBinary } from '../../utils/xlsxBuilder';
 import { triggerBlobDownload } from '../../utils/excel/commonExcel';
+import {
+  formatBatchAndBundle,
+  formatCombinedNtd,
+  normalizeInspectionMode,
+} from './incomingControlHelpers';
 
 const STATUS_RU: Record<string, string> = {
   DRAFT: 'Черновик',
@@ -17,55 +22,64 @@ export function exportIncomingControlJournalToXlsx(acts: IncomingControlAct[]): 
     '№ п/п',
     'Акт ВК №',
     'Дата акта',
+    'Осмотр',
     'Форма бланка',
-    'Объект строительства',
     'Шифр РД',
     'Код ЛРВ',
-    'Наименование продукции по сертификату',
-    'Количество',
+    'Наименование',
+    'Геометрия',
+    '№ Паспорта/Сертификата',
+    'Дата сертификата / паспорта',
     'Ед. изм.',
+    'Количество',
     'Доп. мера',
-    '№ сертификата / паспорта',
-    'Дата сертификата',
     'НТД изготовления',
     'Завод-изготовитель',
-    'Плавка',
-    'Партия / пакет',
     'Заводские номера',
+    'Партия/пакет',
+    'Плавка',
     'Решение комиссии',
-    'Поставщик',
-    'ТТН / договор',
     'Статус акта',
-    'Файлов приложено',
+    'Сопроводительные документы',
+    'Сканов приложено',
   ];
 
   const journalRows: Array<Array<string | number>> = [];
   let rowIndex = 1;
   for (const act of acts) {
+    const supportingSummary = (act.supportingDocs || [])
+      .map((d) =>
+        [d.title, d.number ? `№ ${d.number}` : '', d.date ? `от ${formatDateDDMMYY(d.date)}` : '']
+          .filter(Boolean)
+          .join(' ')
+      )
+      .filter(Boolean)
+      .join('; ');
+
     for (const item of act.items) {
       journalRows.push([
         rowIndex++,
         act.actNumber,
         act.actDate ? formatDateDDMMYY(act.actDate) : '',
+        normalizeInspectionMode(act.inspectionType),
         IC_FORM_SHORT_LABELS[act.formType] || act.formType,
-        act.objectName,
-        item.rdCode || '',
+        act.rdCode || item.rdCode || '',
         item.lrvCode,
         item.productName,
-        Number(item.quantity || 0),
-        item.unit,
-        item.secondaryQtyNote || '',
+        item.geometry || '',
         item.certificateNumber || '',
         item.certificateDate ? formatDateDDMMYY(item.certificateDate) : '',
-        item.manufacturingNtd || '',
+        item.unit,
+        Number(item.quantity || 0),
+        item.secondaryQtyNote || '',
+        formatCombinedNtd(item),
         item.manufacturer || '',
-        item.heatNumber || '',
-        item.batchNumber || '',
         (item.serialNumbers || []).join(', '),
+        formatBatchAndBundle(item),
+        item.heatNumber || '',
         item.verdict === 'rejected' ? 'Не соответствует' : 'Соответствует',
-        act.supplierName || '',
-        act.contractOrWaybill || '',
         STATUS_RU[act.recordStatus] || act.recordStatus,
+        supportingSummary,
         act.documents.length,
       ]);
     }
@@ -74,14 +88,16 @@ export function exportIncomingControlJournalToXlsx(acts: IncomingControlAct[]): 
   const actsSummaryHeaders = [
     'Акт ВК №',
     'Дата акта',
+    'Осмотр',
     'Форма бланка',
-    'Объект строительства',
-    'Вид контроля',
-    'Поставщик',
-    'ТТН / договор',
-    'Коды ОТК',
-    'Позиций',
-    'Приложений',
+    'Шифр РД',
+    'Объединение, трест',
+    'СМУ, СУ, ПМК, КТП',
+    'Участок',
+    'Строительство',
+    'Объект',
+    'Сертификатов',
+    'Документов и сканов',
     'Статус',
     'Оформил',
   ];
@@ -89,14 +105,16 @@ export function exportIncomingControlJournalToXlsx(acts: IncomingControlAct[]): 
   const actsSummaryRows: Array<Array<string | number>> = acts.map((act) => [
     act.actNumber,
     act.actDate ? formatDateDDMMYY(act.actDate) : '',
+    normalizeInspectionMode(act.inspectionType),
     IC_FORM_SHORT_LABELS[act.formType] || act.formType,
-    act.objectName,
-    act.inspectionType,
-    act.supplierName || '',
-    act.contractOrWaybill || '',
-    act.otkCodes || '',
+    act.rdCode || act.items[0]?.rdCode || '',
+    act.orgTrust || '',
+    act.orgSmu || '',
+    act.orgSite || '',
+    act.constructionProject || '',
+    act.constructionObject || act.objectName,
     act.items.length,
-    act.documents.length,
+    act.documents.length + (act.supportingDocs?.length || 0),
     STATUS_RU[act.recordStatus] || act.recordStatus,
     act.createdByName || '',
   ]);
@@ -107,14 +125,14 @@ export function exportIncomingControlJournalToXlsx(acts: IncomingControlAct[]): 
       headers: journalHeaders,
       rows: journalRows,
       columnWidths: [
-        8, 14, 12, 14, 28, 24, 16, 40, 12, 10, 18, 20, 14, 22, 22, 14, 16, 26, 18, 22, 22, 14, 14,
+        8, 12, 12, 14, 14, 22, 16, 38, 16, 20, 14, 10, 12, 16, 26, 24, 24, 18, 16, 18, 14, 30, 14,
       ],
     },
     {
       name: 'Реестр актов ВК',
       headers: actsSummaryHeaders,
       rows: actsSummaryRows,
-      columnWidths: [14, 12, 14, 28, 28, 24, 22, 24, 10, 12, 14, 22],
+      columnWidths: [12, 12, 14, 14, 22, 24, 24, 20, 26, 28, 12, 16, 14, 22],
     },
   ]);
 

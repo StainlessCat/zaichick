@@ -55,8 +55,17 @@ class IncomingControlAct(Base):
     inspection_type: Mapped[str] = mapped_column(
         String(64),
         nullable=False,
-        default="Документарный и визуально-измерительный",
-        server_default="Документарный и визуально-измерительный",
+        default="Сплошной",
+        server_default="Сплошной",
+    )
+    rd_code: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    org_trust: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    org_smu: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    org_site: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    construction_project: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    construction_object: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    supporting_docs: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )
     supplier_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     contract_or_waybill: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -130,12 +139,14 @@ class IncomingControlActItem(Base):
     lrv_code: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     rd_code: Mapped[str] = mapped_column(String(255), nullable=False, default="", index=True)
     product_name: Mapped[str] = mapped_column(String(512), nullable=False)
+    geometry: Mapped[str | None] = mapped_column(String(255), nullable=True)
     quantity: Mapped[float] = mapped_column(Float, nullable=False)
     unit: Mapped[str] = mapped_column(String(32), nullable=False, default="шт")
     secondary_qty_note: Mapped[str | None] = mapped_column(String(128), nullable=True)
     certificate_number: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     certificate_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     manufacturing_ntd: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    manufacturing_ntd_2: Mapped[str | None] = mapped_column(String(255), nullable=True)
     manufacturer: Mapped[str | None] = mapped_column(String(255), nullable=True)
     heat_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
     batch_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -249,6 +260,42 @@ class IncomingControlCommissionTemplate(Base):
     )
     members: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+
+class IncomingControlResponsiblePerson(Base):
+    """Catalog of responsible persons (signatories from various organizations) per facility."""
+
+    __tablename__ = "incoming_control_responsible_persons"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    facility_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("facilities.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    organization: Mapped[str] = mapped_column(String(255), nullable=False)
+    position: Mapped[str] = mapped_column(String(255), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    role_label: Mapped[str] = mapped_column(
+        String(128), nullable=False, default="", server_default=""
     )
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),

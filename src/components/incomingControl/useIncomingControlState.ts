@@ -3,28 +3,30 @@ import { incomingControlApi } from '../../api/incomingControlApi';
 import { useAppContext } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { useOptionalSyncStatus } from '../../context/SyncStatusContext';
-import type {
-  CommissionMember,
-  CommissionTemplate,
-  IncomingControlAct,
-  IncomingControlDocScope,
-  IncomingControlDocType,
-  IncomingControlDocumentMeta,
+import {
+  EMPTY_IC_HEADER_DEFAULTS,
+  type IncomingControlAct,
+  type IncomingControlDocScope,
+  type IncomingControlDocType,
+  type IncomingControlDocumentMeta,
+  type IncomingControlHeaderDefaults,
+  type ResponsiblePerson,
 } from '../../types/incomingControl';
 import type { MaterialBatchAct } from '../../types/materialControl';
 import type { LRVItem, RecordStatus } from '../../types/welding';
 import { calculateMaterialControlBalance } from '../../utils/materialControlLogic';
+import { formatCombinedNtd } from './incomingControlHelpers';
 
 const LS_ACTS_KEY = 'zaychick_ic_acts_v1';
 const LS_DOCS_KEY = 'zaychick_ic_docs_v1';
-const LS_COMMISSIONS_KEY = 'zaychick_ic_commissions_v1';
+const LS_RESPONSIBLE_KEY = 'zaychick_ic_responsible_persons_v2';
+const LS_HEADER_DEFAULTS_KEY = 'zaychick_ic_header_defaults_v2';
 
 function readJsonStorage<T>(key: string, fallback: T): T {
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed as T;
+    return JSON.parse(raw) as T;
   } catch {
     return fallback;
   }
@@ -38,7 +40,10 @@ function writeJsonStorage<T>(key: string, value: T): void {
   }
 }
 
-function suggestNextNumberLocal(acts: IncomingControlAct[], facilityId: string): {
+function suggestNextNumberLocal(
+  acts: IncomingControlAct[],
+  facilityId: string
+): {
   suggestedNumber: string;
   lastNumber?: string;
 } {
@@ -73,6 +78,7 @@ function fileToDataUrl(file: File): Promise<string> {
 
 export function useIncomingControlState(
   canAccess: boolean,
+  activeFacilityId: string | null,
   onUpdateLrvBatches?: (item: LRVItem) => Promise<void> | void
 ) {
   const app = useAppContext();
@@ -86,8 +92,11 @@ export function useIncomingControlState(
   const [documents, setDocuments] = useState<IncomingControlDocumentMeta[]>(() =>
     isServerConnected ? [] : readJsonStorage<IncomingControlDocumentMeta[]>(LS_DOCS_KEY, [])
   );
-  const [commissions, setCommissions] = useState<CommissionTemplate[]>(() =>
-    isServerConnected ? [] : readJsonStorage<CommissionTemplate[]>(LS_COMMISSIONS_KEY, [])
+  const [responsiblePersons, setResponsiblePersons] = useState<ResponsiblePerson[]>(() =>
+    isServerConnected ? [] : readJsonStorage<ResponsiblePerson[]>(LS_RESPONSIBLE_KEY, [])
+  );
+  const [headerDefaults, setHeaderDefaults] = useState<IncomingControlHeaderDefaults>(
+    EMPTY_IC_HEADER_DEFAULTS
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +110,7 @@ export function useIncomingControlState(
         act.commissionMembers?.[0]?.fullName || act.createdByName || undefined;
 
       const itemsByLrvKey = new Map<string, MaterialBatchAct[]>();
+      const confirmedManufacturerByLrv = new Map<string, string>();
       if (shouldPublish) {
         for (const item of act.items) {
           const matchedLrv = app.lrvCatalog.find(
@@ -113,6 +123,9 @@ export function useIncomingControlState(
             .map((v) => v?.trim())
             .filter(Boolean)
             .join(' / ');
+          if (item.manufacturer?.trim()) {
+            confirmedManufacturerByLrv.set(matchedLrv.id, item.manufacturer.trim());
+          }
           const batch: MaterialBatchAct = {
             id: `ic-${item.id}`,
             materialId: matchedLrv.id,
@@ -122,7 +135,7 @@ export function useIncomingControlState(
             actDate: act.actDate,
             certificateNumber: item.certificateNumber,
             certificateDate: item.certificateDate,
-            manufacturingNtd: item.manufacturingNtd,
+            manufacturingNtd: formatCombinedNtd(item),
             heatNumber: heatCombined || undefined,
             batchNumber: item.batchNumber,
             bundleNumber: item.bundleNumber,
@@ -145,7 +158,9 @@ export function useIncomingControlState(
         const currentBatches = lrv.batches || [];
         const hadFromThisAct = currentBatches.some((b) => b.incomingControlActId === act.id);
         const incomingForLrv = itemsByLrvKey.get(lrv.id) || [];
-        if (!hadFromThisAct && incomingForLrv.length === 0) continue;
+        const confirmedMfr = confirmedManufacturerByLrv.get(lrv.id);
+        const mfrChanged = Boolean(confirmedMfr && (lrv.manufacturer || '').trim() !== confirmedMfr);
+        if (!hadFromThisAct && incomingForLrv.length === 0 && !mfrChanged) continue;
 
         const nextBatches = [
           ...currentBatches.filter((b) => b.incomingControlActId !== act.id),
@@ -154,6 +169,7 @@ export function useIncomingControlState(
         const balance = calculateMaterialControlBalance(lrv.specQty, nextBatches);
         const updated: LRVItem = {
           ...lrv,
+          ...(confirmedMfr ? { manufacturer: confirmedMfr } : {}),
           batches: nextBatches,
           controlStatus: balance.controlStatus,
           totalSpecQty: lrv.totalSpecQty ?? lrv.specQty,
@@ -177,20 +193,37 @@ export function useIncomingControlState(
     if (!isServerConnected) {
       setActs(readJsonStorage<IncomingControlAct[]>(LS_ACTS_KEY, []));
       setDocuments(readJsonStorage<IncomingControlDocumentMeta[]>(LS_DOCS_KEY, []));
-      setCommissions(readJsonStorage<CommissionTemplate[]>(LS_COMMISSIONS_KEY, []));
+      setResponsiblePersons(readJsonStorage<ResponsiblePerson[]>(LS_RESPONSIBLE_KEY, []));
+      if (activeFacilityId) {
+        const allDefs = readJsonStorage<Record<string, IncomingControlHeaderDefaults>>(
+          LS_HEADER_DEFAULTS_KEY,
+          {}
+        );
+        setHeaderDefaults(allDefs[activeFacilityId] || EMPTY_IC_HEADER_DEFAULTS);
+      } else {
+        setHeaderDefaults(EMPTY_IC_HEADER_DEFAULTS);
+      }
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const [actsList, docsList, commList] = await Promise.all([
-        incomingControlApi.listActs(),
-        incomingControlApi.listDocuments(),
-        incomingControlApi.listCommissions(),
+      const [actsList, docsList, personsList, defaultsRes] = await Promise.all([
+        incomingControlApi.listActs(activeFacilityId ? { facilityId: activeFacilityId } : undefined),
+        incomingControlApi.listDocuments(
+          activeFacilityId ? { facilityId: activeFacilityId } : undefined
+        ),
+        incomingControlApi.listResponsiblePersons(activeFacilityId || undefined),
+        activeFacilityId
+          ? incomingControlApi
+              .getHeaderDefaults(activeFacilityId)
+              .catch(() => EMPTY_IC_HEADER_DEFAULTS)
+          : Promise.resolve(EMPTY_IC_HEADER_DEFAULTS),
       ]);
       setActs(actsList);
       setDocuments(docsList);
-      setCommissions(commList);
+      setResponsiblePersons(personsList);
+      setHeaderDefaults(defaultsRes);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Не удалось загрузить данные раздела «Входной контроль»'
@@ -198,7 +231,7 @@ export function useIncomingControlState(
     } finally {
       setLoading(false);
     }
-  }, [canAccess, isServerConnected]);
+  }, [activeFacilityId, canAccess, isServerConnected]);
 
   useEffect(() => {
     void reloadAll();
@@ -217,6 +250,25 @@ export function useIncomingControlState(
       }
     },
     [acts, isServerConnected]
+  );
+
+  const saveHeaderDefaults = useCallback(
+    async (facilityId: string, nextDefaults: IncomingControlHeaderDefaults) => {
+      if (!facilityId) return;
+      if (!isServerConnected) {
+        const allDefs = readJsonStorage<Record<string, IncomingControlHeaderDefaults>>(
+          LS_HEADER_DEFAULTS_KEY,
+          {}
+        );
+        allDefs[facilityId] = nextDefaults;
+        writeJsonStorage(LS_HEADER_DEFAULTS_KEY, allDefs);
+        setHeaderDefaults(nextDefaults);
+        return;
+      }
+      const saved = await incomingControlApi.saveHeaderDefaults(facilityId, nextDefaults);
+      setHeaderDefaults(saved);
+    },
+    [isServerConnected]
   );
 
   const saveAct = useCallback(
@@ -288,7 +340,15 @@ export function useIncomingControlState(
       void sync?.onTriggerSync();
       return saved;
     },
-    [acts, auth.currentUser?.fullName, documents, isServerConnected, reloadAll, sync, syncConductedActLocallyToLrv]
+    [
+      acts,
+      auth.currentUser?.fullName,
+      documents,
+      isServerConnected,
+      reloadAll,
+      sync,
+      syncConductedActLocallyToLrv,
+    ]
   );
 
   const changeActStatus = useCallback(
@@ -401,96 +461,100 @@ export function useIncomingControlState(
     [acts, documents, isServerConnected, reloadAll]
   );
 
-  const saveCommission = useCallback(
+  const saveResponsiblePerson = useCallback(
     async (payload: {
       id?: string;
       facilityId: string;
-      name: string;
-      isDefault: boolean;
-      members: CommissionMember[];
+      organization: string;
+      position: string;
+      fullName: string;
+      roleLabel?: string;
     }) => {
       if (!isServerConnected) {
-        let nextList: CommissionTemplate[];
+        let nextList: ResponsiblePerson[];
+        const nowIso = new Date().toISOString();
         if (payload.id) {
-          nextList = commissions.map((c) => {
-            if (c.id === payload.id) {
-              return { ...c, name: payload.name, isDefault: payload.isDefault, members: payload.members };
-            }
-            if (payload.isDefault && c.facilityId === payload.facilityId) {
-              return { ...c, isDefault: false };
-            }
-            return c;
-          });
+          nextList = responsiblePersons.map((p) =>
+            p.id === payload.id
+              ? {
+                  ...p,
+                  organization: payload.organization.trim(),
+                  position: payload.position.trim(),
+                  fullName: payload.fullName.trim(),
+                  roleLabel: (payload.roleLabel || '').trim(),
+                  updatedAt: nowIso,
+                }
+              : p
+          );
         } else {
-          const created: CommissionTemplate = {
-            id: `ic-comm-${Date.now()}`,
+          const created: ResponsiblePerson = {
+            id: `ic-resp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             facilityId: payload.facilityId,
-            name: payload.name,
-            isDefault: payload.isDefault,
-            members: payload.members,
-            createdAt: new Date().toISOString(),
+            organization: payload.organization.trim(),
+            position: payload.position.trim(),
+            fullName: payload.fullName.trim(),
+            roleLabel: (payload.roleLabel || '').trim(),
+            createdAt: nowIso,
+            updatedAt: nowIso,
           };
-          nextList = [
-            created,
-            ...commissions.map((c) =>
-              payload.isDefault && c.facilityId === payload.facilityId
-                ? { ...c, isDefault: false }
-                : c
-            ),
-          ];
+          nextList = [...responsiblePersons, created];
         }
-        setCommissions(nextList);
-        writeJsonStorage(LS_COMMISSIONS_KEY, nextList);
+        setResponsiblePersons(nextList);
+        writeJsonStorage(LS_RESPONSIBLE_KEY, nextList);
         return;
       }
       if (payload.id) {
-        await incomingControlApi.updateCommission(payload.id, {
-          name: payload.name,
-          isDefault: payload.isDefault,
-          members: payload.members,
+        await incomingControlApi.updateResponsiblePerson(payload.id, {
+          organization: payload.organization,
+          position: payload.position,
+          fullName: payload.fullName,
+          roleLabel: payload.roleLabel,
         });
       } else {
-        await incomingControlApi.createCommission({
+        await incomingControlApi.createResponsiblePerson({
           facilityId: payload.facilityId,
-          name: payload.name,
-          isDefault: payload.isDefault,
-          members: payload.members,
+          organization: payload.organization,
+          position: payload.position,
+          fullName: payload.fullName,
+          roleLabel: payload.roleLabel,
         });
       }
       await reloadAll();
     },
-    [commissions, isServerConnected, reloadAll]
+    [isServerConnected, reloadAll, responsiblePersons]
   );
 
-  const deleteCommission = useCallback(
+  const deleteResponsiblePerson = useCallback(
     async (id: string) => {
       if (!isServerConnected) {
-        const nextList = commissions.filter((c) => c.id !== id);
-        setCommissions(nextList);
-        writeJsonStorage(LS_COMMISSIONS_KEY, nextList);
+        const nextList = responsiblePersons.filter((p) => p.id !== id);
+        setResponsiblePersons(nextList);
+        writeJsonStorage(LS_RESPONSIBLE_KEY, nextList);
         return;
       }
-      await incomingControlApi.deleteCommission(id);
+      await incomingControlApi.deleteResponsiblePerson(id);
       await reloadAll();
     },
-    [commissions, isServerConnected, reloadAll]
+    [isServerConnected, reloadAll, responsiblePersons]
   );
 
   return {
     acts,
     documents,
-    commissions,
+    responsiblePersons,
+    headerDefaults,
     loading,
     error,
     isServerConnected,
     reloadAll,
     suggestNextNumber,
+    saveHeaderDefaults,
     saveAct,
     changeActStatus,
     deleteAct,
     uploadDocument,
     deleteDocument,
-    saveCommission,
-    deleteCommission,
+    saveResponsiblePerson,
+    deleteResponsiblePerson,
   };
 }

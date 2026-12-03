@@ -23,6 +23,14 @@ IncomingControlUnit = Literal["шт", "м", "кг", "т", "м³", "м²", "л", 
 IncomingControlItemVerdict = Literal["accepted", "rejected"]
 
 
+class SupportingDocSchema(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default="", max_length=64)
+    title: str = Field(default="", max_length=512)
+    number: str = Field(default="", max_length=128)
+    date: str | None = Field(default=None, max_length=32)
+
+
 class CommissionMemberSchema(BaseModel):
     model_config = ConfigDict(extra="ignore")
     roleLabel: str = Field(default="", max_length=128)
@@ -57,12 +65,14 @@ class IncomingControlActItemIn(BaseModel):
     lrv_code: str = Field(min_length=1, max_length=128)
     rd_code: str = Field(default="", max_length=255)
     product_name: str = Field(min_length=1, max_length=512)
+    geometry: str | None = Field(default=None, max_length=255)
     quantity: float = Field(gt=0.0)
     unit: IncomingControlUnit = "шт"
     secondary_qty_note: str | None = Field(default=None, max_length=128)
     certificate_number: str = Field(default="", max_length=255)
     certificate_date: date | None = None
     manufacturing_ntd: str = Field(default="", max_length=255)
+    manufacturing_ntd_2: str | None = Field(default=None, max_length=255)
     manufacturer: str | None = Field(default=None, max_length=255)
     heat_number: str | None = Field(default=None, max_length=255)
     batch_number: str | None = Field(default=None, max_length=255)
@@ -82,12 +92,14 @@ class IncomingControlActItemOut(BaseModel):
     lrv_code: str
     rd_code: str
     product_name: str
+    geometry: str | None = None
     quantity: float
     unit: str
     secondary_qty_note: str | None = None
     certificate_number: str
     certificate_date: date | None = None
     manufacturing_ntd: str
+    manufacturing_ntd_2: str | None = None
     manufacturer: str | None = None
     heat_number: str | None = None
     batch_number: str | None = None
@@ -105,9 +117,14 @@ class IncomingControlActCreate(BaseModel):
     act_number: str = Field(min_length=1, max_length=128)
     act_date: date
     form_type: IncomingControlFormType = "FORM_2_1"
-    inspection_type: str = Field(
-        default="Документарный и визуально-измерительный", max_length=64
-    )
+    inspection_type: str = Field(default="Сплошной", max_length=64)
+    rd_code: str | None = Field(default=None, max_length=255)
+    org_trust: str | None = Field(default=None, max_length=512)
+    org_smu: str | None = Field(default=None, max_length=512)
+    org_site: str | None = Field(default=None, max_length=512)
+    construction_project: str | None = Field(default=None, max_length=512)
+    construction_object: str | None = Field(default=None, max_length=512)
+    supporting_docs: list[SupportingDocSchema] = Field(default_factory=list)
     supplier_name: str | None = Field(default=None, max_length=255)
     contract_or_waybill: str | None = Field(default=None, max_length=255)
     otk_codes: str | None = Field(default=None, max_length=512)
@@ -128,6 +145,13 @@ class IncomingControlActUpdate(BaseModel):
     act_date: date | None = None
     form_type: IncomingControlFormType | None = None
     inspection_type: str | None = Field(default=None, max_length=64)
+    rd_code: str | None = Field(default=None, max_length=255)
+    org_trust: str | None = Field(default=None, max_length=512)
+    org_smu: str | None = Field(default=None, max_length=512)
+    org_site: str | None = Field(default=None, max_length=512)
+    construction_project: str | None = Field(default=None, max_length=512)
+    construction_object: str | None = Field(default=None, max_length=512)
+    supporting_docs: list[SupportingDocSchema] | None = None
     supplier_name: str | None = Field(default=None, max_length=255)
     contract_or_waybill: str | None = Field(default=None, max_length=255)
     otk_codes: str | None = Field(default=None, max_length=512)
@@ -148,6 +172,13 @@ class IncomingControlActOut(BaseModel):
     act_date: date
     form_type: str
     inspection_type: str
+    rd_code: str | None = None
+    org_trust: str | None = None
+    org_smu: str | None = None
+    org_site: str | None = None
+    construction_project: str | None = None
+    construction_object: str | None = None
+    supporting_docs: list[dict] = Field(default_factory=list)
     supplier_name: str | None = None
     contract_or_waybill: str | None = None
     otk_codes: str | None = None
@@ -208,3 +239,40 @@ class CommissionTemplateOut(BaseModel):
     created_by_id: uuid.UUID | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+class ResponsiblePersonCreate(BaseModel):
+    facility_id: uuid.UUID
+    organization: str = Field(min_length=1, max_length=255)
+    position: str = Field(min_length=1, max_length=255)
+    full_name: str = Field(min_length=1, max_length=255)
+    role_label: str = Field(default="", max_length=128)
+
+
+class ResponsiblePersonUpdate(BaseModel):
+    organization: str | None = Field(default=None, min_length=1, max_length=255)
+    position: str | None = Field(default=None, min_length=1, max_length=255)
+    full_name: str | None = Field(default=None, min_length=1, max_length=255)
+    role_label: str | None = Field(default=None, max_length=128)
+
+
+class ResponsiblePersonOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    facility_id: uuid.UUID
+    organization: str
+    position: str
+    full_name: str
+    role_label: str = ""
+    created_by_id: uuid.UUID | None = None
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
+
+
+class IncomingControlHeaderDefaults(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    org_trust: str = Field(default="", max_length=512)
+    org_smu: str = Field(default="", max_length=512)
+    org_site: str = Field(default="", max_length=512)
+    construction_project: str = Field(default="", max_length=512)
+    construction_object: str = Field(default="", max_length=512)

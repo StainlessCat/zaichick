@@ -167,8 +167,9 @@ async def sync_act_to_lrv_and_welding_materials(
         ):
             referenced_lrv_map[lrv.id] = lrv
 
-    # Group new batch payloads by LRV item id
+    # Group new batch payloads and confirmed manufacturers by LRV item id
     new_batches_by_lrv: dict[uuid.UUID, list[dict]] = {}
+    confirmed_manufacturer_by_lrv: dict[uuid.UUID, str] = {}
     inspector_name = ""
     if act.commission_members:
         first_member = act.commission_members[0]
@@ -183,6 +184,13 @@ async def sync_act_to_lrv_and_welding_materials(
             heat_or_batch = " / ".join(
                 p for p in [item.heat_number, item.batch_number] if p and p.strip()
             )
+            combined_ntd = "; ".join(
+                p.strip()
+                for p in [item.manufacturing_ntd, item.manufacturing_ntd_2]
+                if p and p.strip()
+            )
+            if item.manufacturer and item.manufacturer.strip():
+                confirmed_manufacturer_by_lrv[lrv.id] = item.manufacturer.strip()[:255]
             batch_entry: dict = {
                 "id": f"ic-{item.id}",
                 "materialId": str(lrv.id),
@@ -192,7 +200,7 @@ async def sync_act_to_lrv_and_welding_materials(
                 "actDate": act.act_date.isoformat(),
                 "certificateNumber": item.certificate_number or "",
                 "certificateDate": item.certificate_date.isoformat() if item.certificate_date else None,
-                "manufacturingNtd": item.manufacturing_ntd or "",
+                "manufacturingNtd": combined_ntd,
                 "heatNumber": heat_or_batch or None,
                 "batchNumber": item.batch_number or None,
                 "bundleNumber": item.bundle_number or None,
@@ -216,8 +224,15 @@ async def sync_act_to_lrv_and_welding_materials(
             if not (isinstance(b, dict) and b.get("incomingControlActId") == act_id_str)
         ]
         next_batches = preserved + new_batches_by_lrv.get(lrv_id, [])
+        changed = False
         if next_batches != (lrv.batches or []):
             lrv.batches = next_batches
+            changed = True
+        confirmed_mfr = confirmed_manufacturer_by_lrv.get(lrv_id)
+        if confirmed_mfr and (lrv.manufacturer or "").strip() != confirmed_mfr:
+            lrv.manufacturer = confirmed_mfr
+            changed = True
+        if changed:
             lrv.version += 1
             lrv.updated_at = now
             touched_lrvs.append(lrv)
