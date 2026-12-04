@@ -7,6 +7,7 @@ import type {
   LrvElementCategory,
   LrvMaterialScope,
   LrvUnit,
+  NaksAttestationScopeColumn,
   ProjectLineItem,
   TechCardItem,
   WelderAdmissionSheet,
@@ -586,9 +587,63 @@ export function mapWelderDto(dto: Record<string, unknown>): WelderProfile {
       electrodeCoatingTypes: Array.isArray(rec.electrode_coating_types)
         ? rec.electrode_coating_types.map(String)
         : undefined,
+      weldingMaterialsText: rec.welding_materials_text
+        ? String(rec.welding_materials_text)
+        : undefined,
+      rodAxisPositions: Array.isArray(rec.rod_axis_positions)
+        ? rec.rod_axis_positions.map(String)
+        : undefined,
+      rebarJointTypes: Array.isArray(rec.rebar_joint_types)
+        ? rec.rebar_joint_types.map(String)
+        : undefined,
+      scopeColumns: Array.isArray(rec.scope_columns)
+        ? rec.scope_columns.map((sc): NaksAttestationScopeColumn => {
+            const col = (sc && typeof sc === 'object' ? sc : {}) as Record<string, unknown>;
+            const arr = (a: unknown, b: unknown): string[] | undefined => {
+              const raw = Array.isArray(a) ? a : Array.isArray(b) ? b : null;
+              return raw ? raw.map(String).filter(Boolean) : undefined;
+            };
+            const num = (a: unknown, b: unknown): number | undefined => {
+              const v = a != null ? a : b;
+              return v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : undefined;
+            };
+            return {
+              label: col.label ? String(col.label) : undefined,
+              weldingType: (col.welding_type || col.weldingType)
+                ? (String(col.welding_type || col.weldingType) as WeldingType)
+                : undefined,
+              detailTypes: arr(col.detail_types, col.detailTypes),
+              seamTypes: arr(col.seam_types, col.seamTypes),
+              steelGroups: arr(col.steel_groups, col.steelGroups),
+              electrodeCoatingTypes: arr(col.electrode_coating_types, col.electrodeCoatingTypes),
+              weldingMaterialsText:
+                col.welding_materials_text || col.weldingMaterialsText
+                  ? String(col.welding_materials_text || col.weldingMaterialsText)
+                  : undefined,
+              minWallThicknessMm: num(col.min_wall_thickness_mm, col.minWallThicknessMm),
+              maxWallThicknessMm: num(col.max_wall_thickness_mm, col.maxWallThicknessMm),
+              minDiameterMm: num(col.min_diameter_mm, col.minDiameterMm),
+              maxDiameterMm: num(col.max_diameter_mm, col.maxDiameterMm),
+              isRebarDiameter: Boolean(col.is_rebar_diameter ?? col.isRebarDiameter),
+              weldingPositions: arr(col.welding_positions, col.weldingPositions),
+              jointRootTypes: arr(col.joint_root_types, col.jointRootTypes),
+              rodAxisPositions: arr(col.rod_axis_positions, col.rodAxisPositions),
+              rebarJointTypes: arr(col.rebar_joint_types, col.rebarJointTypes),
+            };
+          })
+        : undefined,
       protocolNumber: rec.protocol_number ? String(rec.protocol_number) : undefined,
       protocolDate: rec.protocol_date ? String(rec.protocol_date) : undefined,
+      protocolKind: rec.protocol_kind ? String(rec.protocol_kind) : undefined,
+      attestationPlace: rec.attestation_place ? String(rec.attestation_place) : undefined,
+      specialPrepCert: rec.special_prep_cert ? String(rec.special_prep_cert) : undefined,
       attestationCenter: rec.attestation_center ? String(rec.attestation_center) : undefined,
+      attestationComplianceNumber: rec.attestation_compliance_number
+        ? String(rec.attestation_compliance_number)
+        : undefined,
+      attestationComplianceExpiryDate: rec.attestation_compliance_expiry_date
+        ? String(rec.attestation_compliance_expiry_date)
+        : undefined,
       naksCheckUrl: rec.naks_check_url ? String(rec.naks_check_url) : undefined,
     };
   });
@@ -713,9 +768,51 @@ export function mapWelderToPayload(
         c.electrodeCoatingTypes && c.electrodeCoatingTypes.length > 0
           ? c.electrodeCoatingTypes
           : null,
+      welding_materials_text: asNullableStr(c.weldingMaterialsText),
+      rod_axis_positions:
+        c.rodAxisPositions && c.rodAxisPositions.length > 0 ? c.rodAxisPositions : null,
+      rebar_joint_types:
+        c.rebarJointTypes && c.rebarJointTypes.length > 0 ? c.rebarJointTypes : null,
+      scope_columns:
+        c.scopeColumns && c.scopeColumns.length > 0
+          ? c.scopeColumns.map((col) => ({
+              label: asNullableStr(col.label),
+              welding_type: col.weldingType || null,
+              detail_types: col.detailTypes && col.detailTypes.length > 0 ? col.detailTypes : null,
+              seam_types: col.seamTypes && col.seamTypes.length > 0 ? col.seamTypes : null,
+              steel_groups: col.steelGroups && col.steelGroups.length > 0 ? col.steelGroups : null,
+              electrode_coating_types:
+                col.electrodeCoatingTypes && col.electrodeCoatingTypes.length > 0
+                  ? col.electrodeCoatingTypes
+                  : null,
+              welding_materials_text: asNullableStr(col.weldingMaterialsText),
+              min_wall_thickness_mm: col.minWallThicknessMm ?? null,
+              max_wall_thickness_mm: col.maxWallThicknessMm ?? null,
+              min_diameter_mm: col.minDiameterMm ?? null,
+              max_diameter_mm: col.maxDiameterMm ?? null,
+              is_rebar_diameter: Boolean(col.isRebarDiameter),
+              welding_positions:
+                col.weldingPositions && col.weldingPositions.length > 0
+                  ? col.weldingPositions
+                  : null,
+              joint_root_types:
+                col.jointRootTypes && col.jointRootTypes.length > 0 ? col.jointRootTypes : null,
+              rod_axis_positions:
+                col.rodAxisPositions && col.rodAxisPositions.length > 0
+                  ? col.rodAxisPositions
+                  : null,
+              rebar_joint_types:
+                col.rebarJointTypes && col.rebarJointTypes.length > 0 ? col.rebarJointTypes : null,
+            }))
+          : null,
       protocol_number: asNullableStr(c.protocolNumber),
       protocol_date: asIsoDateOrNull(c.protocolDate),
+      protocol_kind: asNullableStr(c.protocolKind),
+      attestation_place: asNullableStr(c.attestationPlace),
+      special_prep_cert: asNullableStr(c.specialPrepCert),
       attestation_center: asNullableStr(c.attestationCenter),
+      attestation_compliance_number: asNullableStr(c.attestationComplianceNumber),
+      attestation_compliance_expiry_date: asIsoDateOrNull(c.attestationComplianceExpiryDate),
       naks_check_url: asNullableStr(c.naksCheckUrl),
     })),
   };

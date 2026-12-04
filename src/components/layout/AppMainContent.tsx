@@ -40,6 +40,7 @@ import {
   NO_CONTOUR_FILTER_VALUE,
   type ExecutiveDocsFilterPreset,
 } from '../executiveDocs';
+import { SvokView, type SvokSaveItemPayload } from '../svok';
 import type { useTestCircuitActions } from '../../hooks/useTestCircuitActions';
 import type {
   LineBatchImportSummary,
@@ -174,6 +175,10 @@ export interface AppMainContentProps {
     handleCreateStandaloneObject: (
       objectName: string
     ) => Promise<{ ok: boolean; error?: string } | void>;
+    handleSaveFacilitySvok?: (
+      facilityName: string,
+      items: SvokSaveItemPayload[]
+    ) => Promise<{ ok: boolean; error?: string }>;
     handleSaveWelder: (w: WelderProfile) => Promise<{ ok: boolean; error?: string } | void>;
     handleDeleteWelder: (stamp: string) => Promise<{ ok: boolean; error?: string } | void>;
     handleSaveTechCard: (tc: TechCardItem) => Promise<{ ok: boolean; error?: string } | void>;
@@ -574,6 +579,10 @@ export const AppMainContent: React.FC<AppMainContentProps> = (props) => {
             </p>
           </div>
         ))}
+
+      {activeSection === 'svok' && (
+        <SvokView onSaveFacilitySvok={dirActions.handleSaveFacilitySvok} />
+      )}
 
       {activeSection === 'user_guide' && (
         <WikiView onNavigateSection={setActiveSection} />

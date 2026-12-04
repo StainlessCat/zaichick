@@ -17,8 +17,12 @@ import { resolveLrvItemCategory } from '../utils/pipeCalc';
 import {
   INCOMING_CONTROL_VERDICT_LABELS,
   MATERIAL_CONTROL_STATUS_LABELS,
+  applyNonProjectSubstitution,
   calculateMaterialControlBalance,
+  clearNonProjectSubstitution,
+  resolveEffectiveLrvFields,
 } from '../utils/materialControlLogic';
+import { getFacilitySvokRdEntries, isRdCodeInSvok } from '../utils/svokValidation';
 import { formatInspectorShortName } from '../utils/rbac';
 import { useResizableColumns } from '../utils/useResizableColumns';
 import { MaterialPartialReplaceModal } from './materials/MaterialPartialReplaceModal';
@@ -98,14 +102,12 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
 
   const allRds = useMemo(
     () =>
-      (facilities || []).flatMap((f) =>
-        (f.rdCodes || []).map((r) => ({
-          objectName: f.name,
-          code: r.code,
-          title: r.title,
-        }))
-      ),
-    [facilities]
+      getFacilitySvokRdEntries(rawFacilities, selectedObjectName).map((r) => ({
+        objectName: r.objectName,
+        code: r.code,
+        title: r.title,
+      })),
+    [rawFacilities, selectedObjectName]
   );
 
   const [rdFilter, setRdFilter] = useState<string>(() =>
@@ -143,12 +145,18 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
     editingBatch: MaterialBatchAct | null;
   } | null>(null);
   const [supersedeModalItem, setSupersedeModalItem] = useState<LRVItem | null>(null);
+  const [supersedeModalTab, setSupersedeModalTab] = useState<'substitute' | 'supersede'>('substitute');
   const [docPreviewItem, setDocPreviewItem] = useState<LRVItem | null>(null);
   const [bulkDeleteBlockMessage, setBulkDeleteBlockMessage] = useState<string | null>(null);
   const [confirmDeleteLrvId, setConfirmDeleteLrvId] = useState<string | null>(null);
   const [excelUploadMessage, setExcelUploadMessage] = useState<{
     type: 'success' | 'error';
     text: string;
+  } | null>(null);
+  const [lrvImportValidation, setLrvImportValidation] = useState<{
+    fileName: string;
+    validItems: LRVItem[];
+    invalidItems: LRVItem[];
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -189,15 +197,22 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
     return catalog.filter((item) => {
       if (rdFilter !== 'ALL' && item.rdCode !== rdFilter) return false;
       if (!q) return true;
+      const eff = resolveEffectiveLrvFields(item).effective;
       const inBasic = [
         item.lrvCode,
+        eff.lrvCode,
         item.rdCode,
         item.shortName,
+        eff.shortName,
         item.fullName,
+        eff.fullName,
         item.marking,
         item.material,
+        eff.material,
         item.ntd,
+        eff.ntd,
         item.manufacturer,
+        eff.manufacturer,
         resolveLrvItemCategory(item),
       ]
         .filter(Boolean)
@@ -269,27 +284,36 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
 
   const lrvColumnGetters: Record<string, (item: LRVItem, _idx?: number) => string> = useMemo(
     () => ({
-      lrvCode: (i) => i.lrvCode || '',
+      lrvCode: (i) => resolveEffectiveLrvFields(i).effective.lrvCode || '',
       rdCode: (i) => i.rdCode || '',
-      shortName: (i) => i.shortName || '',
+      shortName: (i) => resolveEffectiveLrvFields(i).effective.shortName || '',
       marking: (i) => i.marking || '',
-      fullName: (i) =>
-        i.fullName || [i.shortName, i.material, i.ntd].filter(Boolean).join(', '),
+      fullName: (i) => {
+        const eff = resolveEffectiveLrvFields(i).effective;
+        return eff.fullName || [eff.shortName, eff.material, eff.ntd].filter(Boolean).join(', ');
+      },
       category: (i) => resolveLrvItemCategory(i),
       pnMpa: (i) => i.pnMpa || '',
       connectionType: (i) => i.connectionType || '',
-      material: (i) => i.material || '',
-      ntd: (i) => i.ntd || '',
-      manufacturer: (i) => i.manufacturer || '',
+      material: (i) => resolveEffectiveLrvFields(i).effective.material || '',
+      ntd: (i) => resolveEffectiveLrvFields(i).effective.ntd || '',
+      manufacturer: (i) => resolveEffectiveLrvFields(i).effective.manufacturer || '',
       sizeSummary: (i) => {
+        const eff = resolveEffectiveLrvFields(i).effective;
         const dn =
           i.dn1 !== undefined ? `DN${i.dn1}${i.dn2 !== undefined ? `/${i.dn2}` : ''}` : '';
-        const d1 = i.diameterMm > 0 ? `Ø${i.diameterMm}×${i.wallThickness}` : '';
+        const d1 = eff.diameterMm > 0 ? `Ø${eff.diameterMm}×${eff.wallThickness}` : '';
         return [dn, d1].filter(Boolean).join(' ');
       },
       dn1: (i) => (i.dn1 !== undefined ? String(i.dn1) : ''),
-      diameterMm: (i) => (i.diameterMm > 0 ? String(i.diameterMm) : ''),
-      wallThickness: (i) => (i.wallThickness > 0 ? String(i.wallThickness) : ''),
+      diameterMm: (i) => {
+        const eff = resolveEffectiveLrvFields(i).effective;
+        return eff.diameterMm > 0 ? String(eff.diameterMm) : '';
+      },
+      wallThickness: (i) => {
+        const eff = resolveEffectiveLrvFields(i).effective;
+        return eff.wallThickness > 0 ? String(eff.wallThickness) : '';
+      },
       dn2: (i) => (i.dn2 !== undefined ? String(i.dn2) : ''),
       diameterMm2: (i) => (i.diameterMm2 !== undefined ? String(i.diameterMm2) : ''),
       wallThickness2: (i) => (i.wallThickness2 !== undefined ? String(i.wallThickness2) : ''),
@@ -438,7 +462,9 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setExcelUploadMessage(null);
+    setLrvImportValidation(null);
     try {
+      const svokCodes = allRds.map((r) => r.code);
       const effectiveDefaultRd =
         rdFilter !== 'ALL' ? rdFilter : allRds[0]?.code || '';
       const defaultObj =
@@ -463,11 +489,25 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
           text: 'Новые позиции для импорта не обнаружены или все коды ЛРВ уже присутствуют в каталоге.',
         });
       } else {
-        onAddLrvItems?.(parsedItems);
-        setExcelUploadMessage({
-          type: 'success',
-          text: `Успешно импортировано позиций ЛРВ: ${parsedItems.length}`,
-        });
+        const validItems = parsedItems.filter((it) => isRdCodeInSvok(it.rdCode, svokCodes));
+        const invalidItems = parsedItems.filter((it) => !isRdCodeInSvok(it.rdCode, svokCodes));
+        if (invalidItems.length > 0) {
+          setLrvImportValidation({
+            fileName: file.name,
+            validItems,
+            invalidItems,
+          });
+          setExcelUploadMessage({
+            type: 'error',
+            text: `Обнаружены строки с шифром РД вне СВОК: ${invalidItems.length} шт. Проверьте таблицу ниже перед загрузкой.`,
+          });
+        } else {
+          onAddLrvItems?.(validItems);
+          setExcelUploadMessage({
+            type: 'success',
+            text: `Успешно импортировано позиций ЛРВ: ${validItems.length}`,
+          });
+        }
       }
     } catch (err) {
       setExcelUploadMessage({
@@ -513,6 +553,7 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
   const handleRequestDeleteOrSupersede = (item: LRVItem) => {
     const linked = getJointsUsingLrvItem(item, joints);
     if (linked.length > 0) {
+      setSupersedeModalTab('supersede');
       setSupersedeModalItem(item);
       setConfirmDeleteLrvId(null);
     } else {
@@ -625,6 +666,75 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
         </div>
       )}
 
+      {lrvImportValidation && (
+        <div className="rounded-xl border-2 border-rose-300 bg-rose-50/70 p-4 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-bold text-rose-900 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>
+                Проверка СВОК для «{lrvImportValidation.fileName}» · Несоответствий:{' '}
+                {lrvImportValidation.invalidItems.length}, корректных:{' '}
+                {lrvImportValidation.validItems.length}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {lrvImportValidation.validItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddLrvItems?.(lrvImportValidation.validItems);
+                    setExcelUploadMessage({
+                      type: 'success',
+                      text: `Импортированы только корректные позиции: ${lrvImportValidation.validItems.length} шт.`,
+                    });
+                    setLrvImportValidation(null);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#1e3799] text-white font-semibold hover:bg-[#15276e] cursor-pointer"
+                >
+                  Импортировать только корректные · {lrvImportValidation.validItems.length}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setLrvImportValidation(null)}
+                className="px-3 py-1.5 rounded-lg border border-rose-300 bg-white text-rose-800 font-semibold hover:bg-rose-100 cursor-pointer"
+              >
+                Отменить
+              </button>
+            </div>
+          </div>
+
+          <div className="max-h-48 overflow-y-auto border border-rose-200 rounded-lg bg-white">
+            <table className="w-full text-[11px] border-collapse">
+              <thead className="bg-rose-100 text-rose-950 sticky top-0">
+                <tr>
+                  <th className="py-1.5 px-2 text-left">Статус СВОК</th>
+                  <th className="py-1.5 px-2 text-left">Код ЛРВ</th>
+                  <th className="py-1.5 px-2 text-left">Шифр РД из файла</th>
+                  <th className="py-1.5 px-2 text-left">Наименование</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-rose-100">
+                {lrvImportValidation.invalidItems.map((it) => (
+                  <tr key={it.id} className="bg-rose-50/70">
+                    <td className="py-1.5 px-2 font-semibold text-rose-800 whitespace-nowrap">
+                      Отсутствует в СВОК
+                    </td>
+                    <td className="py-1.5 px-2 font-mono font-bold text-slate-800">
+                      {it.lrvCode}
+                    </td>
+                    <td className="py-1.5 px-2 font-mono font-bold bg-rose-200 text-rose-950">
+                      {it.rdCode || 'Пусто'}
+                    </td>
+                    <td className="py-1.5 px-2 text-slate-700">{it.shortName}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {bulkDeleteBlockMessage && (
         <div className="px-4 py-2.5 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -683,6 +793,10 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
         }
         onOpenJointsByLrvCode={onOpenJointsByLrvCode}
         onRequestDeleteOrSupersede={handleRequestDeleteOrSupersede}
+        onOpenSubstitute={(item) => {
+          setSupersedeModalTab('substitute');
+          setSupersedeModalItem(item);
+        }}
         onConfirmDeleteSingle={(id) => {
           onDeleteLrvItems?.([id]);
           setConfirmDeleteLrvId(null);
@@ -735,8 +849,15 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
 
       <LrvSupersedeModal
         item={supersedeModalItem}
+        initialTab={supersedeModalTab}
         onClose={() => setSupersedeModalItem(null)}
         onConfirm={handleConfirmSupersede}
+        onApplyNonProjectSubstitution={(target, input) => {
+          onUpdateLrvItem?.(applyNonProjectSubstitution(target, input));
+        }}
+        onClearNonProjectSubstitution={(target) => {
+          onUpdateLrvItem?.(clearNonProjectSubstitution(target));
+        }}
         joints={joints}
       />
 

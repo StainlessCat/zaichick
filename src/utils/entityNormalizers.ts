@@ -96,6 +96,23 @@ export function normalizeWelderProfile(w: Partial<WelderProfile>): WelderProfile
         electrodeCoatingTypes: c.electrodeCoatingTypes
           ? [...c.electrodeCoatingTypes]
           : undefined,
+        rodAxisPositions: c.rodAxisPositions ? [...c.rodAxisPositions] : undefined,
+        rebarJointTypes: c.rebarJointTypes ? [...c.rebarJointTypes] : undefined,
+        scopeColumns: c.scopeColumns
+          ? c.scopeColumns.map((col) => ({
+              ...col,
+              detailTypes: col.detailTypes ? [...col.detailTypes] : undefined,
+              seamTypes: col.seamTypes ? [...col.seamTypes] : undefined,
+              steelGroups: col.steelGroups ? [...col.steelGroups] : undefined,
+              electrodeCoatingTypes: col.electrodeCoatingTypes
+                ? [...col.electrodeCoatingTypes]
+                : undefined,
+              weldingPositions: col.weldingPositions ? [...col.weldingPositions] : undefined,
+              jointRootTypes: col.jointRootTypes ? [...col.jointRootTypes] : undefined,
+              rodAxisPositions: col.rodAxisPositions ? [...col.rodAxisPositions] : undefined,
+              rebarJointTypes: col.rebarJointTypes ? [...col.rebarJointTypes] : undefined,
+            }))
+          : undefined,
       }))
     : [];
   if (certs.length === 0 && w.allowedMethods && w.allowedMethods.length > 0) {

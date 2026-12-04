@@ -189,6 +189,7 @@ export function mapFacilityDto(dto: Record<string, unknown>): FacilityObject {
       return {
         code: String(r.code || ''),
         title: String(r.title || ''),
+        actualRevision: String(r.actual_revision || ''),
         contours: Array.isArray(r.contours) ? r.contours.map(String) : [],
       };
     }),

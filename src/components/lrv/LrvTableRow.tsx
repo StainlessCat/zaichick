@@ -6,12 +6,16 @@ import {
   Edit2,
   Eye,
   FilePlus2,
+  Repeat,
   Trash2,
 } from 'lucide-react';
 import { LRVItem } from '../../types/welding';
 import { MaterialBatchAct } from '../../types/materialControl';
 import { resolveLrvItemCategory } from '../../utils/pipeCalc';
-import { calculateMaterialControlBalance } from '../../utils/materialControlLogic';
+import {
+  calculateMaterialControlBalance,
+  resolveEffectiveLrvFields,
+} from '../../utils/materialControlLogic';
 import {
   MaterialBalanceIndicator,
   MaterialControlBadge,
@@ -41,12 +45,17 @@ export interface LrvTableRowProps {
   onOpenReplaceBatch: (batch: MaterialBatchAct) => void;
   onOpenJointsByLrvCode?: (lrvCode: string, rdCode?: string) => void;
   onRequestDeleteOrSupersede: () => void;
+  onOpenSubstitute?: () => void;
   onConfirmDeleteSingle: () => void;
   onCancelConfirmDelete: () => void;
   onOpenScans?: () => void;
 }
 
-function formatSizeSummary(item: LRVItem): { primary: string; secondary?: string } {
+function formatSizeSummary(
+  item: LRVItem,
+  effDiam: number,
+  effWall: number
+): { primary: string; secondary?: string } {
   const dnPart =
     item.dn1 !== undefined
       ? item.dn2 !== undefined
@@ -54,9 +63,9 @@ function formatSizeSummary(item: LRVItem): { primary: string; secondary?: string
         : `DN${item.dn1}`
       : '';
   const dim1 =
-    item.diameterMm > 0
-      ? `${item.diameterMm}×${Number(item.wallThickness || 0).toFixed(
-          Number.isInteger(item.wallThickness) ? 0 : 1
+    effDiam > 0
+      ? `${effDiam}×${Number(effWall || 0).toFixed(
+          Number.isInteger(effWall) ? 0 : 1
         )}`
       : '';
   const dim2 =
@@ -95,6 +104,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
   onOpenReplaceBatch,
   onOpenJointsByLrvCode,
   onRequestDeleteOrSupersede,
+  onOpenSubstitute,
   onConfirmDeleteSingle,
   onCancelConfirmDelete,
   onOpenScans,
@@ -104,9 +114,12 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
   const balance = calculateMaterialControlBalance(totalSpec, batches);
   const isSuperseded = item.status === 'superseded';
   const category = resolveLrvItemCategory(item);
+  const resolved = resolveEffectiveLrvFields(item);
+  const eff = resolved.effective;
+  const base = resolved.projectBaseline;
   const fullNameText =
-    item.fullName ||
-    [item.shortName, item.material, item.ntd].filter(Boolean).join(', ');
+    eff.fullName ||
+    [eff.shortName, eff.material, eff.ntd].filter(Boolean).join(', ');
 
   const rowBgClass = isSuperseded
     ? 'bg-slate-100/75 text-slate-500'
@@ -138,10 +151,18 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
                 className={`font-mono font-bold text-[11px] truncate ${
                   isSuperseded ? 'line-through text-slate-400' : 'text-[#1e3799]'
                 }`}
-                title={item.lrvCode}
+                title={eff.lrvCode}
               >
-                {item.lrvCode}
+                {eff.lrvCode}
               </span>
+              {resolved.isSubstituted && (
+                <span
+                  className="text-[10px] font-semibold text-amber-700 truncate"
+                  title={`Проектный код ЛРВ: ${base.lrvCode}`}
+                >
+                  Замена · проект: {base.lrvCode}
+                </span>
+              )}
               {batches.length > 0 && (
                 <span className="text-[10px] text-slate-400 tabular-nums">
                   Актов ВК: {batches.length}
@@ -172,12 +193,20 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
           <td
             key={col.key}
             className="px-2.5 py-2.5 border-r border-slate-100"
-            title={item.shortName}
+            title={eff.shortName}
           >
             <div className="font-semibold text-slate-900 leading-snug line-clamp-2">
-              {item.shortName}
+              {eff.shortName}
             </div>
-            {item.replacementNotice?.letterNumber && (
+            {resolved.isSubstituted && (
+              <div
+                className="text-[10px] text-amber-800 mt-0.5 truncate"
+                title={`Проект: ${base.shortName}`}
+              >
+                Непроектная замена · {resolved.notice?.letterNumber || 'согласовано'} · Проект: {base.shortName}
+              </div>
+            )}
+            {!resolved.isSubstituted && item.replacementNotice?.letterNumber && (
               <div className="text-[10px] text-indigo-700 mt-0.5 truncate">
                 Замена по {item.replacementNotice.letterNumber}
               </div>
@@ -247,9 +276,14 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
           <td
             key={col.key}
             className="px-2.5 py-2.5 font-mono text-[11px] font-semibold text-slate-800 border-r border-slate-100 truncate"
-            title={item.material}
+            title={resolved.isSubstituted ? `Проект: ${base.material}` : eff.material}
           >
-            {item.material || <span className="text-slate-300">—</span>}
+            <div>{eff.material || <span className="text-slate-300">—</span>}</div>
+            {resolved.isSubstituted && base.material !== eff.material && (
+              <div className="text-[10px] font-normal text-slate-400 truncate">
+                Проект: {base.material}
+              </div>
+            )}
           </td>
         );
 
@@ -258,9 +292,14 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
           <td
             key={col.key}
             className="px-2.5 py-2.5 text-[11px] text-slate-600 border-r border-slate-100 truncate"
-            title={item.ntd}
+            title={resolved.isSubstituted ? `Проект: ${base.ntd}` : eff.ntd}
           >
-            {item.ntd || <span className="text-slate-300">—</span>}
+            <div>{eff.ntd || <span className="text-slate-300">—</span>}</div>
+            {resolved.isSubstituted && base.ntd !== eff.ntd && (
+              <div className="text-[10px] text-slate-400 truncate">
+                Проект: {base.ntd}
+              </div>
+            )}
           </td>
         );
 
@@ -269,14 +308,14 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
           <td
             key={col.key}
             className="px-2.5 py-2.5 text-[11px] text-slate-600 border-r border-slate-100 truncate"
-            title={item.manufacturer || ''}
+            title={eff.manufacturer || ''}
           >
-            {item.manufacturer || <span className="text-slate-300">—</span>}
+            {eff.manufacturer || <span className="text-slate-300">—</span>}
           </td>
         );
 
       case 'sizeSummary': {
-        const size = formatSizeSummary(item);
+        const size = formatSizeSummary(item, eff.diameterMm, eff.wallThickness);
         return (
           <td
             key={col.key}
@@ -306,7 +345,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
             key={col.key}
             className="px-2 py-2.5 text-center font-mono text-[11px] font-semibold text-slate-800 border-r border-slate-100 tabular-nums"
           >
-            {item.diameterMm > 0 ? item.diameterMm : <span className="text-slate-300">—</span>}
+            {eff.diameterMm > 0 ? eff.diameterMm : <span className="text-slate-300">—</span>}
           </td>
         );
 
@@ -316,8 +355,8 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
             key={col.key}
             className="px-2 py-2.5 text-center font-mono text-[11px] text-slate-700 border-r border-slate-100 tabular-nums"
           >
-            {item.wallThickness > 0 ? (
-              item.wallThickness.toFixed(1)
+            {eff.wallThickness > 0 ? (
+              eff.wallThickness.toFixed(1)
             ) : (
               <span className="text-slate-300">—</span>
             )}
@@ -513,6 +552,21 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
                     className="p-1.5 rounded-md text-slate-500 hover:text-[#1e3799] hover:bg-blue-50 transition-colors cursor-pointer"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                {canEditCatalog && !isSuperseded && onOpenSubstitute && (
+                  <button
+                    type="button"
+                    onClick={onOpenSubstitute}
+                    title="Непроектная замена материала"
+                    className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                      resolved.isSubstituted
+                        ? 'text-amber-700 bg-amber-50 hover:bg-amber-100'
+                        : 'text-slate-500 hover:text-amber-700 hover:bg-amber-50'
+                    }`}
+                  >
+                    <Repeat className="w-3.5 h-3.5" />
                   </button>
                 )}
 

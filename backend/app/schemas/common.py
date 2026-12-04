@@ -56,6 +56,7 @@ class OptimisticConflictOut(BaseModel):
 class FacilityRdCodeIn(BaseModel):
     code: str = Field(min_length=1, max_length=255)
     title: str = Field(default="", max_length=512)
+    actual_revision: str = Field(default="", max_length=128)
     contours: list[str] = Field(default_factory=list)
 
 
@@ -63,6 +64,18 @@ class FacilityRdCodeOut(FacilityRdCodeIn):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     facility_id: uuid.UUID
+
+
+class SvokItemIn(BaseModel):
+    code: str = Field(min_length=1, max_length=255)
+    previous_code: str | None = Field(default=None, max_length=255)
+    title: str = Field(default="", max_length=512)
+    actual_revision: str = Field(default="", max_length=128)
+
+
+class FacilitySvokUpdate(BaseModel):
+    version: int = Field(ge=1)
+    items: list[SvokItemIn] = Field(default_factory=list)
 
 
 class CustomWeatherStationIn(BaseModel):

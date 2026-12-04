@@ -87,6 +87,8 @@ export interface RolePermissions {
   canEditLrvCatalog: boolean;
   canAccessIncomingControlSection: boolean;
   canManageIncomingControl: boolean;
+  canAccessSvok: boolean;
+  canManageSvok: boolean;
   canCreateOrDeleteJoints: boolean;
   canEditPrepAndWeldingFields: boolean;
   canEditNdtFields: boolean;
@@ -427,6 +429,8 @@ export function getUserRolePermissions(
       canEditLrvCatalog: true,
       canAccessIncomingControlSection: true,
       canManageIncomingControl: true,
+      canAccessSvok: true,
+      canManageSvok: true,
       canCreateOrDeleteJoints: true,
       canEditPrepAndWeldingFields: true,
       canEditNdtFields: true,
@@ -460,6 +464,8 @@ export function getUserRolePermissions(
       canEditLrvCatalog: false,
       canAccessIncomingControlSection: isActive && (dept === 'VK' || dept === 'OMTO'),
       canManageIncomingControl: false,
+      canAccessSvok: false,
+      canManageSvok: false,
       canCreateOrDeleteJoints: false,
       canEditPrepAndWeldingFields: false,
       canEditNdtFields: false,
@@ -495,6 +501,8 @@ export function getUserRolePermissions(
       canEditLrvCatalog: isDeptAdmin,
       canAccessIncomingControlSection: true,
       canManageIncomingControl: true,
+      canAccessSvok: false,
+      canManageSvok: false,
       canCreateOrDeleteJoints: false,
       canEditPrepAndWeldingFields: false,
       canEditNdtFields: false,
@@ -529,6 +537,8 @@ export function getUserRolePermissions(
       canEditLrvCatalog: false,
       canAccessIncomingControlSection: false,
       canManageIncomingControl: false,
+      canAccessSvok: false,
+      canManageSvok: false,
       canCreateOrDeleteJoints: false,
       canEditPrepAndWeldingFields: false,
       canEditNdtFields: false,
@@ -563,6 +573,8 @@ export function getUserRolePermissions(
       canEditLrvCatalog: false,
       canAccessIncomingControlSection: false,
       canManageIncomingControl: false,
+      canAccessSvok: false,
+      canManageSvok: false,
       canCreateOrDeleteJoints: false,
       canEditPrepAndWeldingFields: false,
       canEditNdtFields: false,
@@ -597,6 +609,8 @@ export function getUserRolePermissions(
       canEditLrvCatalog: false,
       canAccessIncomingControlSection: false,
       canManageIncomingControl: false,
+      canAccessSvok: false,
+      canManageSvok: false,
       canCreateOrDeleteJoints: false,
       canEditPrepAndWeldingFields: false,
       canEditNdtFields: true,
@@ -631,6 +645,8 @@ export function getUserRolePermissions(
     canEditLrvCatalog: isDeptAdmin,
     canAccessIncomingControlSection: false,
     canManageIncomingControl: false,
+    canAccessSvok: isDeptAdmin,
+    canManageSvok: isDeptAdmin,
     canCreateOrDeleteJoints: true,
     canEditPrepAndWeldingFields: true,
     canEditNdtFields: false,
@@ -638,6 +654,16 @@ export function getUserRolePermissions(
     canForceCloseTestCircuit: isDeptAdmin,
     canViewAuditLogs: isDeptAdmin,
   };
+}
+
+/**
+ * Проверяет доступ к разделу СВОК (только Суперадминистратор или Администратор ПТО).
+ */
+export function canManageSvokSection(
+  user: RbacUserPayload | null | undefined
+): boolean {
+  const perms = getUserRolePermissions(user);
+  return perms.isActive && perms.canAccessSvok && perms.canManageSvok;
 }
 
 /**

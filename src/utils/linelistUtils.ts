@@ -416,7 +416,7 @@ export function parseLrvCatalogRecords(
     const rdCode =
       getField(row, ['шифр рд', 'шифр рабочей документации', 'рд'], 1) ||
       defaultRdCode ||
-      'НОВЫЙ-ШИФР-РД';
+      '';
     const objectName =
       getField(row, ['объект', 'название объекта', 'наименование объекта']) ||
       defaultObjectName ||

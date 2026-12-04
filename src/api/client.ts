@@ -282,16 +282,44 @@ export async function apiDownloadBlob(
   return { blob, filename, headers: res.headers };
 }
 
-export async function apiUploadSpreadsheet(file: File): Promise<Record<string, unknown>[]> {
+export interface ParsedSpreadsheetWorkbook {
+  filename: string;
+  rows: Record<string, unknown>[];
+  sheetNames: string[];
+  sheets: Record<string, Record<string, unknown>[]>;
+}
+
+export async function apiUploadSpreadsheetWorkbook(
+  file: File
+): Promise<ParsedSpreadsheetWorkbook> {
   const form = new FormData();
   form.append('file', file);
   const res = await apiRequest<{
     filename: string;
     rows: Record<string, unknown>[];
     count: number;
+    sheet_names?: string[];
+    sheets?: Record<string, Record<string, unknown>[]>;
   }>('/api/imports/parse-spreadsheet', {
     method: 'POST',
     body: form,
   });
-  return Array.isArray(res?.rows) ? res.rows : [];
+  const rows = Array.isArray(res?.rows) ? res.rows : [];
+  const sheets =
+    res?.sheets && typeof res.sheets === 'object' ? res.sheets : { Лист1: rows };
+  const sheetNames =
+    Array.isArray(res?.sheet_names) && res.sheet_names.length > 0
+      ? res.sheet_names
+      : Object.keys(sheets);
+  return {
+    filename: res?.filename || file.name,
+    rows,
+    sheetNames,
+    sheets,
+  };
+}
+
+export async function apiUploadSpreadsheet(file: File): Promise<Record<string, unknown>[]> {
+  const wb = await apiUploadSpreadsheetWorkbook(file);
+  return wb.rows;
 }

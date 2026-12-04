@@ -12,7 +12,10 @@ import {
   X,
 } from 'lucide-react';
 import { WelderProfile } from '../../types/welding';
-import { parseCsvTextToRows, parseSpreadsheetFile } from '../../utils/excel/commonExcel';
+import {
+  parseCsvTextToRows,
+  parseSpreadsheetWorkbook,
+} from '../../utils/excel/commonExcel';
 import {
   downloadWeldersImportTemplateXlsx,
   exportWeldersToJson,
@@ -20,6 +23,7 @@ import {
   mergeImportedWelder,
   parseWeldersImportJson,
   parseWeldersImportRows,
+  parseWeldersImportWorkbook,
   WelderImportParseResult,
 } from '../../utils/welderImportExport';
 
@@ -27,6 +31,7 @@ export interface WeldersImportExportModalProps {
   isOpen: boolean;
   welders: WelderProfile[];
   canEdit: boolean;
+  contextMode?: 'welders' | 'admission_sheets';
   onSaveWelder: (
     welder: WelderProfile
   ) => Promise<{ ok: boolean; error?: string } | void> | void;
@@ -41,6 +46,7 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
   isOpen,
   welders,
   canEdit,
+  contextMode = 'welders',
   onSaveWelder,
   onClose,
 }) => {
@@ -84,12 +90,16 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
     let create = 0;
     let update = 0;
     let skip = 0;
+    let certsCount = 0;
+    let sheetsCount = 0;
     for (const row of previewRows) {
       if (row.action === 'create') create += 1;
       else if (row.action === 'update') update += 1;
       else skip += 1;
+      certsCount += row.imported.naksCerts?.length || 0;
+      sheetsCount += row.imported.admissionSheets?.length || 0;
     }
-    return { create, update, skip, actionable: create + update };
+    return { create, update, skip, actionable: create + update, certsCount, sheetsCount };
   }, [previewRows]);
 
   if (!isOpen) return null;
@@ -136,8 +146,8 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
         const rows = parseCsvTextToRows(text);
         setParseResult(parseWeldersImportRows(rows));
       } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
-        const rows = await parseSpreadsheetFile(file);
-        setParseResult(parseWeldersImportRows(rows));
+        const workbook = await parseSpreadsheetWorkbook(file);
+        setParseResult(parseWeldersImportWorkbook(workbook, welders));
       } else {
         setParseResult({
           welders: [],
@@ -213,7 +223,11 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
           <div className="flex items-center gap-2.5">
             <FileSpreadsheet className="w-5 h-5 text-sky-300" />
             <div>
-              <h2 className="text-sm font-bold">Импорт и экспорт данных о сварщиках</h2>
+              <h2 className="text-sm font-bold">
+                {contextMode === 'admission_sheets'
+                  ? 'Импорт и экспорт допускных листов КСС и данных НАКС'
+                  : 'Импорт и экспорт данных о сварщиках, НАКС и допускных листах'}
+              </h2>
               <p className="text-[11px] text-sky-200">
                 В справочнике сейчас: {welders.length} записей
               </p>
@@ -238,7 +252,7 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
               <h3 className="text-xs font-bold text-slate-900">Выгрузка справочника</h3>
             </div>
             <p className="text-[11px] text-slate-600">
-              Книга Excel включает три листа: сварщики, удостоверения НАКС и допускные листы КСС. Выгрузка в JSON сохраняет все вложенные допуски и допускные листы для переноса между объектами.
+              Книга Excel включает три листа: сварщики, удостоверения НАКС с разбивкой по колонкам области и допускные листы КСС. Выгрузка в JSON сохраняет все вложенные допуски, протоколы и допускные листы.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -305,7 +319,7 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
               </div>
 
               <p className="text-[11px] text-slate-500">
-                Загрузите файл Excel, CSV или JSON. Несколько строк с одинаковым клеймом в Excel автоматически объединятся в несколько удостоверений НАКС одного сварщика. Существующие допускные листы и сканы при обновлении из Excel сохраняются.
+                Поддерживаются многолистовые книги Excel с удостоверениями НАКС и допускными листами КСС, отдельные таблицы допускных листов, плоские таблицы CSV и файлы JSON. Существующие сканы и допускные листы при дозагрузке сохраняются.
               </p>
 
               <div className="flex flex-wrap items-center gap-2.5">
@@ -377,13 +391,20 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <div className="flex flex-wrap items-center gap-2 font-semibold">
                       <span className="text-slate-700">
-                        Распознано сварщиков: <span className="font-mono text-[#1e3799]">{previewRows.length}</span>
+                        Распознано сварщиков:{' '}
+                        <span className="font-mono text-[#1e3799]">{previewRows.length}</span>
                       </span>
                       <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                         Новых: {summary.create}
                       </span>
                       <span className="px-2 py-0.5 rounded bg-sky-50 text-[#1e3799] border border-sky-200">
                         Обновление: {summary.update}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        НАКС: {summary.certsCount}
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200">
+                        ДЛ КСС: {summary.sheetsCount}
                       </span>
                       {summary.skip > 0 && (
                         <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
@@ -401,7 +422,7 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
                           <th className="py-1.5 px-2.5 font-bold">ФИО</th>
                           <th className="py-1.5 px-2.5 font-bold">Способы</th>
                           <th className="py-1.5 px-2.5 font-bold">НАКС</th>
-                          <th className="py-1.5 px-2.5 font-bold">Мастер</th>
+                          <th className="py-1.5 px-2.5 font-bold">ДЛ КСС</th>
                           <th className="py-1.5 px-2.5 font-bold text-right">Действие</th>
                         </tr>
                       </thead>
@@ -427,8 +448,12 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
                                     .join('; ')
                                 : imported.certNumber || '—'}
                             </td>
-                            <td className="py-1.5 px-2.5 text-slate-600">
-                              {imported.crewForeman || '—'}
+                            <td className="py-1.5 px-2.5 font-mono text-slate-700">
+                              {(imported.admissionSheets || []).length > 0
+                                ? (imported.admissionSheets || [])
+                                    .map((s) => `№${s.number}`)
+                                    .join(', ')
+                                : '—'}
                             </td>
                             <td className="py-1.5 px-2.5 text-right whitespace-nowrap">
                               {action === 'create' && (

@@ -139,7 +139,10 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
 
     setActiveFilter(initialFilter);
     setUploadDocType(initialDocType);
-    setUploadTitle('');
+    const defaultTechTitle = `ТК ${techCard.number}${
+      techCard.revision ? ` · ред. ${techCard.revision}` : ''
+    }`;
+    setUploadTitle(defaultTechTitle);
     setUploadNotes('');
     setSelectedFile(null);
     setErrorMsg('');
@@ -252,20 +255,24 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
       return;
     }
 
+    const fallbackTitle = `ТК ${techCard.number}${
+      techCard.revision ? ` · ред. ${techCard.revision}` : ''
+    }`;
+
     setErrorMsg('');
     setIsUploading(true);
     try {
       const created = await zaychickApi.uploadTechCardDocument(techCard.id, {
         file: selectedFile,
         docType: uploadDocType,
-        title: uploadTitle,
+        title: uploadTitle.trim() || fallbackTitle,
         notes: uploadNotes,
       });
       const nextDocs = [created, ...documents];
       setDocuments(nextDocs);
       onDocumentsChanged?.(techCard.id, nextDocs);
       setSelectedFile(null);
-      setUploadTitle('');
+      setUploadTitle(fallbackTitle);
       setUploadNotes('');
       if (fileInputRef.current) {
         fileInputRef.current.value = '';

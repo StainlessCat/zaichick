@@ -24,6 +24,7 @@ import {
 
 interface LineListImportPanelProps {
   existingLineList: ProjectLineItem[];
+  allowedRdCodes?: string[];
   joints: WeldJoint[];
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   uploadedFileName: string;
@@ -45,6 +46,7 @@ interface LineListImportPanelProps {
 
 export const LineListImportPanel: React.FC<LineListImportPanelProps> = ({
   existingLineList,
+  allowedRdCodes,
   joints,
   fileInputRef,
   uploadedFileName,
@@ -61,8 +63,8 @@ export const LineListImportPanel: React.FC<LineListImportPanelProps> = ({
   onClose,
 }) => {
   const validation = useMemo(
-    () => validateLineListImportPreview(previewItems, existingLineList),
-    [previewItems, existingLineList]
+    () => validateLineListImportPreview(previewItems, existingLineList, allowedRdCodes),
+    [previewItems, existingLineList, allowedRdCodes]
   );
 
   const actionableItems = useMemo(
@@ -226,6 +228,11 @@ export const LineListImportPanel: React.FC<LineListImportPanelProps> = ({
                     Ошибок: {validation.invalidCount}
                   </span>
                 )}
+                {validation.rdMismatchCount > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-rose-200 text-rose-950 border border-rose-400">
+                    Шифр РД не в СВОК: {validation.rdMismatchCount}
+                  </span>
+                )}
               </div>
 
               {validation.duplicateDbCount > 0 && (
@@ -267,6 +274,7 @@ export const LineListImportPanel: React.FC<LineListImportPanelProps> = ({
                 <thead className="sticky top-0 z-10">
                   <tr className="bg-[#1e3799] text-white">
                     <th className="py-1.5 px-2 text-left">Проверка</th>
+                    <th className="py-1.5 px-2 text-left">Шифр РД</th>
                     <th className="py-1.5 px-2 text-left">Линия</th>
                     <th className="py-1.5 px-2 text-left">Наименование</th>
                     <th className="py-1.5 px-2 text-left">Ур. кач. / Кат.</th>
@@ -334,6 +342,20 @@ export const LineListImportPanel: React.FC<LineListImportPanelProps> = ({
                               <span>Ошибка</span>
                             </span>
                           )}
+                        </td>
+                        <td
+                          className={`py-1.5 px-2 font-mono max-w-[160px] truncate ${
+                            row.rdMismatch
+                              ? 'bg-rose-200 text-rose-950 font-bold border-x border-rose-400'
+                              : 'text-slate-700'
+                          }`}
+                          title={
+                            row.rdMismatch
+                              ? `Шифр РД «${it.rdCode || '—'}» отсутствует в СВОК объекта`
+                              : it.rdCode
+                          }
+                        >
+                          {it.rdCode || '—'}
                         </td>
                         <td className="py-1.5 px-2 font-mono font-bold text-[#1e3799]">
                           {it.lineNumber || '—'}

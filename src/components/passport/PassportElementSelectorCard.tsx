@@ -37,6 +37,8 @@ import {
   SmartAutocompleteInput,
   SmartAutocompleteOption,
 } from './SmartAutocompleteInput';
+import { resolveEffectiveLrvFields } from '../../utils/materialControlLogic';
+import { PassportNonProjectBadge } from './PassportNonProjectBadge';
 
 function filterTraceabilityOptions(
   suggestions: TraceabilitySuggestion[],
@@ -76,11 +78,12 @@ function formatCompactMaterialDisplay(
   elemName?: string
 ): string {
   if (selectedLrvItem) {
+    const eff = resolveEffectiveLrvFields(selectedLrvItem).effective;
     const dims = selectedLrvItem.diameterMm2
-      ? `Ø${selectedLrvItem.diameterMm}×${selectedLrvItem.wallThickness} / Ø${selectedLrvItem.diameterMm2}×${selectedLrvItem.wallThickness2 ?? selectedLrvItem.wallThickness}`
-      : `Ø${selectedLrvItem.diameterMm}×${selectedLrvItem.wallThickness}`;
-    const parts = [selectedLrvItem.shortName];
-    if (selectedLrvItem.material) parts.push(`ст. ${selectedLrvItem.material}`);
+      ? `Ø${eff.diameterMm}×${eff.wallThickness} / Ø${selectedLrvItem.diameterMm2}×${selectedLrvItem.wallThickness2 ?? eff.wallThickness}`
+      : `Ø${eff.diameterMm}×${eff.wallThickness}`;
+    const parts = [eff.shortName];
+    if (eff.material) parts.push(`ст. ${eff.material}`);
     parts.push(dims);
     return parts.join(' · ');
   }
@@ -230,21 +233,26 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
 
   const materialOptions = useMemo<SmartAutocompleteOption<LRVItem>[]>(() => {
     return filteredLrvOptions.map((item) => {
+      const resolved = resolveEffectiveLrvFields(item);
+      const eff = resolved.effective;
       const dims = item.diameterMm2
-        ? `Ø${item.diameterMm}×${item.wallThickness} / Ø${item.diameterMm2}×${item.wallThickness2 ?? item.wallThickness}`
-        : `Ø${item.diameterMm}×${item.wallThickness}`;
+        ? `Ø${eff.diameterMm}×${eff.wallThickness} / Ø${item.diameterMm2}×${item.wallThickness2 ?? eff.wallThickness}`
+        : `Ø${eff.diameterMm}×${eff.wallThickness}`;
       const metaParts: string[] = [];
-      if (item.material) metaParts.push(`ст. ${item.material}`);
-      if (item.manufacturer) metaParts.push(item.manufacturer);
-      if (item.ntd) metaParts.push(item.ntd);
-      metaParts.push(`ЛРВ ${item.lrvCode}`);
+      if (eff.material) metaParts.push(`ст. ${eff.material}`);
+      if (eff.manufacturer) metaParts.push(eff.manufacturer);
+      if (eff.ntd) metaParts.push(eff.ntd);
+      metaParts.push(`ЛРВ ${eff.lrvCode}`);
+      if (resolved.isSubstituted) {
+        metaParts.push('непроектная замена');
+      }
       if (item.status === 'superseded' || item.status === 'archived') {
         metaParts.push(`аннулирована · ${item.replacementLetter || 'заменена'}`);
       }
       return {
         key: item.id,
         value: item.lrvCode,
-        label: item.shortName,
+        label: eff.shortName,
         accentLabel: dims,
         meta: metaParts.join(' · '),
         data: item,
@@ -255,16 +263,17 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
   const lrvCodeOptions = useMemo<SmartAutocompleteOption<LRVItem>[]>(() => {
     const matched = searchLrvCodeSuggestions(lrvPoolForCodeSearch, lrvCode || '', 25);
     return matched.map((item) => {
+      const eff = resolveEffectiveLrvFields(item).effective;
       const dims = item.diameterMm2
-        ? `Ø${item.diameterMm}×${item.wallThickness} / Ø${item.diameterMm2}×${item.wallThickness2 ?? item.wallThickness}`
-        : `Ø${item.diameterMm}×${item.wallThickness}`;
-      const metaParts = [item.shortName];
-      if (item.material) metaParts.push(`ст. ${item.material}`);
-      if (item.manufacturer) metaParts.push(item.manufacturer);
+        ? `Ø${eff.diameterMm}×${eff.wallThickness} / Ø${item.diameterMm2}×${item.wallThickness2 ?? eff.wallThickness}`
+        : `Ø${eff.diameterMm}×${eff.wallThickness}`;
+      const metaParts = [eff.shortName];
+      if (eff.material) metaParts.push(`ст. ${eff.material}`);
+      if (eff.manufacturer) metaParts.push(eff.manufacturer);
       return {
         key: item.id,
         value: item.lrvCode,
-        label: item.lrvCode,
+        label: eff.lrvCode,
         accentLabel: dims,
         meta: metaParts.join(' · '),
         data: item,
@@ -633,6 +642,8 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
             </div>
           </div>
         )}
+
+        <PassportNonProjectBadge lrvItem={selectedLrvItem} />
 
         {/* Справочные характеристики элемента из базы ЛРВ */}
         <div className="grid grid-cols-2 gap-2">

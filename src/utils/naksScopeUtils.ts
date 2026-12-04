@@ -29,6 +29,8 @@ export const STANDARD_NAKS_STEEL_GROUPS: readonly string[] = [
   'М03+М01',
   'М04',
   'М05',
+  'М07',
+  'М01+М07',
   'М11',
   'М11+М01',
 ];
@@ -42,7 +44,10 @@ export const NAKS_DETAIL_TYPES: ReadonlyArray<{ code: string; label: string }> =
   { code: 'Т', label: 'Трубы' },
   { code: 'Л', label: 'Листы' },
   { code: 'Л+Т', label: 'Лист и труба' },
-  { code: 'П', label: 'Стержни' },
+  { code: 'С', label: 'Стержни' },
+  { code: 'Л+С', label: 'Лист и стержень' },
+  { code: 'С+С', label: 'Стержень и стержень' },
+  { code: 'П', label: 'Прокат / профили' },
 ];
 
 export const NAKS_JOINT_ROOT_TYPES: ReadonlyArray<{ code: string; label: string }> = [
@@ -51,6 +56,8 @@ export const NAKS_JOINT_ROOT_TYPES: ReadonlyArray<{ code: string; label: string 
   { code: 'ос (оп)', label: 'Односторонний на остающейся подкладке' },
   { code: 'дс (бз)', label: 'Двусторонний без зачистки корня' },
   { code: 'дс (зк)', label: 'Двусторонний с зачисткой корня' },
+  { code: 'ос', label: 'Односторонний шов' },
+  { code: 'дс', label: 'Двусторонний шов' },
 ];
 
 export const NAKS_CERT_WELDING_POSITIONS: ReadonlyArray<{ code: string; label: string }> = [
@@ -227,6 +234,14 @@ export function inferSteelGroupFromGrade(raw: string): string | null {
   ) {
     return 'М11';
   }
+  // Арматурные стали (А500С, А400, А240, 35ГС, 25Г2С) -> М07
+  if (
+    /А500С?|А400С?|А240|А300|А600|35ГС|25Г2С|А-?III|А-?II|А-?I(?=$|[^А-ЯЁA-Z0-9])/.test(
+      upper
+    )
+  ) {
+    return 'М07';
+  }
   // Высокопрочные трубные стали (К52..К70, 10Г2ФБЮ, X60..X80) -> М03
   if (
     /(?:^|[^А-ЯЁA-Z0-9])К(5[2-9]|6\d|7\d)(?=$|[^А-ЯЁA-Z0-9])|10Г2ФБЮ|09Г2ФБ|13Г1С-?У|(?:^|[^А-ЯЁA-Z0-9])Х(5[2-9]|6\d|7\d|8\d)(?=$|[^А-ЯЁA-Z0-9])/.test(
@@ -235,9 +250,9 @@ export function inferSteelGroupFromGrade(raw: string): string | null {
   ) {
     return 'М03';
   }
-  // Углеродистые и низколегированные конструкционные стали (Ст3, 20, 09Г2С, 17Г1С, 13ХФА, 09ГСФ) -> М01
+  // Углеродистые и низколегированные конструкционные стали (Ст3, 20, 09Г2С, 17Г1С, К34..К50) -> М01
   if (
-    /09Г2С|17Г1С|13ХФА|09ГСФ|20А|20ЮЧ|СТ\.?\s*20|СТАЛЬ\s*20|(?:^|[^А-ЯЁA-Z0-9])20(?=$|[^А-ЯЁA-Z0-9])|СТ\.?\s*3|09Г2/.test(
+    /09Г2С|17Г1С|13ХФА|09ГСФ|20А|20ЮЧ|СТ\.?\s*20|СТАЛЬ\s*20|(?:^|[^А-ЯЁA-Z0-9])20(?=$|[^А-ЯЁA-Z0-9])|СТ\.?\s*3|09Г2|(?:^|[^А-ЯЁA-Z0-9])К(3[4-9]|4\d|50)(?=$|[^А-ЯЁA-Z0-9])/.test(
       upper
     )
   ) {
@@ -375,6 +390,13 @@ export function getCertSteelGroups(
   welder?: WelderProfile
 ): string[] {
   const list: string[] = [];
+  if (cert?.scopeColumns && cert.scopeColumns.length > 0) {
+    for (const col of cert.scopeColumns) {
+      for (const g of col.steelGroups || []) {
+        if (g?.trim()) list.push(g.trim());
+      }
+    }
+  }
   if (cert?.materialScopes && cert.materialScopes.length > 0) {
     for (const sc of cert.materialScopes) {
       if (sc.steelGroup?.trim()) list.push(sc.steelGroup.trim());
@@ -414,20 +436,107 @@ export interface ResolvedDiameterThicknessBounds {
   matchedSteelGroupLabel?: string;
 }
 
+function isRebarColumnHint(col: {
+  isRebarDiameter?: boolean;
+  detailTypes?: string[];
+  rodAxisPositions?: string[];
+  rebarJointTypes?: string[];
+}): boolean {
+  if (col.isRebarDiameter) return true;
+  if ((col.rodAxisPositions?.length ?? 0) > 0 || (col.rebarJointTypes?.length ?? 0) > 0) {
+    return true;
+  }
+  const details = (col.detailTypes || []).map((d) => d.trim().toUpperCase()).filter(Boolean);
+  const hasRebar = details.some((d) => ['С', 'Л+С', 'С+С', 'П'].includes(d));
+  const hasPipeOrPlate = details.some((d) => ['Т', 'Л', 'Л+Т'].includes(d));
+  return hasRebar && !hasPipeOrPlate;
+}
+
 /**
  * Определяет эффективные границы диаметра и толщины стенки для конкретного стыка и удостоверения:
- * 1. Если у удостоверения заполнены materialScopes — ищет точное совпадение по группе стали.
- * 2. Для разнородного стыка (напр. М03+М01), если у записи «М03+М01» не заданы собственные Ø/S
- *    (как в реальном удостоверении НАКС, где Ø/S указаны отдельно для М01 и М03),
+ * 1. Если у удостоверения заполнены scopeColumns — ищет совпадающую колонку по группе стали.
+ * 2. Если заполнены materialScopes — ищет точное совпадение по группе стали.
+ * 3. Для разнородного стыка (напр. М03+М01), если у записи «М03+М01» не заданы собственные Ø/S,
  *    берёт наиболее строгие границы (max из min, min из max) среди составляющих групп (М01 и М03).
- * 3. Если materialScopes не заполнены — использует общие поля удостоверения, затем профиля сварщика,
- *    затем текстовый фолбэк из attestationArea.
+ * 4. Если scopeColumns и materialScopes не заполнены — использует общие поля удостоверения,
+ *    затем профиля сварщика, затем текстовый фолбэк из attestationArea.
  */
 export function resolveCertBoundsForSteel(
   cert: WelderNaksCert | undefined,
   welder: WelderProfile | undefined,
   jointSteelKey: string
 ): ResolvedDiameterThicknessBounds {
+  const scopeCols = cert?.scopeColumns || [];
+  if (scopeCols.length > 0) {
+    const colHasOwnBounds = (col?: (typeof scopeCols)[number]) =>
+      Boolean(
+        col &&
+          (col.minDiameterMm != null ||
+            col.maxDiameterMm != null ||
+            col.minWallThicknessMm != null ||
+            col.maxWallThicknessMm != null)
+      );
+
+    const matchingCols = jointSteelKey
+      ? scopeCols.filter(
+          (col) =>
+            (col.steelGroups || []).some((g) => doesSteelGroupMatchAllowed(jointSteelKey, g)) &&
+            colHasOwnBounds(col)
+        )
+      : scopeCols.filter(colHasOwnBounds);
+
+    const preferredCol =
+      matchingCols.find((col) => !isRebarColumnHint(col)) || matchingCols[0];
+
+    if (preferredCol) {
+      return {
+        minDiameterMm: preferredCol.minDiameterMm,
+        maxDiameterMm: preferredCol.maxDiameterMm,
+        minWallThicknessMm: preferredCol.minWallThicknessMm,
+        maxWallThicknessMm: preferredCol.maxWallThicknessMm,
+        matchedSteelGroupLabel:
+          preferredCol.steelGroups?.join(', ') || preferredCol.label || jointSteelKey,
+      };
+    }
+
+    const componentTokens = extractCanonicalSteelGroups(jointSteelKey);
+    if (componentTokens.length >= 2) {
+      const compCols = componentTokens
+        .map((tok) => {
+          const cols = scopeCols.filter(
+            (col) =>
+              (col.steelGroups || []).some((g) => canonicalizeSteelGroupKey(g) === tok) &&
+              colHasOwnBounds(col)
+          );
+          return cols.find((c) => !isRebarColumnHint(c)) || cols[0];
+        })
+        .filter((col): col is NonNullable<typeof col> => Boolean(col));
+
+      if (compCols.length > 0) {
+        const minDs = compCols
+          .map((c) => c.minDiameterMm)
+          .filter((v): v is number => v != null);
+        const maxDs = compCols
+          .map((c) => c.maxDiameterMm)
+          .filter((v): v is number => v != null);
+        const minSs = compCols
+          .map((c) => c.minWallThicknessMm)
+          .filter((v): v is number => v != null);
+        const maxSs = compCols
+          .map((c) => c.maxWallThicknessMm)
+          .filter((v): v is number => v != null);
+
+        return {
+          minDiameterMm: minDs.length > 0 ? Math.max(...minDs) : undefined,
+          maxDiameterMm: maxDs.length > 0 ? Math.min(...maxDs) : undefined,
+          minWallThicknessMm: minSs.length > 0 ? Math.max(...minSs) : undefined,
+          maxWallThicknessMm: maxSs.length > 0 ? Math.min(...maxSs) : undefined,
+          matchedSteelGroupLabel: jointSteelKey,
+        };
+      }
+    }
+  }
+
   const scopes = cert?.materialScopes || [];
   if (scopes.length > 0) {
     const exactScope = jointSteelKey
@@ -691,18 +800,31 @@ export function selectBestWelderNaksCert(
     }
 
     // 5. Вид шва (СШ / УШ), тип покрытия электрода и положение сварки
-    if (reqSeam && cert.seamTypes && cert.seamTypes.length > 0) {
-      const hasSeam = cert.seamTypes.some((s) => s.trim().toUpperCase() === reqSeam);
+    const effectiveSeams =
+      cert.scopeColumns && cert.scopeColumns.length > 0
+        ? cert.scopeColumns.flatMap((col) => col.seamTypes || [])
+        : cert.seamTypes || [];
+    const effectiveCoatings =
+      cert.scopeColumns && cert.scopeColumns.length > 0
+        ? cert.scopeColumns.flatMap((col) => col.electrodeCoatingTypes || [])
+        : cert.electrodeCoatingTypes || [];
+    const effectivePositions =
+      cert.scopeColumns && cert.scopeColumns.length > 0
+        ? cert.scopeColumns.flatMap((col) => col.weldingPositions || [])
+        : cert.weldingPositions || [];
+
+    if (reqSeam && effectiveSeams.length > 0) {
+      const hasSeam = effectiveSeams.some((s) => s.trim().toUpperCase() === reqSeam);
       score += hasSeam ? 10 : -15;
     }
-    if (reqCoating && cert.electrodeCoatingTypes && cert.electrodeCoatingTypes.length > 0) {
-      const hasCoat = cert.electrodeCoatingTypes.some(
+    if (reqCoating && effectiveCoatings.length > 0) {
+      const hasCoat = effectiveCoatings.some(
         (c) => normalizeElectrodeCoatingCode(c) === reqCoating
       );
       score += hasCoat ? 10 : -15;
     }
-    if (reqPos && cert.weldingPositions && cert.weldingPositions.length > 0) {
-      const hasPos = cert.weldingPositions.some((p) => p.trim().toUpperCase() === reqPos);
+    if (reqPos && effectivePositions.length > 0) {
+      const hasPos = effectivePositions.some((p) => p.trim().toUpperCase() === reqPos);
       score += hasPos ? 10 : -15;
     }
 
@@ -765,6 +887,56 @@ export function buildAttestationAreaSummary(certs?: WelderNaksCert[]): string {
       if (c.isGazpromAttested) parts.push('ПАО «Газпром»');
       const opo = formatOpoGroups(c.opoGroups);
       if (opo) parts.push(opo);
+
+      if (c.scopeColumns && c.scopeColumns.length > 0) {
+        const colSummaries = c.scopeColumns
+          .map((col, idx) => {
+            const colParts: string[] = [];
+            if (col.detailTypes && col.detailTypes.length > 0) {
+              colParts.push(col.detailTypes.join('; '));
+            }
+            if (col.steelGroups && col.steelGroups.length > 0) {
+              colParts.push(col.steelGroups.join('; '));
+            }
+            if (col.minWallThicknessMm != null || col.maxWallThicknessMm != null) {
+              colParts.push(
+                col.maxWallThicknessMm == null
+                  ? `S≥${col.minWallThicknessMm}`
+                  : `S${col.minWallThicknessMm ?? 0}–${col.maxWallThicknessMm}`
+              );
+            }
+            if (col.minDiameterMm != null || col.maxDiameterMm != null) {
+              const dPrefix = isRebarColumnHint(col) ? 'Øстерж.' : 'Ø';
+              colParts.push(
+                col.maxDiameterMm == null
+                  ? `${dPrefix}≥${col.minDiameterMm}`
+                  : `${dPrefix}${col.minDiameterMm ?? 0}–${col.maxDiameterMm}`
+              );
+            }
+            if (col.seamTypes && col.seamTypes.length > 0) {
+              colParts.push(col.seamTypes.join(', '));
+            }
+            if (col.weldingPositions && col.weldingPositions.length > 0) {
+              colParts.push(col.weldingPositions.join(', '));
+            }
+            if (col.electrodeCoatingTypes && col.electrodeCoatingTypes.length > 0) {
+              colParts.push(`покр. ${col.electrodeCoatingTypes.join(', ')}`);
+            }
+            if (col.rodAxisPositions && col.rodAxisPositions.length > 0) {
+              colParts.push(`оси ${col.rodAxisPositions.join(', ')}`);
+            }
+            const joined = colParts.join(', ');
+            if (!joined) return '';
+            return c.scopeColumns!.length > 1
+              ? `[Кол.${idx + 1}: ${joined}]`
+              : joined;
+          })
+          .filter(Boolean);
+        if (colSummaries.length > 0) {
+          parts.push(colSummaries.join(' '));
+        }
+        return parts.join(' · ');
+      }
 
       if (c.materialScopes && c.materialScopes.length > 0) {
         const scopesText = c.materialScopes
@@ -835,7 +1007,8 @@ export interface DerivedWelderAttestationParams {
 
 /**
  * Вычисляет сводные параметры аттестации сварщика строго на основе его удостоверений НАКС:
- * способы сварки, группы сталей, общий диапазон Ø и S, реквизиты основного удостоверения и сводку области.
+ * способы сварки, группы сталей, общий диапазон Ø и S (с отделением арматурных стержней),
+ * реквизиты основного удостоверения и сводку области.
  */
 export function deriveWelderAttestationFromCerts(
   certs?: WelderNaksCert[]
@@ -861,9 +1034,13 @@ export function deriveWelderAttestationFromCerts(
   const steelGroups: string[] = [];
   const seenSteelKeys = new Set<string>();
 
-  const minDs: number[] = [];
-  const maxDs: number[] = [];
-  let hasOpenMaxD = false;
+  const pipeMinDs: number[] = [];
+  const pipeMaxDs: number[] = [];
+  let pipeHasOpenMaxD = false;
+
+  const rebarMinDs: number[] = [];
+  const rebarMaxDs: number[] = [];
+  let rebarHasOpenMaxD = false;
 
   const minSs: number[] = [];
   const maxSs: number[] = [];
@@ -879,28 +1056,44 @@ export function deriveWelderAttestationFromCerts(
     }
   };
 
-  const recordBounds = (
-    minD?: number,
-    maxD?: number,
-    minS?: number,
-    maxS?: number
-  ) => {
-    if (minD != null || maxD != null) {
-      if (minD != null) minDs.push(minD);
-      if (maxD != null) maxDs.push(maxD);
-      else if (minD != null) hasOpenMaxD = true;
+  const recordDiameter = (minD?: number, maxD?: number, isRebar = false) => {
+    if (minD == null && maxD == null) return;
+    if (isRebar) {
+      if (minD != null) rebarMinDs.push(minD);
+      if (maxD != null) rebarMaxDs.push(maxD);
+      else if (minD != null) rebarHasOpenMaxD = true;
+    } else {
+      if (minD != null) pipeMinDs.push(minD);
+      if (maxD != null) pipeMaxDs.push(maxD);
+      else if (minD != null) pipeHasOpenMaxD = true;
     }
-    if (minS != null || maxS != null) {
-      if (minS != null) minSs.push(minS);
-      if (maxS != null) maxSs.push(maxS);
-      else if (minS != null) hasOpenMaxS = true;
-    }
+  };
+
+  const recordThickness = (minS?: number, maxS?: number) => {
+    if (minS == null && maxS == null) return;
+    if (minS != null) minSs.push(minS);
+    if (maxS != null) maxSs.push(maxS);
+    else if (minS != null) hasOpenMaxS = true;
   };
 
   for (const cert of certs) {
     if (cert.weldingType && !seenMethods.has(cert.weldingType)) {
       seenMethods.add(cert.weldingType);
       allowedMethods.push(cert.weldingType);
+    }
+
+    if (cert.scopeColumns && cert.scopeColumns.length > 0) {
+      for (const col of cert.scopeColumns) {
+        for (const sg of col.steelGroups || []) {
+          pushSteelGroup(sg);
+        }
+        recordDiameter(col.minDiameterMm, col.maxDiameterMm, isRebarColumnHint(col));
+        recordThickness(col.minWallThicknessMm, col.maxWallThicknessMm);
+      }
+      for (const sg of cert.steelGroups || []) {
+        pushSteelGroup(sg);
+      }
+      continue;
     }
 
     const scopes = (cert.materialScopes || []).filter((s) =>
@@ -913,6 +1106,7 @@ export function deriveWelderAttestationFromCerts(
       pushSteelGroup(sg);
     }
 
+    const certIsRebar = isRebarColumnHint(cert);
     const boundedSingleScopes = scopes.filter((sc) => {
       const clean = sc.steelGroup.trim();
       const isCombined =
@@ -928,20 +1122,12 @@ export function deriveWelderAttestationFromCerts(
 
     if (boundedSingleScopes.length > 0) {
       for (const sc of boundedSingleScopes) {
-        recordBounds(
-          sc.minDiameterMm,
-          sc.maxDiameterMm,
-          sc.minWallThicknessMm,
-          sc.maxWallThicknessMm
-        );
+        recordDiameter(sc.minDiameterMm, sc.maxDiameterMm, certIsRebar);
+        recordThickness(sc.minWallThicknessMm, sc.maxWallThicknessMm);
       }
     } else {
-      recordBounds(
-        cert.minDiameterMm,
-        cert.maxDiameterMm,
-        cert.minWallThicknessMm,
-        cert.maxWallThicknessMm
-      );
+      recordDiameter(cert.minDiameterMm, cert.maxDiameterMm, certIsRebar);
+      recordThickness(cert.minWallThicknessMm, cert.maxWallThicknessMm);
     }
   }
 
@@ -956,14 +1142,19 @@ export function deriveWelderAttestationFromCerts(
     certs.find((c) => c.lastWorkConfirmationDate)?.lastWorkConfirmationDate ||
     undefined;
 
+  const useRebarFallbackD = pipeMinDs.length === 0 && pipeMaxDs.length === 0;
+  const effMinDs = useRebarFallbackD ? rebarMinDs : pipeMinDs;
+  const effMaxDs = useRebarFallbackD ? rebarMaxDs : pipeMaxDs;
+  const effOpenMaxD = useRebarFallbackD ? rebarHasOpenMaxD : pipeHasOpenMaxD;
+
   return {
     allowedMethods,
     steelGroups,
-    minDiameterMm: minDs.length > 0 ? Math.min(...minDs) : undefined,
-    maxDiameterMm: hasOpenMaxD
+    minDiameterMm: effMinDs.length > 0 ? Math.min(...effMinDs) : undefined,
+    maxDiameterMm: effOpenMaxD
       ? undefined
-      : maxDs.length > 0
-        ? Math.max(...maxDs)
+      : effMaxDs.length > 0
+        ? Math.max(...effMaxDs)
         : undefined,
     minWallThicknessMm: minSs.length > 0 ? Math.min(...minSs) : undefined,
     maxWallThicknessMm: hasOpenMaxS

@@ -33,6 +33,7 @@ interface ImportJointsExcelModalProps {
   existingJoints: WeldJoint[];
   defaultObjectName: string;
   defaultRdCode: string;
+  allowedRdCodes?: string[];
   onImportJoints: (jointsToImport: WeldJoint[], sourceFileName: string) => void;
 }
 
@@ -45,6 +46,7 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
   existingJoints,
   defaultObjectName,
   defaultRdCode,
+  allowedRdCodes,
   onImportJoints,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -79,7 +81,8 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
         techCards,
         existingJoints,
         defaultObjectName,
-        defaultRdCode
+        defaultRdCode,
+        allowedRdCodes
       );
       setParseResult(result);
     } catch (err) {
@@ -139,7 +142,8 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
       techCards,
       existingJoints,
       defaultObjectName,
-      defaultRdCode
+      defaultRdCode,
+      allowedRdCodes
     );
     setParseResult(result);
   };
@@ -490,7 +494,18 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
                           <td className="p-2 text-center text-slate-500 font-medium">
                             {row.rowNumber}
                           </td>
-                          <td className="p-2 font-semibold truncate max-w-[140px]" title={row.rdCode}>
+                          <td
+                            className={`p-2 font-semibold truncate max-w-[160px] ${
+                              row.rdMismatch
+                                ? 'bg-rose-200 text-rose-950 font-bold border-x border-rose-400'
+                                : ''
+                            }`}
+                            title={
+                              row.rdMismatch
+                                ? `Шифр РД «${row.rdCode || '—'}» отсутствует в СВОК объекта`
+                                : row.rdCode
+                            }
+                          >
                             {row.rdCode || '—'}
                           </td>
                           <td className="p-2">

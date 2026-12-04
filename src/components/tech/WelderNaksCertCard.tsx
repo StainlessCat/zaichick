@@ -1,20 +1,16 @@
 import React, { useState } from 'react';
 import { Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
-  NaksMaterialScope,
   NaksOpoGroupScope,
   WelderNaksCert,
   WeldingType,
 } from '../../types/welding';
 import {
   checkNaksCertStatus,
-  extractCanonicalSteelGroups,
-  formatNumericBoundRange,
+  checkWorkConfirmationStatus,
   NAKS_OPO_GROUPS,
-  resolveCertBoundsForSteel,
-  STANDARD_NAKS_STEEL_GROUPS,
 } from '../../utils/weldingLogic';
-import { WelderNaksTechScopeEditor } from './WelderNaksTechScopeEditor';
+import { WelderNaksScopeColumnsEditor } from './WelderNaksScopeColumnsEditor';
 import { WelderNaksBlankRequisitesEditor } from './WelderNaksBlankRequisitesEditor';
 
 export interface WelderNaksCertCardProps {
@@ -27,20 +23,11 @@ export interface WelderNaksCertCardProps {
   onRemove: () => void;
 }
 
-const QUICK_STEEL_GROUPS = ['М01', 'М03', 'М03+М01', 'М11', 'М11+М01'];
-
 function parsePointsInput(raw: string): string[] {
   return raw
     .split(/[,;\s]+/)
     .map((p) => p.trim())
     .filter(Boolean);
-}
-
-function isCombinedSteelGroupInput(steelGroup: string): boolean {
-  return (
-    steelGroup.includes('+') ||
-    extractCanonicalSteelGroups(steelGroup).length >= 2
-  );
 }
 
 export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
@@ -57,11 +44,15 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
   const opoPointsListId = React.useId();
 
   const opoGroups = cert.opoGroups || [];
-  const materialScopes = cert.materialScopes || [];
 
   const certExpiryStatus = cert.expiryDate
     ? checkNaksCertStatus(cert.expiryDate)
     : null;
+
+  const workStatus =
+    cert.lastWorkConfirmationDate || cert.issueDate
+      ? checkWorkConfirmationStatus(cert.lastWorkConfirmationDate, cert.issueDate)
+      : null;
 
   const handleAddOpoGroup = () => {
     const code = newOpoGroup.trim().toUpperCase();
@@ -96,66 +87,6 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
       i === gIdx ? { ...g, points: parsePointsInput(raw) } : g
     );
     onChange({ opoGroups: next });
-  };
-
-  const syncSteelGroups = (scopes: NaksMaterialScope[]) => {
-    const derivedGroups = Array.from(
-      new Set(scopes.map((s) => s.steelGroup.trim()).filter(Boolean))
-    );
-    onChange({
-      materialScopes: scopes,
-      steelGroups: derivedGroups.length > 0 ? derivedGroups : undefined,
-    });
-  };
-
-  const handleAddMaterialScope = (presetGroup?: string) => {
-    const steelGroup =
-      presetGroup ||
-      STANDARD_NAKS_STEEL_GROUPS.find(
-        (g) => !materialScopes.some((s) => s.steelGroup === g)
-      ) ||
-      'М01';
-    syncSteelGroups([
-      ...materialScopes,
-      {
-        steelGroup,
-        minWallThicknessMm: undefined,
-        maxWallThicknessMm: undefined,
-        minDiameterMm: undefined,
-        maxDiameterMm: undefined,
-      },
-    ]);
-  };
-
-  const handleUpdateMaterialScope = (
-    sIdx: number,
-    patch: Partial<NaksMaterialScope>
-  ) => {
-    const next = materialScopes.map((s, i) => {
-      if (i !== sIdx) return s;
-      const updated = { ...s, ...patch };
-      if (isCombinedSteelGroupInput(updated.steelGroup)) {
-        return {
-          steelGroup: updated.steelGroup,
-          minWallThicknessMm: undefined,
-          maxWallThicknessMm: undefined,
-          minDiameterMm: undefined,
-          maxDiameterMm: undefined,
-        };
-      }
-      return updated;
-    });
-    syncSteelGroups(next);
-  };
-
-  const handleRemoveMaterialScope = (sIdx: number) => {
-    syncSteelGroups(materialScopes.filter((_, i) => i !== sIdx));
-  };
-
-  const parseNumOrUndefined = (val: string): number | undefined => {
-    if (!val.trim()) return undefined;
-    const parsed = parseFloat(val);
-    return Number.isFinite(parsed) ? parsed : undefined;
   };
 
   return (
@@ -213,8 +144,8 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
         </button>
       </div>
 
-      {/* Основные реквизиты: способ, № удостоверения, даты */}
-      <div className="grid grid-cols-1 sm:grid-cols-[105px_1fr_132px_132px] gap-2 items-end">
+      {/* Основные реквизиты: способ, № удостоверения, даты, отметка о работе */}
+      <div className="grid grid-cols-1 sm:grid-cols-[95px_1fr_126px_126px_138px] gap-2 items-end">
         <div>
           <label className="block text-[10px] text-slate-500 mb-0.5">
             Способ
@@ -241,7 +172,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
             type="text"
             value={cert.certNumber}
             onChange={(e) => onChange({ certNumber: e.target.value })}
-            placeholder="ТОР-5АЦ-I-13883"
+            placeholder="ТОР-5АЦ-I-12642"
             className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
           />
         </div>
@@ -267,7 +198,34 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
             className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
           />
         </div>
+        <div>
+          <label className="block text-[10px] text-slate-500 mb-0.5">
+            Отметка о работе
+          </label>
+          <input
+            type="date"
+            value={cert.lastWorkConfirmationDate || ''}
+            onChange={(e) =>
+              onChange({ lastWorkConfirmationDate: e.target.value })
+            }
+            className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
+          />
+        </div>
       </div>
+
+      {workStatus && workStatus.badgeVariant !== 'unknown' && (
+        <div
+          className={`text-[10px] font-medium px-2 py-1 rounded border ${
+            workStatus.badgeVariant === 'expired'
+              ? 'bg-rose-50 text-rose-700 border-rose-200'
+              : workStatus.badgeVariant === 'expiring'
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          }`}
+        >
+          {workStatus.message}
+        </div>
+      )}
 
       {/* Группы ТУ ОПО */}
       <div className="p-2.5 rounded-md bg-white border border-slate-200 space-y-2">
@@ -299,7 +257,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
                   handleAddOpoGroup();
                 }
               }}
-              placeholder="Пункты: 3, 4"
+              placeholder="Пункты: 1, 2, 3"
               aria-label="Пункты ТУ ОПО"
               className="w-28 px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
             />
@@ -323,7 +281,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
 
         {opoGroups.length === 0 ? (
           <div className="text-[11px] text-slate-400">
-            Добавьте группы ТУ ОПО с удостоверения, например НГДО пп. 3, 4 или ОХНВП п. 16.
+            Добавьте группы ТУ ОПО с удостоверения, например НГДО пп. 4, ОХНВП пп. 16 или СК пп. 1, 2, 3.
           </div>
         ) : (
           <div className="flex flex-wrap gap-1.5">
@@ -342,7 +300,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
                   onChange={(e) => handleUpdateOpoPoints(gIdx, e.target.value)}
                   placeholder="—"
                   aria-label={`Пункты для ${g.group}`}
-                  className="w-16 px-1 py-0.25 bg-white border border-slate-200 rounded font-mono text-[11px]"
+                  className="w-20 px-1 py-0.25 bg-white border border-slate-200 rounded font-mono text-[11px]"
                 />
                 <button
                   type="button"
@@ -358,282 +316,10 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
         )}
       </div>
 
-      {/* Допуски по группам свариваемых сталей: S и Ø отдельно на каждую группу */}
-      <div className="p-2.5 rounded-md bg-white border border-slate-200 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600">
-              Допуски по группам сталей, толщине и диаметру
-            </span>
-            <span className="ml-2 text-[10px] text-slate-400">
-              Пустое поле «до» означает «и выше»
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {QUICK_STEEL_GROUPS.map((sg) => (
-              <button
-                key={sg}
-                type="button"
-                onClick={() => handleAddMaterialScope(sg)}
-                className="px-1.5 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-sky-50 hover:border-sky-300 text-[#1e3799] font-mono text-[10px] font-semibold cursor-pointer"
-                title={`Добавить строку для ${sg}`}
-              >
-                +{sg}
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => handleAddMaterialScope()}
-              className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded border border-sky-300 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[10px] font-semibold cursor-pointer"
-            >
-              <Plus className="w-3 h-3" />
-              <span>Строка</span>
-            </button>
-          </div>
-        </div>
+      {/* Многоколоночная область распространения аттестации (стр. 3 бланка НАКС) */}
+      <WelderNaksScopeColumnsEditor cert={cert} onChange={onChange} />
 
-        {materialScopes.length > 0 ? (
-          <div className="space-y-1.5">
-            <div className="grid grid-cols-[120px_1fr_1fr_1fr_1fr_24px] gap-1.5 text-[10px] text-slate-500 font-medium px-0.5">
-              <span>Группа стали</span>
-              <span>S от, мм</span>
-              <span>S до, мм</span>
-              <span>Ø от, мм</span>
-              <span>Ø до, мм</span>
-              <span />
-            </div>
-            {materialScopes.map((scope, sIdx) => {
-              const componentTokens = extractCanonicalSteelGroups(scope.steelGroup);
-              const isCombined = isCombinedSteelGroupInput(scope.steelGroup);
-              let inheritedBoundsLabel = '';
-              if (isCombined && componentTokens.length >= 2) {
-                const resolved = resolveCertBoundsForSteel(
-                  {
-                    ...cert,
-                    minDiameterMm: undefined,
-                    maxDiameterMm: undefined,
-                    minWallThicknessMm: undefined,
-                    maxWallThicknessMm: undefined,
-                    materialScopes: materialScopes.map((ms) =>
-                      isCombinedSteelGroupInput(ms.steelGroup)
-                        ? { steelGroup: ms.steelGroup }
-                        : ms
-                    ),
-                  },
-                  undefined,
-                  componentTokens.join('+')
-                );
-                const rangeParts: string[] = [];
-                if (
-                  resolved.minWallThicknessMm != null ||
-                  resolved.maxWallThicknessMm != null
-                ) {
-                  rangeParts.push(
-                    `S ${formatNumericBoundRange(
-                      resolved.minWallThicknessMm,
-                      resolved.maxWallThicknessMm
-                    )}`
-                  );
-                }
-                if (
-                  resolved.minDiameterMm != null ||
-                  resolved.maxDiameterMm != null
-                ) {
-                  rangeParts.push(
-                    `Ø ${formatNumericBoundRange(
-                      resolved.minDiameterMm,
-                      resolved.maxDiameterMm
-                    )}`
-                  );
-                }
-                inheritedBoundsLabel = rangeParts.join(' · ');
-              }
-
-              return (
-                <div
-                  key={sIdx}
-                  className="grid grid-cols-[120px_1fr_1fr_1fr_1fr_24px] gap-1.5 items-center"
-                >
-                  <input
-                    type="text"
-                    value={scope.steelGroup}
-                    onChange={(e) =>
-                      handleUpdateMaterialScope(sIdx, {
-                        steelGroup: e.target.value,
-                      })
-                    }
-                    placeholder="М01 / 2(М03)"
-                    aria-label="Группа стали"
-                    className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px] font-semibold text-slate-800"
-                  />
-                  {isCombined ? (
-                    <div className="col-span-4 px-2 py-1 rounded bg-slate-50 border border-dashed border-slate-200 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                      <span>
-                        {componentTokens.length >= 2
-                          ? `Границы S и Ø берутся из групп ${componentTokens.join(' и ')}`
-                          : 'Границы S и Ø берутся из одиночных групп'}
-                      </span>
-                      {inheritedBoundsLabel && (
-                        <span className="font-mono text-[10px] font-semibold text-[#1e3799]">
-                          {inheritedBoundsLabel}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        value={scope.minWallThicknessMm ?? ''}
-                        onChange={(e) =>
-                          handleUpdateMaterialScope(sIdx, {
-                            minWallThicknessMm: parseNumOrUndefined(e.target.value),
-                          })
-                        }
-                        placeholder="3.0"
-                        aria-label="Мин. толщина, мм"
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        value={scope.maxWallThicknessMm ?? ''}
-                        onChange={(e) =>
-                          handleUpdateMaterialScope(sIdx, {
-                            maxWallThicknessMm: parseNumOrUndefined(e.target.value),
-                          })
-                        }
-                        placeholder="и выше"
-                        aria-label="Макс. толщина, мм"
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        value={scope.minDiameterMm ?? ''}
-                        onChange={(e) =>
-                          handleUpdateMaterialScope(sIdx, {
-                            minDiameterMm: parseNumOrUndefined(e.target.value),
-                          })
-                        }
-                        placeholder="28.5"
-                        aria-label="Мин. диаметр, мм"
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                      <input
-                        type="number"
-                        step="any"
-                        min="0"
-                        value={scope.maxDiameterMm ?? ''}
-                        onChange={(e) =>
-                          handleUpdateMaterialScope(sIdx, {
-                            maxDiameterMm: parseNumOrUndefined(e.target.value),
-                          })
-                        }
-                        placeholder="и выше"
-                        aria-label="Макс. диаметр, мм"
-                        className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveMaterialScope(sIdx)}
-                    className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
-                    aria-label={`Удалить допуск ${scope.steelGroup}`}
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          /* Обратная совместимость: общие поля Ø и S, если строки по сталям ещё не разбиты */
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
-                Ø от, мм
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                value={cert.minDiameterMm ?? ''}
-                onChange={(e) =>
-                  onChange({
-                    minDiameterMm: parseNumOrUndefined(e.target.value),
-                  })
-                }
-                placeholder="28.5"
-                className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
-                Ø до, мм
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                value={cert.maxDiameterMm ?? ''}
-                onChange={(e) =>
-                  onChange({
-                    maxDiameterMm: parseNumOrUndefined(e.target.value),
-                  })
-                }
-                placeholder="и выше"
-                className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
-                S от, мм
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                value={cert.minWallThicknessMm ?? ''}
-                onChange={(e) =>
-                  onChange({
-                    minWallThicknessMm: parseNumOrUndefined(e.target.value),
-                  })
-                }
-                placeholder="3.0"
-                className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
-                S до, мм
-              </label>
-              <input
-                type="number"
-                step="any"
-                min="0"
-                value={cert.maxWallThicknessMm ?? ''}
-                onChange={(e) =>
-                  onChange({
-                    maxWallThicknessMm: parseNumOrUndefined(e.target.value),
-                  })
-                }
-                placeholder="и выше"
-                className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Технологические параметры допуска: виды швов, деталей, корня, положения и покрытия электродов */}
-      <WelderNaksTechScopeEditor cert={cert} onChange={onChange} />
-
-      {/* Реквизиты бланка НАКС: протокол и аттестационный центр */}
+      {/* Реквизиты протокола и бланка НАКС */}
       <WelderNaksBlankRequisitesEditor
         cert={cert}
         onChange={onChange}

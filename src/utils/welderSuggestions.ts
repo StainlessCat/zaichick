@@ -124,6 +124,21 @@ export function applyWelderTemplate(
     materialScopes: c.materialScopes
       ? c.materialScopes.map((ms) => ({ ...ms }))
       : undefined,
+    scopeColumns: c.scopeColumns
+      ? c.scopeColumns.map((col) => ({
+          ...col,
+          detailTypes: col.detailTypes ? [...col.detailTypes] : undefined,
+          seamTypes: col.seamTypes ? [...col.seamTypes] : undefined,
+          steelGroups: col.steelGroups ? [...col.steelGroups] : undefined,
+          electrodeCoatingTypes: col.electrodeCoatingTypes
+            ? [...col.electrodeCoatingTypes]
+            : undefined,
+          weldingPositions: col.weldingPositions ? [...col.weldingPositions] : undefined,
+          jointRootTypes: col.jointRootTypes ? [...col.jointRootTypes] : undefined,
+          rodAxisPositions: col.rodAxisPositions ? [...col.rodAxisPositions] : undefined,
+          rebarJointTypes: col.rebarJointTypes ? [...col.rebarJointTypes] : undefined,
+        }))
+      : undefined,
     seamTypes: c.seamTypes ? [...c.seamTypes] : undefined,
     detailTypes: c.detailTypes ? [...c.detailTypes] : undefined,
     jointRootTypes: c.jointRootTypes ? [...c.jointRootTypes] : undefined,
@@ -131,9 +146,17 @@ export function applyWelderTemplate(
     electrodeCoatingTypes: c.electrodeCoatingTypes
       ? [...c.electrodeCoatingTypes]
       : undefined,
+    weldingMaterialsText: c.weldingMaterialsText || undefined,
+    rodAxisPositions: c.rodAxisPositions ? [...c.rodAxisPositions] : undefined,
+    rebarJointTypes: c.rebarJointTypes ? [...c.rebarJointTypes] : undefined,
     protocolNumber: '',
     protocolDate: '',
+    protocolKind: c.protocolKind || undefined,
+    attestationPlace: c.attestationPlace || undefined,
+    specialPrepCert: undefined,
     attestationCenter: c.attestationCenter || '',
+    attestationComplianceNumber: c.attestationComplianceNumber || undefined,
+    attestationComplianceExpiryDate: c.attestationComplianceExpiryDate || undefined,
   }));
 
   const nextCerts = clonedCerts.length > 0 ? clonedCerts : currentForm.naksCerts || [];

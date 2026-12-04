@@ -100,8 +100,19 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
     }
     setActiveFilter(initialFilter);
     setUploadDocType(initialDocType);
-    setUploadDocRef(initialDocumentRef);
-    setUploadTitle('');
+    const defaultRef =
+      initialDocumentRef ||
+      (initialDocType === 'NAKS_CERT'
+        ? welder.naksCerts?.[0]?.certNumber || welder.certNumber || ''
+        : initialDocType === 'ADMISSION_SHEET'
+          ? welder.admissionSheets?.[0]?.number || welder.admissionSheetNumber || ''
+          : '');
+    setUploadDocRef(defaultRef);
+    setUploadTitle(
+      defaultRef
+        ? `${WELDER_DOC_TYPE_LABELS[initialDocType]} № ${defaultRef}`
+        : ''
+    );
     setUploadNotes('');
     setSelectedFile(null);
     setErrorMsg('');
@@ -247,21 +258,31 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
       return;
     }
 
+    const finalTitle =
+      uploadTitle.trim() ||
+      (uploadDocRef.trim()
+        ? `${WELDER_DOC_TYPE_LABELS[uploadDocType]} № ${uploadDocRef.trim()}`
+        : WELDER_DOC_TYPE_LABELS[uploadDocType]);
+
     setErrorMsg('');
     setIsUploading(true);
     try {
       const created = await zaychickApi.uploadWelderDocument(welder.id, {
         file: selectedFile,
         docType: uploadDocType,
-        documentRef: uploadDocRef,
-        title: uploadTitle,
+        documentRef: uploadDocRef.trim(),
+        title: finalTitle,
         notes: uploadNotes,
       });
       const nextDocs = [created, ...documents];
       setDocuments(nextDocs);
       onDocumentsChanged?.(welder.id, nextDocs);
       setSelectedFile(null);
-      setUploadTitle('');
+      setUploadTitle(
+        uploadDocRef.trim()
+          ? `${WELDER_DOC_TYPE_LABELS[uploadDocType]} № ${uploadDocRef.trim()}`
+          : ''
+      );
       setUploadNotes('');
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -413,7 +434,20 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
                           onChange={(e) => {
                             const nextType = e.target.value as WelderDocumentType;
                             setUploadDocType(nextType);
-                            setUploadDocRef('');
+                            const nextRef =
+                              nextType === 'NAKS_CERT'
+                                ? welder.naksCerts?.[0]?.certNumber || welder.certNumber || ''
+                                : nextType === 'ADMISSION_SHEET'
+                                  ? welder.admissionSheets?.[0]?.number ||
+                                    welder.admissionSheetNumber ||
+                                    ''
+                                  : '';
+                            setUploadDocRef(nextRef);
+                            setUploadTitle(
+                              nextRef
+                                ? `${WELDER_DOC_TYPE_LABELS[nextType]} № ${nextRef}`
+                                : ''
+                            );
                           }}
                           className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-[11px]"
                         >

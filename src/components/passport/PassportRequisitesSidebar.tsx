@@ -332,13 +332,13 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
 
           <div>
             <label className="block text-[11px] font-medium text-slate-600 mb-1">
-              Шифр РД (из лайнлиста)
+              Шифр РД
             </label>
             {currentFacility.rdCodes.length > 0 && facilities.length > 0 ? (
               <select
                 value={form.rdCode}
                 onChange={(e) => handleRdCodeChangeInCreate(e.target.value)}
-                aria-label="Шифр РД (из лайнлиста)"
+                aria-label="Шифр РД"
                 className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-[11px] font-mono"
               >
                 {currentFacility.rdCodes.map((r) => (
@@ -348,23 +348,9 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
                 ))}
               </select>
             ) : (
-              <input
-                type="text"
-                value={form.rdCode}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    rdCode: e.target.value,
-                    uniqueLineId: buildUniqueLineId(
-                      e.target.value,
-                      prev.lineNumber
-                    ),
-                  }))
-                }
-                aria-label="Шифр РД"
-                placeholder="Введите шифр РД..."
-                className="w-full px-2.5 py-1.5 bg-white border border-[#1e3799] rounded text-[11px] font-mono"
-              />
+              <div className="px-2.5 py-1.5 bg-amber-50 border border-amber-300 rounded text-[11px] font-semibold text-amber-900">
+                Добавьте шифры РД в разделе СВОК
+              </div>
             )}
           </div>
 

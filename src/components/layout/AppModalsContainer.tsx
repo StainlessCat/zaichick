@@ -36,6 +36,7 @@ import { EMPTY_FACILITY_FALLBACK } from '../../hooks';
 import { FACILITY_LOCATION_PRESETS } from '../../data/seedData';
 import type { FacilityGeoOverride } from '../../hooks/useServerSync';
 import { useAuth, useAppContext, useSyncStatus } from '../../context';
+import { getFacilitySvokCodeList } from '../../utils/svokValidation';
 
 export interface AppModalsContainerProps {
   // Column Templates Modal
@@ -353,6 +354,7 @@ export const AppModalsContainer: React.FC<AppModalsContainerProps> = (props) => 
               EMPTY_FACILITY_FALLBACK.rdCodes[0].code
             : selectedRdCode
         }
+        allowedRdCodes={getFacilitySvokCodeList(derivedFacilities, selectedObjectName)}
         onImportJoints={onImportJoints}
       />
 

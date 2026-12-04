@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { WelderAdmissionSheet, WelderProfile } from '../types/welding';
 import { buildAdmissionSheetXlsxBinary } from './excel/admissionSheetExcel';
 import {
+  buildWeldersTemplateWorkbookXlsxBinary,
+  buildWeldersWorkbookSheets,
   mergeImportedWelder,
   normalizeImportDateToIso,
   parseWeldersImportJson,
   parseWeldersImportRows,
+  parseWeldersImportWorkbook,
 } from './welderImportExport';
+import { syncCertFlatFieldsFromScopeColumns } from './naksScopeColumns';
 import {
   applyAdmissionSheetTemplate,
   applyWelderTemplate,
@@ -278,5 +282,143 @@ describe('admissionSheetExcel', () => {
     expect(decoded).toContain('4 Область распространения КСС');
     expect(decoded).toContain('Б.И. Небогатов');
     expect(decoded).toContain('mergeCells');
+  });
+
+  it('round-trips multi-sheet NAKS scopeColumns and full Admission Sheets through workbook builder & parser', () => {
+    const richCert = syncCertFlatFieldsFromScopeColumns(
+      {
+        weldingType: 'РД',
+        certNumber: 'ТОР-5АЦ-I-12642',
+        issueDate: '2024-11-10',
+        expiryDate: '2026-11-10',
+        isGazpromAttested: false,
+        opoGroups: [
+          { group: 'НГДО', points: ['4'] },
+          { group: 'СК', points: ['1', '2', '3'] },
+        ],
+        protocolNumber: 'ТОР-5АЦ-I-22889',
+        protocolDate: '2024-11-10',
+        protocolKind: 'Периодическая',
+        attestationPlace: 'ТОР-5АЦ, 8АП',
+        specialPrepCert: 'ТОР-1ЦСП-I-22889 от 04.11.2024 г.',
+        attestationCenter: 'ООО АЦ «НАКС-Хабаровск»',
+        attestationComplianceNumber: 'АС-САСв-133',
+        attestationComplianceExpiryDate: '2026-10-11',
+        naksCheckUrl: 'https://naks.ru/check/',
+      },
+      [
+        {
+          label: 'Трубы и листы',
+          weldingType: 'РД',
+          detailTypes: ['Л+Т', 'Т', 'Л'],
+          seamTypes: ['СШ', 'УШ'],
+          steelGroups: ['М01'],
+          electrodeCoatingTypes: ['Б', 'А', 'Р'],
+          minWallThicknessMm: 3,
+          maxWallThicknessMm: 24,
+          minDiameterMm: 28.5,
+          isRebarDiameter: false,
+          weldingPositions: ['В1', 'Н45'],
+          jointRootTypes: ['ос (бп)', 'дс (зк)'],
+        },
+        {
+          label: 'Арматура и СК',
+          weldingType: 'РД',
+          detailTypes: ['Л+С', 'С'],
+          seamTypes: ['СШ', 'УШ'],
+          steelGroups: ['М07', 'М01+М07'],
+          weldingMaterialsText: 'Сварочные материалы для групп 1(М01), (М07)',
+          minWallThicknessMm: 4,
+          minDiameterMm: 8,
+          maxDiameterMm: 40,
+          isRebarDiameter: true,
+          weldingPositions: ['В1', 'Г'],
+          jointRootTypes: ['ос', 'дс'],
+          rodAxisPositions: ['В', 'Г'],
+          rebarJointTypes: ['С21-Рн', 'С23-Рэ'],
+        },
+      ]
+    );
+
+    const richWelder: WelderProfile = {
+      ...SAMPLE_WELDER,
+      stamp: '8S4R',
+      fullName: 'Аршевский Сергей Владимирович',
+      naksCerts: [richCert],
+      admissionSheets: [SAMPLE_SHEET],
+    };
+
+    const sheets = buildWeldersWorkbookSheets([richWelder]);
+    expect(sheets.map((s) => s.name)).toEqual([
+      'Сварщики',
+      'Удостоверения НАКС',
+      'Допускные листы КСС',
+    ]);
+
+    const workbookObj = {
+      sheetNames: sheets.map((s) => s.name),
+      sheets: Object.fromEntries(
+        sheets.map((s) => [
+          s.name,
+          s.rows.map((row) =>
+            Object.fromEntries(s.headers.map((h, i) => [h, row[i] ?? '']))
+          ),
+        ])
+      ),
+      rows: [],
+    };
+
+    const parsed = parseWeldersImportWorkbook(workbookObj);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.welders).toHaveLength(1);
+
+    const imported = parsed.welders[0];
+    expect(imported.stamp).toBe('8S4R');
+    expect(imported.naksCerts).toHaveLength(1);
+    expect(imported.naksCerts?.[0].scopeColumns).toHaveLength(2);
+    expect(imported.naksCerts?.[0].scopeColumns?.[1].isRebarDiameter).toBe(true);
+    expect(imported.naksCerts?.[0].scopeColumns?.[1].rebarJointTypes).toEqual(['С21-Рн', 'С23-Рэ']);
+    expect(imported.naksCerts?.[0].protocolKind).toBe('Периодическая');
+    expect(imported.naksCerts?.[0].naksCheckUrl).toBe('https://naks.ru/check/');
+
+    expect(imported.admissionSheets).toHaveLength(1);
+    const dl = imported.admissionSheets![0];
+    expect(dl.number).toBe('А-11');
+    expect(dl.controlResults).toHaveLength(2);
+    expect(dl.controlResults[0].rkResult).toBe('удовлетворительно, № ДС-13 от 28.08.2026');
+    expect(dl.scopeElementCombinations).toEqual(['Т+Т', 'Т+СДТ']);
+    expect(dl.approverName).toBe('Б.И. Небогатов');
+    expect(dl.customerSkRepName).toBe('Владимиров Е.А.');
+  });
+
+  it('imports standalone Допускные листы КСС sheet and merges into existing welder without dropping NAKS certs', () => {
+    const dlSheet = buildWeldersWorkbookSheets([SAMPLE_WELDER])[2];
+    const dlRows = dlSheet.rows.map((row) =>
+      Object.fromEntries(dlSheet.headers.map((h, i) => [h, row[i] ?? '']))
+    );
+    dlRows[0]['№ ДЛ'] = 'А-12';
+
+    const parsed = parseWeldersImportWorkbook(
+      {
+        sheetNames: ['Допускные листы КСС'],
+        sheets: { 'Допускные листы КСС': dlRows },
+        rows: dlRows,
+      },
+      [SAMPLE_WELDER]
+    );
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.welders).toHaveLength(1);
+    const merged = mergeImportedWelder(SAMPLE_WELDER, parsed.welders[0]);
+    expect(merged.naksCerts).toHaveLength(1);
+    expect(merged.admissionSheets?.map((s) => s.number)).toEqual(['А-11', 'А-12']);
+  });
+
+  it('builds a valid 3-sheet Excel import template binary', () => {
+    const tplBytes = buildWeldersTemplateWorkbookXlsxBinary();
+    const decoded = new TextDecoder().decode(tplBytes);
+    expect(decoded).toContain('xl/worksheets/sheet3.xml');
+    expect(decoded).toContain('ТОР-5АЦ-I-12642');
+    expect(decoded).toContain('Арматура и СК');
   });
 });

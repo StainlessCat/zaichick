@@ -465,6 +465,13 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
         suggestNextNumber={icState.suggestNextNumber}
         onSaveHeaderDefaults={icState.saveHeaderDefaults}
         onUploadDocument={icState.uploadDocument}
+        onPreviewDoc={(doc) =>
+          setPreviewDocsState({
+            title: doc.title || doc.originalFilename,
+            documents: [doc],
+            initialDocId: doc.id,
+          })
+        }
         onClose={() => {
           setActModalOpen(false);
           setEditingAct(null);

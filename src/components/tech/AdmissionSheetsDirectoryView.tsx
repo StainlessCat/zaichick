@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowUpDown,
   ClipboardCheck,
   Edit3,
   FileSpreadsheet,
@@ -32,6 +33,7 @@ import { Button, Input } from '../ui';
 import { AdmissionSheetEditModal } from './AdmissionSheetEditModal';
 import { AdmissionSheetPrintModal } from './AdmissionSheetPrintModal';
 import { WelderDocumentsModal } from './WelderDocumentsModal';
+import { WeldersImportExportModal } from './WeldersImportExportModal';
 
 export interface AdmissionSheetsDirectoryViewProps {
   welders: WelderProfile[];
@@ -88,6 +90,7 @@ export const AdmissionSheetsDirectoryView: React.FC<
     welderId: string;
     documentRef: string;
   } | null>(null);
+  const [importExportOpen, setImportExportOpen] = useState(false);
 
   const activeDocumentsWelder = useMemo(() => {
     if (!documentsTarget) return null;
@@ -328,6 +331,16 @@ export const AdmissionSheetsDirectoryView: React.FC<
             </h3>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {(welders.length > 0 || canEdit) && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setImportExportOpen(true)}
+              >
+                <ArrowUpDown className="w-3.5 h-3.5 text-[#1e3799]" />
+                <span>Импорт и экспорт</span>
+              </Button>
+            )}
             <Button
               type="button"
               variant="secondary"
@@ -705,6 +718,15 @@ export const AdmissionSheetsDirectoryView: React.FC<
         canEdit={canEdit}
         onDocumentsChanged={onWelderDocumentsChanged}
         onClose={() => setDocumentsTarget(null)}
+      />
+
+      <WeldersImportExportModal
+        isOpen={importExportOpen}
+        welders={welders}
+        canEdit={canEdit}
+        contextMode="admission_sheets"
+        onSaveWelder={onSaveWelder}
+        onClose={() => setImportExportOpen(false)}
       />
     </div>
   );

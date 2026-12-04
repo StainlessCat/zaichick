@@ -9,16 +9,16 @@ import {
   resolveAdmissionSheetNaksCert,
 } from '../admissionSheetPrintHtml';
 import {
-  formatAdmissionSheetScopeSummary,
   formatDateDDMMYY,
   formatDateDDMMYYYY,
 } from '../weldingLogic';
 import {
-  buildXlsxBinary,
   buildZipStore,
+  buildXlsxBinary,
   columnIndexToLetters,
   escapeXml,
 } from '../xlsxBuilder';
+import { buildAdmissionSheetsSheetData } from '../welderExcelExport';
 import { triggerBlobDownload } from './commonExcel';
 
 const RUSSIAN_MONTHS_GENITIVE = [
@@ -777,70 +777,12 @@ export function downloadAdmissionSheetXlsx(
 }
 
 /**
- * Выгружает реестр допускных листов в таблицу Excel (.xlsx).
+ * Выгружает реестр допускных листов в таблицу Excel по полной схеме листа «Допускные листы КСС».
  */
 export function exportAdmissionSheetsRegistryToXlsx(
   items: Array<{ welder: WelderProfile; sheet: WelderAdmissionSheet }>
 ): void {
-  const headers = [
-    '№ ДЛ',
-    'Дата оформления',
-    'Клеймо',
-    'ФИО сварщика',
-    '№ удостоверения НАКС',
-    'Объект строительства',
-    'Способ сварки КСС',
-    'Клейма КСС',
-    'Группа и марка стали КСС',
-    'Диаметр КСС, мм',
-    'Толщина КСС, мм',
-    'Положение КСС',
-    'Сварочное оборудование',
-    'Электроды / СМ',
-    'НД по сварке и ТК',
-    'Область распространения',
-    'Контроль КСС',
-  ];
-
-  const rows = items.map(({ welder, sheet }) => [
-    sheet.number || '',
-    formatDateDDMMYY(sheet.date) || '',
-    welder.stamp || '',
-    welder.fullName || '',
-    sheet.naksCertNumber || welder.certNumber || '',
-    sheet.objectName || '',
-    sheet.weldingType || '',
-    sheet.kssStamps || '',
-    sheet.kssMaterialGrade || '',
-    sheet.kssDiameterMm ?? '',
-    sheet.kssWallThicknessMm ?? '',
-    sheet.kssPosition || '',
-    sheet.kssEquipment || '',
-    sheet.kssElectrodes || '',
-    sheet.ntdAndTechCards || '',
-    formatAdmissionSheetScopeSummary(sheet) || '',
-    (sheet.controlResults || [])
-      .map((r) =>
-        [
-          r.kssStamp,
-          r.vikResult ? `ВИК: ${r.vikResult}` : '',
-          r.rkResult ? `РК: ${r.rkResult}` : '',
-          r.uzkResult ? `УЗК: ${r.uzkResult}` : '',
-        ]
-          .filter(Boolean)
-          .join('; ')
-      )
-      .join(' | '),
-  ]);
-
-  const bytes = buildXlsxBinary([
-    {
-      name: 'Допускные листы КСС',
-      headers,
-      rows,
-      columnWidths: [14, 14, 12, 26, 20, 30, 14, 16, 20, 14, 14, 14, 24, 24, 28, 36, 36],
-    },
-  ]);
+  const bytes = buildXlsxBinary([buildAdmissionSheetsSheetData(items)]);
   const dateStamp = formatDateDDMMYY(new Date().toISOString().slice(0, 10));
   const blob = new Blob([bytes.buffer as ArrayBuffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

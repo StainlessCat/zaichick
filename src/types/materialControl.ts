@@ -59,7 +59,17 @@ export interface MaterialReplacementNotice {
   originalMaterialId: string;      // ID исходной проектной позиции
   originalMaterialCode: string;    // Код исходной позиции
   replacedQuantity: number;        // Количество единиц на замену
-  reason: string;                  // Обоснование замены (отбраковка при гидроиспытаниях, срыв сроков поставки)
+  reason: string;                  // Обоснование замены
+  isActive?: boolean;              // Активность замены непроектного материала
+  isNonProjectSubstitution?: boolean; // Признак замены без затирания проектных данных
+  replacementLrvCode?: string;     // Непроектный код ЛРВ (при наличии)
+  replacementShortName?: string;   // Непроектное наименование
+  replacementFullName?: string;    // Непроектное полное наименование
+  replacementMaterial?: string;    // Непроектная марка стали
+  replacementNtd?: string;         // Непроектный НТД
+  replacementManufacturer?: string;// Непроектный завод-изготовитель
+  replacementDiameterMm?: number;  // Непроектный диаметр, мм
+  replacementWallThickness?: number; // Непроектная толщина стенки, мм
 }
 
 /**

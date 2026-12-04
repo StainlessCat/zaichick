@@ -34,10 +34,12 @@ def _infer_steel_group_from_grade(raw: str) -> str | None:
     upper = raw.upper().translate(trans)
     if re.search(r"12Х18Н|08Х18Н|10Х17Н|03Х17Н|AISI\s*3\d{2}|304L?|316L?|321", upper):
         return "М11"
+    if re.search(r"\bА500С\b|\bА400\b|\bА240\b|А-?III|35ГС|25Г2С", upper):
+        return "М07"
     if re.search(r"\bК(5[2-9]|6\d|7\d)\b|10Г2ФБЮ|09Г2ФБ|13Г1С-?У|\bХ(5[2-9]|6\d|7\d|8\d)\b", upper):
         return "М03"
     if re.search(
-        r"09Г2С|17Г1С|13ХФА|09ГСФ|20А|20ЮЧ|СТ\.?\s*20|СТАЛЬ\s*20|\b20\b|СТ\.?\s*3|09Г2",
+        r"\bК(3[48]|4[028]|50)\b|09Г2С|17Г1С|13ХФА|09ГСФ|20А|20ЮЧ|СТ\.?\s*20|СТАЛЬ\s*20|\b20\b|СТ\.?\s*3|09Г2",
         upper,
     ):
         return "М01"
@@ -112,10 +114,16 @@ def add_six_months(base_date: date) -> date:
 
 _CAMEL_ALIASES: dict[str, str] = {
     "steel_group": "steelGroup",
+    "steel_groups": "steelGroups",
+    "detail_types": "detailTypes",
+    "seam_types": "seamTypes",
+    "welding_positions": "weldingPositions",
+    "electrode_coating_types": "electrodeCoatingTypes",
     "min_diameter_mm": "minDiameterMm",
     "max_diameter_mm": "maxDiameterMm",
     "min_wall_thickness_mm": "minWallThicknessMm",
     "max_wall_thickness_mm": "maxWallThicknessMm",
+    "is_rebar_diameter": "isRebarDiameter",
 }
 
 
@@ -135,6 +143,12 @@ def _scope_field(scope: Any, key: str) -> Any:
 def get_cert_steel_groups(cert: Any, welder: Any) -> list[str]:
     raw: list[str] = []
     if cert is not None:
+        cols = getattr(cert, "scope_columns", None) or []
+        for col in cols:
+            col_groups = _scope_field(col, "steel_groups") or []
+            for g in col_groups:
+                if g and str(g).strip():
+                    raw.append(str(g).strip())
         scopes = getattr(cert, "material_scopes", None) or []
         for sc in scopes:
             sg = _scope_field(sc, "steel_group")
@@ -168,6 +182,29 @@ def resolve_cert_bounds_for_steel(
     joint_steel_key: str,
 ) -> tuple[float | None, float | None, float | None, float | None, str | None]:
     """Return (min_d, max_d, min_s, max_s, matched_label)."""
+    cols = list(getattr(cert, "scope_columns", None) or []) if cert is not None else []
+    if cols:
+        matched_cols = []
+        if joint_steel_key:
+            for col in cols:
+                c_groups = _scope_field(col, "steel_groups") or []
+                if any(does_steel_group_match(joint_steel_key, str(g)) for g in c_groups if g):
+                    matched_cols.append(col)
+        if not matched_cols and not joint_steel_key:
+            # Prefer pipe/plate column when no specific steel is queried
+            pipe_cols = [c for c in cols if not bool(_scope_field(c, "is_rebar_diameter"))]
+            matched_cols = pipe_cols or cols[:1]
+        if matched_cols:
+            col = matched_cols[0]
+            min_d = _scope_field(col, "min_diameter_mm")
+            max_d = _scope_field(col, "max_diameter_mm")
+            min_s = _scope_field(col, "min_wall_thickness_mm")
+            max_s = _scope_field(col, "max_wall_thickness_mm")
+            if any(v is not None for v in (min_d, max_d, min_s, max_s)):
+                c_groups = _scope_field(col, "steel_groups") or []
+                label = ", ".join(str(g) for g in c_groups if g) or None
+                return (min_d, max_d, min_s, max_s, label)
+
     scopes = list(getattr(cert, "material_scopes", None) or []) if cert is not None else []
 
     def _has_bounds(sc: Any) -> bool:

@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -16,6 +16,7 @@ from app.api.deps import (
 )
 from app.models.enums import DepartmentEnum, SystemRoleEnum
 from app.models.facility import CustomWeatherStation, Facility, FacilityRdCode
+from app.models.incoming_control import IncomingControlAct
 from app.models.joint import WeldJoint
 from app.models.line import ProjectLine
 from app.models.lrv import LrvItem
@@ -25,6 +26,8 @@ from app.schemas.domain import (
     CustomWeatherStationOut,
     FacilityCreate,
     FacilityOut,
+    FacilityRdCodeOut,
+    FacilitySvokUpdate,
     FacilityUpdate,
     PaginatedResponse,
 )
@@ -136,6 +139,7 @@ async def create_facility(
             facility_id=fac_id,
             code=rd.code.strip(),
             title=rd.title.strip(),
+            actual_revision=rd.actual_revision.strip(),
             contours=list(rd.contours),
         )
         for rd in payload.rd_codes
@@ -201,12 +205,26 @@ async def update_facility(
     old_snap = orm_snapshot(facility, FacilityOut)
     apply_patch_fields(facility, patch_data, skip={"rd_codes"})
     if payload.rd_codes is not None:
+        existing_by_code = {rc.code: rc for rc in facility.rd_codes}
         facility.rd_codes = [
             FacilityRdCode(
-                id=uuid.uuid4(),
+                id=(
+                    existing_by_code[rd.code.strip()].id
+                    if rd.code.strip() in existing_by_code
+                    else uuid.uuid4()
+                ),
                 facility_id=facility.id,
                 code=rd.code.strip(),
                 title=rd.title.strip(),
+                actual_revision=(
+                    rd.actual_revision.strip()
+                    if rd.actual_revision
+                    else (
+                        existing_by_code[rd.code.strip()].actual_revision
+                        if rd.code.strip() in existing_by_code
+                        else ""
+                    )
+                ),
                 contours=list(rd.contours),
             )
             for rd in payload.rd_codes
@@ -226,6 +244,204 @@ async def update_facility(
         new_data=new_diff,
         ip_address=get_client_ip(request),
         summary=f"Обновлён объект «{facility.name}» (v{facility.version})",
+    )
+    await event_bus.emit_delta(
+        session,
+        event="facility.updated",
+        entity_type="facility",
+        entity_id=facility.id,
+        version=facility.version,
+        updated_by=current_user.login,
+        data=new_snap,
+    )
+    return FacilityOut.model_validate(facility)
+
+
+@router.get("/{facility_id}/svok", response_model=list[FacilityRdCodeOut])
+async def get_facility_svok(
+    facility_id: uuid.UUID,
+    _: User = Depends(require_dept_access((DepartmentEnum.PTO,), SystemRoleEnum.DEPT_ADMIN)),
+    session: AsyncSession = Depends(get_db_session),
+) -> list[FacilityRdCodeOut]:
+    facility = (
+        await session.execute(
+            select(Facility)
+            .options(selectinload(Facility.rd_codes))
+            .where(Facility.id == facility_id)
+        )
+    ).scalar_one_or_none()
+    if facility is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Объект не найден.")
+    return [FacilityRdCodeOut.model_validate(rc) for rc in facility.rd_codes]
+
+
+@router.put("/{facility_id}/svok", response_model=FacilityOut)
+async def update_facility_svok(
+    facility_id: uuid.UUID,
+    payload: FacilitySvokUpdate,
+    request: Request,
+    current_user: User = Depends(require_dept_access((DepartmentEnum.PTO,), SystemRoleEnum.DEPT_ADMIN)),
+    session: AsyncSession = Depends(get_db_session),
+) -> FacilityOut:
+    facility = (
+        await session.execute(
+            select(Facility)
+            .options(
+                selectinload(Facility.rd_codes),
+                selectinload(Facility.custom_weather_stations),
+            )
+            .where(Facility.id == facility_id)
+        )
+    ).scalar_one_or_none()
+    if facility is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Объект не найден.")
+
+    enforce_optimistic_lock(
+        entity_type="facility",
+        entity_obj=facility,
+        expected_version=payload.version,
+        patch_data={"rd_codes": [item.model_dump() for item in payload.items]},
+        schema_cls=FacilityOut,
+    )
+
+    seen_codes: set[str] = set()
+    normalized_items: list[tuple[str, str | None, str, str]] = []
+    for item in payload.items:
+        code_clean = item.code.strip()
+        if not code_clean:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Шифр РД не может быть пустым.",
+            )
+        norm_key = code_clean.lower()
+        if norm_key in seen_codes:
+            raise_duplicate_error(
+                "DUPLICATE_RD_CODE",
+                f"Дублирующийся шифр РД «{code_clean}» в СВОК объекта «{facility.name}».",
+            )
+        seen_codes.add(norm_key)
+        prev_clean = item.previous_code.strip() if item.previous_code else None
+        normalized_items.append(
+            (code_clean, prev_clean, item.title.strip(), item.actual_revision.strip())
+        )
+
+    existing_by_code = {rc.code.strip(): rc for rc in facility.rd_codes}
+    kept_old_codes: set[str] = set()
+    renames: list[tuple[str, str]] = []
+    new_rd_codes: list[FacilityRdCode] = []
+
+    for code_clean, prev_clean, title_clean, rev_clean in normalized_items:
+        source_rc = None
+        if prev_clean and prev_clean in existing_by_code:
+            source_rc = existing_by_code[prev_clean]
+            kept_old_codes.add(prev_clean)
+            if prev_clean != code_clean:
+                renames.append((prev_clean, code_clean))
+        elif code_clean in existing_by_code:
+            source_rc = existing_by_code[code_clean]
+            kept_old_codes.add(code_clean)
+
+        new_rd_codes.append(
+            FacilityRdCode(
+                id=source_rc.id if source_rc else uuid.uuid4(),
+                facility_id=facility.id,
+                code=code_clean,
+                title=title_clean,
+                actual_revision=rev_clean,
+                contours=list(source_rc.contours) if source_rc else [],
+            )
+        )
+
+    # Check referential integrity for removed RD codes
+    removed_codes = [c for c in existing_by_code if c not in kept_old_codes]
+    for rem_code in removed_codes:
+        lines_cnt = (
+            await session.execute(
+                select(func.count())
+                .select_from(ProjectLine)
+                .where(ProjectLine.facility_id == facility_id, ProjectLine.rd_code == rem_code)
+            )
+        ).scalar_one()
+        lrv_cnt = (
+            await session.execute(
+                select(func.count())
+                .select_from(LrvItem)
+                .where(LrvItem.facility_id == facility_id, LrvItem.rd_code == rem_code)
+            )
+        ).scalar_one()
+        joints_cnt = (
+            await session.execute(
+                select(func.count())
+                .select_from(WeldJoint)
+                .where(WeldJoint.facility_id == facility_id, WeldJoint.rd_code == rem_code)
+            )
+        ).scalar_one()
+        acts_cnt = (
+            await session.execute(
+                select(func.count())
+                .select_from(IncomingControlAct)
+                .where(
+                    IncomingControlAct.facility_id == facility_id,
+                    IncomingControlAct.rd_code == rem_code,
+                )
+            )
+        ).scalar_one()
+        total_refs = int(lines_cnt or 0) + int(lrv_cnt or 0) + int(joints_cnt or 0) + int(acts_cnt or 0)
+        if total_refs > 0:
+            raise_referential_integrity_error(
+                "rd_code",
+                (
+                    f"Невозможно удалить шифр РД «{rem_code}» из СВОК: "
+                    f"на него ссылаются линии ({lines_cnt}), ЛРВ ({lrv_cnt}), стыки ({joints_cnt}) и акты ВК ({acts_cnt})."
+                ),
+                references_count=total_refs,
+            )
+
+    old_snap = orm_snapshot(facility, FacilityOut)
+
+    # Cascade renames of rd_code within this facility
+    for old_code, new_code in renames:
+        await session.execute(
+            update(ProjectLine)
+            .where(ProjectLine.facility_id == facility_id, ProjectLine.rd_code == old_code)
+            .values(rd_code=new_code)
+        )
+        await session.execute(
+            update(LrvItem)
+            .where(LrvItem.facility_id == facility_id, LrvItem.rd_code == old_code)
+            .values(rd_code=new_code)
+        )
+        await session.execute(
+            update(WeldJoint)
+            .where(WeldJoint.facility_id == facility_id, WeldJoint.rd_code == old_code)
+            .values(rd_code=new_code)
+        )
+        await session.execute(
+            update(IncomingControlAct)
+            .where(
+                IncomingControlAct.facility_id == facility_id,
+                IncomingControlAct.rd_code == old_code,
+            )
+            .values(rd_code=new_code)
+        )
+
+    facility.rd_codes = new_rd_codes
+    facility.version += 1
+    facility.updated_at = datetime.now(timezone.utc)
+    await session.flush()
+
+    new_snap = orm_snapshot(facility, FacilityOut)
+    old_diff, new_diff = extract_changed_fields(old_snap, new_snap)
+    await record_audit_log(
+        session,
+        action="UPDATE",
+        entity_type="facility_svok",
+        entity_id=str(facility.id),
+        user=current_user,
+        old_data=old_diff,
+        new_data=new_diff,
+        ip_address=get_client_ip(request),
+        summary=f"Обновлён реестр СВОК объекта «{facility.name}» ({len(new_rd_codes)} компл. РД)",
     )
     await event_bus.emit_delta(
         session,

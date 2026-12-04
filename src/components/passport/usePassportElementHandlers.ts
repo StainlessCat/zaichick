@@ -18,6 +18,7 @@ import {
   copyBothElementsFromJoint,
   findUniqueAutoSelectableLrv,
 } from '../../utils/passportSmartInput';
+import { resolveEffectiveLrvFields } from '../../utils/materialControlLogic';
 
 export interface UsePassportElementHandlersParams {
   form: WeldJoint;
@@ -110,26 +111,27 @@ export function usePassportElementHandlers({
       setForm((prev) => ({ ...prev, lrv1Code: code }));
       return;
     }
+    const eff1 = resolveEffectiveLrvFields(item).effective;
     // Синхронизируем тип элемента и типоразмер по коду ЛРВ
     setElem1TypeFilter(resolveLrvItemCategory(item));
     setElem1SizeFilter(
-      item.diameterMm > 0 && item.wallThickness > 0
-        ? `${item.diameterMm}x${item.wallThickness}`
+      eff1.diameterMm > 0 && eff1.wallThickness > 0
+        ? `${eff1.diameterMm}x${eff1.wallThickness}`
         : 'all'
     );
     setElem1SearchQuery('');
     setForm((prev) => ({
       ...prev,
       lrv1Code: item.lrvCode,
-      elem1Name: item.shortName,
-      elem1Material: item.material,
-      elem1Ntd: item.ntd,
-      elem1Manufacturer: item.manufacturer || '',
-      elem1DiameterMm: item.diameterMm,
-      elem1WallThickness: item.wallThickness,
-      diameterMm: item.diameterMm,
-      diameterInch: mmToInchDiameter(item.diameterMm),
-      wallThickness: item.wallThickness,
+      elem1Name: eff1.shortName,
+      elem1Material: eff1.material,
+      elem1Ntd: eff1.ntd,
+      elem1Manufacturer: eff1.manufacturer || '',
+      elem1DiameterMm: eff1.diameterMm,
+      elem1WallThickness: eff1.wallThickness,
+      diameterMm: eff1.diameterMm,
+      diameterInch: mmToInchDiameter(eff1.diameterMm),
+      wallThickness: eff1.wallThickness,
     }));
   };
 
@@ -155,10 +157,11 @@ export function usePassportElementHandlers({
       setForm((prev) => ({ ...prev, lrv2Code: code }));
       return;
     }
+    const eff2 = resolveEffectiveLrvFields(item).effective;
     const useSecondEnd =
-      item.diameterMm2 !== undefined && item.diameterMm !== elem1Diam && item.diameterMm2 === elem1Diam;
-    const chosenDiam = useSecondEnd ? item.diameterMm2! : item.diameterMm;
-    const chosenWall = useSecondEnd ? item.wallThickness2 ?? item.wallThickness : item.wallThickness;
+      item.diameterMm2 !== undefined && eff2.diameterMm !== elem1Diam && item.diameterMm2 === elem1Diam;
+    const chosenDiam = useSecondEnd ? item.diameterMm2! : eff2.diameterMm;
+    const chosenWall = useSecondEnd ? item.wallThickness2 ?? eff2.wallThickness : eff2.wallThickness;
 
     // Синхронизируем тип элемента и типоразмер по коду ЛРВ
     setElem2TypeFilter(resolveLrvItemCategory(item));
@@ -169,10 +172,10 @@ export function usePassportElementHandlers({
     setForm((prev) => ({
       ...prev,
       lrv2Code: item.lrvCode,
-      elem2Name: item.shortName,
-      elem2Material: item.material,
-      elem2Ntd: item.ntd,
-      elem2Manufacturer: item.manufacturer || '',
+      elem2Name: eff2.shortName,
+      elem2Material: eff2.material,
+      elem2Ntd: eff2.ntd,
+      elem2Manufacturer: eff2.manufacturer || '',
       elem2DiameterMm: chosenDiam,
       elem2WallThickness: chosenWall,
     }));

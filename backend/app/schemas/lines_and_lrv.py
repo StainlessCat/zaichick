@@ -209,8 +209,18 @@ class MaterialReplacementNoticeSchema(BaseModel):
     approvedBy: str = Field(default="", max_length=255)
     originalMaterialId: str = Field(default="", max_length=128)
     originalMaterialCode: str = Field(default="", max_length=128)
-    replacedQuantity: float = Field(gt=0.0)
+    replacedQuantity: float = Field(default=0.0, ge=0.0)
     reason: str = Field(default="", max_length=1024)
+    isActive: bool | None = None
+    isNonProjectSubstitution: bool | None = None
+    replacementLrvCode: str | None = Field(default=None, max_length=128)
+    replacementShortName: str | None = Field(default=None, max_length=255)
+    replacementFullName: str | None = Field(default=None, max_length=512)
+    replacementMaterial: str | None = Field(default=None, max_length=255)
+    replacementNtd: str | None = Field(default=None, max_length=255)
+    replacementManufacturer: str | None = Field(default=None, max_length=255)
+    replacementDiameterMm: float | None = Field(default=None, ge=0.0)
+    replacementWallThickness: float | None = Field(default=None, ge=0.0)
 
 
 class LrvBatchesUpdateRequest(BaseModel):

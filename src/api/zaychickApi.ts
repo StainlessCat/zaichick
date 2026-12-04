@@ -141,6 +141,12 @@ export const zaychickApi = {
       weatherStationId?: string;
       weatherStationDistanceKm?: number;
       weatherStationSource?: string;
+      rdCodes?: Array<{
+        code: string;
+        title: string;
+        actualRevision?: string;
+        contours: string[];
+      }>;
     }
   ): Promise<FacilityObject> {
     const dto = await apiRequest<Record<string, unknown>>(`/api/facilities/${facilityId}`, {
@@ -154,8 +160,44 @@ export const zaychickApi = {
         weather_station_id: payload.weatherStationId,
         weather_station_distance_km: payload.weatherStationDistanceKm,
         weather_station_source: payload.weatherStationSource,
+        rd_codes: payload.rdCodes?.map((r) => ({
+          code: r.code,
+          title: r.title,
+          actual_revision: r.actualRevision || '',
+          contours: r.contours || [],
+        })),
       }),
     });
+    return mapFacilityDto(dto);
+  },
+
+  async updateFacilitySvok(
+    facilityId: string,
+    payload: {
+      version: number;
+      items: Array<{
+        code: string;
+        previousCode?: string;
+        title: string;
+        actualRevision: string;
+      }>;
+    }
+  ): Promise<FacilityObject> {
+    const dto = await apiRequest<Record<string, unknown>>(
+      `/api/facilities/${facilityId}/svok`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          version: payload.version,
+          items: payload.items.map((item) => ({
+            code: item.code.trim(),
+            previous_code: item.previousCode ? item.previousCode.trim() : null,
+            title: item.title.trim(),
+            actual_revision: item.actualRevision.trim(),
+          })),
+        }),
+      }
+    );
     return mapFacilityDto(dto);
   },
 

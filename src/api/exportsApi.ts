@@ -187,6 +187,11 @@ export const exportsApi = {
     return apiUploadSpreadsheet(file);
   },
 
+  async parseSpreadsheetWorkbook(file: File) {
+    const { apiUploadSpreadsheetWorkbook } = await import('./client');
+    return apiUploadSpreadsheetWorkbook(file);
+  },
+
   async restoreFullBackup(
     payload: Record<string, unknown>
   ): Promise<{ status: string; report?: Record<string, unknown> }> {

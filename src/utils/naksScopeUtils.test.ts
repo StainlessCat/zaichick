@@ -10,12 +10,14 @@ import {
   buildAttestationAreaSummary,
   canonicalizeSteelGroupKey,
   checkWorkConfirmationStatus,
+  deriveWelderAttestationFromCerts,
   doesSteelGroupMatchAllowed,
   extractCanonicalSteelGroups,
   formatDateDDMMYYYY,
   formatNumericBoundRange,
   formatOpoGroups,
   inferElectrodeCoatingFromBrand,
+  inferSteelGroupFromGrade,
   isValidHttpUrlInput,
   jointKindToSeamCode,
   normalizeElectrodeCoatingCode,
@@ -25,6 +27,7 @@ import {
   sanitizeSafeHttpUrl,
   selectBestWelderNaksCert,
 } from './naksScopeUtils';
+import { syncCertFlatFieldsFromScopeColumns } from './naksScopeColumns';
 import { validateWelderNaksAttestation } from './normativeValidation';
 import { validateWeldJointComprehensive } from './integrity/jointValidation';
 import { normalizeWelderProfile } from './entityNormalizers';
@@ -629,3 +632,113 @@ describe('Шаг 3: реквизиты бланка НАКС (дата рожд�
     );
   });
 });
+
+describe('Шаг 4: многоколоночная область аттестации НАКС и СК/арматура (ТОР-5АЦ-I-12642)', () => {
+  it('распознаёт К48 как М01 и А500С как М07, а также корректно сводит трубную и арматурную колонки', () => {
+    expect(inferSteelGroupFromGrade('К48')).toBe('М01');
+    expect(inferSteelGroupFromGrade('А500С')).toBe('М07');
+
+    const rawCert = syncCertFlatFieldsFromScopeColumns(
+      {
+        weldingType: 'РД',
+        certNumber: 'ТОР-5АЦ-I-12642',
+        issueDate: '2024-11-10',
+        expiryDate: '2026-11-10',
+        opoGroups: [
+          { group: 'НГДО', points: ['4'] },
+          { group: 'ОХНВП', points: ['16'] },
+          { group: 'СК', points: ['1', '2', '3'] },
+        ],
+        protocolNumber: 'ТОР-5АЦ-I-22889',
+        protocolDate: '2024-11-10',
+        protocolKind: 'Периодическая',
+        attestationPlace: 'ТОР-5АЦ, 8АП',
+        specialPrepCert: 'ТОР-1ЦСП-I-22889 от 04.11.2024 г.',
+        attestationCenter: 'ООО АЦ «НАКС-Хабаровск»',
+        attestationComplianceNumber: 'АС-САСв-133',
+        attestationComplianceExpiryDate: '2026-10-11',
+      },
+      [
+        {
+          label: 'Трубы и листы',
+          weldingType: 'РД',
+          detailTypes: ['Л+Т', 'Т', 'Л'],
+          seamTypes: ['СШ', 'УШ'],
+          steelGroups: ['М01'],
+          electrodeCoatingTypes: ['Б', 'А', 'Р', 'РА', 'РБ', 'РЦ'],
+          minWallThicknessMm: 3.0,
+          maxWallThicknessMm: 24.0,
+          minDiameterMm: 28.5,
+          isRebarDiameter: false,
+          weldingPositions: ['В1', 'Г', 'Н1', 'Н2', 'Н45', 'П1', 'П2'],
+          jointRootTypes: ['ос (бп)', 'ос (сп)', 'дс (бз)', 'дс (зк)'],
+        },
+        {
+          label: 'Арматура и СК',
+          weldingType: 'РД',
+          detailTypes: ['Л+С', 'С'],
+          seamTypes: ['СШ', 'УШ'],
+          steelGroups: ['М07', 'М01+М07'],
+          weldingMaterialsText: 'Сварочные материалы для групп 1(М01), (М07)',
+          minWallThicknessMm: 4.0,
+          minDiameterMm: 8.0,
+          maxDiameterMm: 40.0,
+          isRebarDiameter: true,
+          weldingPositions: ['В1', 'Г', 'Н1', 'Н2', 'П1', 'П2'],
+          jointRootTypes: ['ос', 'дс'],
+          rodAxisPositions: ['В', 'Г'],
+          rebarJointTypes: ['С21-Рн', 'С23-Рэ', 'Н1-Рш', 'К3-Рп', 'Т12-Рз'],
+        },
+      ]
+    );
+
+    // Стержневой Ø 8..40 не должен занижать трубный порог Ø >= 28.5 в сводной аттестации
+    const derived = deriveWelderAttestationFromCerts([rawCert]);
+    expect(derived.allowedMethods).toEqual(['РД']);
+    expect(derived.steelGroups).toEqual(['М01', 'М07', 'М01+М07']);
+    expect(derived.minDiameterMm).toBe(28.5);
+    expect(derived.maxDiameterMm).toBeUndefined();
+    expect(derived.minWallThicknessMm).toBe(3.0);
+    expect(derived.maxWallThicknessMm).toBeUndefined();
+
+    // Проверка допусков по группам сталей в колонках
+    const m01Bounds = resolveCertBoundsForSteel(rawCert, undefined, 'М01');
+    expect(m01Bounds.minDiameterMm).toBe(28.5);
+    expect(m01Bounds.maxDiameterMm).toBeUndefined();
+    expect(m01Bounds.minWallThicknessMm).toBe(3.0);
+    expect(m01Bounds.maxWallThicknessMm).toBe(24.0);
+
+    const m07Bounds = resolveCertBoundsForSteel(rawCert, undefined, 'М07');
+    expect(m07Bounds.minDiameterMm).toBe(8.0);
+    expect(m07Bounds.maxDiameterMm).toBe(40.0);
+    expect(m07Bounds.minWallThicknessMm).toBe(4.0);
+    expect(m07Bounds.maxWallThicknessMm).toBeUndefined();
+
+    const comboBounds = resolveCertBoundsForSteel(rawCert, undefined, 'М01+М07');
+    expect(comboBounds.minDiameterMm).toBe(8.0);
+    expect(comboBounds.maxDiameterMm).toBe(40.0);
+
+    // Проверка нормализации и маппинга scopeColumns клиент <-> сервер
+    const profile: WelderProfile = normalizeWelderProfile({
+      stamp: '8S4R',
+      fullName: 'Аршевский Сергей Владимирович',
+      birthDate: '1972-09-23',
+      qualificationGrade: '5 разряд',
+      weldingExperience: 'с 2017 года, 7 лет',
+      certNumber: 'ТОР-5АЦ-I-12642',
+      allowedMethods: ['РД'],
+      steelGroups: ['М01', 'М07', 'М01+М07'],
+      naksCerts: [rawCert],
+      crewForeman: '',
+    });
+
+    const payload = mapWelderToPayload(profile, false);
+    const roundTrip = mapWelderDto({ id: 'w-8s4r', version: 1, ...payload });
+    expect(roundTrip.naksCerts?.[0].scopeColumns).toHaveLength(2);
+    expect(roundTrip.naksCerts?.[0].scopeColumns?.[1].rebarJointTypes).toContain('С21-Рн');
+    expect(roundTrip.naksCerts?.[0].protocolKind).toBe('Периодическая');
+    expect(roundTrip.naksCerts?.[0].attestationComplianceNumber).toBe('АС-САСв-133');
+    expect(roundTrip.naksCerts?.[0].specialPrepCert).toBe('ТОР-1ЦСП-I-22889 от 04.11.2024 г.');
+  });
+});
+

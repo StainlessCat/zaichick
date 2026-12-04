@@ -26,8 +26,6 @@ interface LineListEditModalProps {
   availableObjectOptions: string[];
   isCustomObject: boolean;
   setIsCustomObject: React.Dispatch<React.SetStateAction<boolean>>;
-  isCustomRd: boolean;
-  setIsCustomRd: React.Dispatch<React.SetStateAction<boolean>>;
   rdsForCurrentObject: string[];
   onSelectExistingObject: (obj: string) => void;
   onSelectExistingRd: (rd: string) => void;
@@ -50,8 +48,6 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
   availableObjectOptions,
   isCustomObject,
   setIsCustomObject,
-  isCustomRd,
-  setIsCustomRd,
   rdsForCurrentObject,
   onSelectExistingObject,
   onSelectExistingRd,
@@ -190,10 +186,10 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
             <Info className="w-4 h-4 text-[#1e3799] shrink-0 mt-0.5" />
             <div className="space-y-1">
               <div className="font-bold text-[#1e3799]">
-                Лайнлист — первоисточник объектов и шифров РД
+                Лайнлист технологических линий
               </div>
               <div className="text-slate-600 leading-relaxed">
-                Выберите существующий объект и шифр РД из выпадающего списка или введите новые наименования. При сохранении строки этот объект и шифр РД автоматически появятся во всех разделах системы: в шапке программы, в паспорте стыка, в каталоге ЛРВ и отчетах.
+                Шифр РД выбирается строго из перечня СВОК выбранного объекта. При сохранении строки линия становится доступной во всех разделах программы.
               </div>
             </div>
           </div>
@@ -218,7 +214,6 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
                         onSelectExistingObject(firstObj);
                       } else {
                         setIsCustomObject(true);
-                        setIsCustomRd(true);
                         setEditForm((prev) => ({ ...prev, objectName: '', rdCode: '' }));
                       }
                     }}
@@ -262,7 +257,6 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
                   onChange={(e) => {
                     if (e.target.value === '__NEW__') {
                       setIsCustomObject(true);
-                      setIsCustomRd(true);
                       setEditForm((prev) => ({ ...prev, objectName: '', rdCode: '' }));
                     } else {
                       onSelectExistingObject(e.target.value);
@@ -290,78 +284,31 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
                 >
                   2. Шифр РД *
                 </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (isCustomRd) {
-                      setIsCustomRd(false);
-                      const firstRd = rdsForCurrentObject[0] || '';
-                      onSelectExistingRd(firstRd);
-                    } else {
-                      setIsCustomRd(true);
-                      setEditForm((prev) => ({
-                        ...prev,
-                        rdCode: '',
-                        uniqueLineId: buildUniqueLineId('', prev.lineNumber),
-                      }));
-                    }
-                  }}
-                  className="text-[11px] text-[#1e3799] hover:underline font-semibold flex items-center gap-1 cursor-pointer shrink-0 ml-1"
-                >
-                  {isCustomRd && !isCustomObject && rdsForCurrentObject.length > 0 ? (
-                    '← Выбрать из существующих РД'
-                  ) : (
-                    <>
-                      <Plus className="w-3 h-3" />
-                      <span>Ввести новый шифр РД</span>
-                    </>
-                  )}
-                </button>
+                <span className="text-[10px] font-semibold text-slate-500">
+                  Из СВОК
+                </span>
               </div>
 
-              {isCustomRd || isCustomObject || rdsForCurrentObject.length === 0 ? (
-                <input
-                  type="text"
-                  required
-                  value={editForm.rdCode}
-                  onChange={(e) =>
-                    setEditForm((prev) => ({
-                      ...prev,
-                      rdCode: e.target.value,
-                      uniqueLineId: buildUniqueLineId(
-                        e.target.value,
-                        prev.lineNumber
-                      ),
-                    }))
-                  }
-                  placeholder="Введите шифр РД"
-                  aria-label="Шифр РД"
-                  className="w-full h-9 px-3 bg-white border border-[#1e3799] rounded-md text-xs font-mono font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e3799]"
-                />
+              {rdsForCurrentObject.length === 0 ? (
+                <div className="h-9 px-3 rounded-md bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-900 flex items-center">
+                  В разделе СВОК нет шифров РД для этого объекта
+                </div>
               ) : (
                 <select
+                  required
                   value={editForm.rdCode}
-                  onChange={(e) => {
-                    if (e.target.value === '__NEW__') {
-                      setIsCustomRd(true);
-                      setEditForm((prev) => ({
-                        ...prev,
-                        rdCode: '',
-                        uniqueLineId: buildUniqueLineId('', prev.lineNumber),
-                      }));
-                    } else {
-                      onSelectExistingRd(e.target.value);
-                    }
-                  }}
+                  onChange={(e) => onSelectExistingRd(e.target.value)}
                   aria-label="Шифр РД"
                   className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs font-mono font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e3799] cursor-pointer"
                 >
+                  {!rdsForCurrentObject.includes(editForm.rdCode) && (
+                    <option value="">Выберите шифр РД из СВОК...</option>
+                  )}
                   {rdsForCurrentObject.map((r) => (
                     <option key={r} value={r}>
                       {r}
                     </option>
                   ))}
-                  <option value="__NEW__">+ Ввести новый шифр РД вручную...</option>
                 </select>
               )}
             </div>
@@ -804,7 +751,8 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-5 h-9 rounded-lg bg-[#1e3799] text-white text-xs font-semibold hover:bg-[#15276e] cursor-pointer"
+                disabled={rdsForCurrentObject.length === 0 || !editForm.rdCode.trim()}
+                className="inline-flex items-center gap-1.5 px-5 h-9 rounded-lg bg-[#1e3799] text-white text-xs font-semibold hover:bg-[#15276e] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 <span>

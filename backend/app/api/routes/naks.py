@@ -202,9 +202,28 @@ async def create_welder(
             electrode_coating_types=(
                 list(c.electrode_coating_types) if c.electrode_coating_types is not None else None
             ),
+            welding_materials_text=c.welding_materials_text.strip()
+            if c.welding_materials_text
+            else None,
+            rod_axis_positions=list(c.rod_axis_positions)
+            if c.rod_axis_positions is not None
+            else None,
+            rebar_joint_types=list(c.rebar_joint_types)
+            if c.rebar_joint_types is not None
+            else None,
+            scope_columns=[sc.model_dump() for sc in c.scope_columns]
+            if c.scope_columns is not None
+            else None,
             protocol_number=c.protocol_number.strip() if c.protocol_number else None,
             protocol_date=c.protocol_date,
+            protocol_kind=c.protocol_kind.strip() if c.protocol_kind else None,
+            attestation_place=c.attestation_place.strip() if c.attestation_place else None,
+            special_prep_cert=c.special_prep_cert.strip() if c.special_prep_cert else None,
             attestation_center=c.attestation_center.strip() if c.attestation_center else None,
+            attestation_compliance_number=c.attestation_compliance_number.strip()
+            if c.attestation_compliance_number
+            else None,
+            attestation_compliance_expiry_date=c.attestation_compliance_expiry_date,
             naks_check_url=c.naks_check_url.strip() if c.naks_check_url else None,
         )
         for c in payload.naks_certs
@@ -332,9 +351,28 @@ async def update_welder(
                     if c.electrode_coating_types is not None
                     else None
                 ),
+                welding_materials_text=c.welding_materials_text.strip()
+                if c.welding_materials_text
+                else None,
+                rod_axis_positions=list(c.rod_axis_positions)
+                if c.rod_axis_positions is not None
+                else None,
+                rebar_joint_types=list(c.rebar_joint_types)
+                if c.rebar_joint_types is not None
+                else None,
+                scope_columns=[sc.model_dump() for sc in c.scope_columns]
+                if c.scope_columns is not None
+                else None,
                 protocol_number=c.protocol_number.strip() if c.protocol_number else None,
                 protocol_date=c.protocol_date,
+                protocol_kind=c.protocol_kind.strip() if c.protocol_kind else None,
+                attestation_place=c.attestation_place.strip() if c.attestation_place else None,
+                special_prep_cert=c.special_prep_cert.strip() if c.special_prep_cert else None,
                 attestation_center=c.attestation_center.strip() if c.attestation_center else None,
+                attestation_compliance_number=c.attestation_compliance_number.strip()
+                if c.attestation_compliance_number
+                else None,
+                attestation_compliance_expiry_date=c.attestation_compliance_expiry_date,
                 naks_check_url=c.naks_check_url.strip() if c.naks_check_url else None,
             )
             for c in payload.naks_certs

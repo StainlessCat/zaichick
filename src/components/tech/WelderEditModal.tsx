@@ -1,12 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Award, Check, Copy, Loader2, Paperclip, Plus, Search, Sparkles, Trash2, Users, X } from 'lucide-react';
+import { Award, Check, Copy, Loader2, Paperclip, Plus, Search, Trash2, Users, X } from 'lucide-react';
 import { WelderDocumentType, WelderNaksCert, WelderProfile, WeldingType } from '../../types/welding';
 import {
-  buildAttestationAreaSummary,
-  checkNaksCertStatus,
   formatDateDDMMYY,
   formatDateDDMMYYYY,
-  formatNumericBoundRange,
   isWelderPersistedUuid,
 } from '../../utils/weldingLogic';
 import {
@@ -14,6 +11,7 @@ import {
   collectWelderFieldSuggestions,
 } from '../../utils/welderSuggestions';
 import { WelderNaksCertCard } from './WelderNaksCertCard';
+import { WelderAttestationSummaryPanel } from './WelderAttestationSummaryPanel';
 
 export interface WelderEditModalProps {
   welderModal: {
@@ -153,7 +151,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
       className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
       onClick={closeWelderModal}
     />
-    <div className="relative z-10 w-full max-w-3xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
+    <div className="relative z-10 w-full max-w-5xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
       <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
         <div className="flex items-center gap-2.5">
           <Award className="w-5 h-5 text-sky-300" />
@@ -497,351 +495,21 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
           </div>
         )}
 
-        {/* Сводка параметров аттестации НАКС: автозаполняется из удостоверений или редактируется вручную для бригад и профилей без карточек НАКС */}
-        {!welderModal.isBrigade && (welderForm.naksCerts || []).length > 0 ? (
-          <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[11px] font-bold text-slate-800">
-                Параметры аттестации НАКС
-              </div>
-              <span className="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#1e3799] text-[10px] font-semibold">
-                Заполняется из удостоверений НАКС
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
-              <div className="p-2 rounded bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Основное удостоверение</div>
-                <div className="font-mono font-bold text-slate-900 mt-0.5">
-                  {welderForm.certNumber || 'Не указано'}
-                </div>
-                {(welderForm.certIssueDate || welderForm.certExpiryDate) && (
-                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-                    {formatDateDDMMYY(welderForm.certIssueDate) || '—'} —{' '}
-                    {formatDateDDMMYY(welderForm.certExpiryDate) || '—'}
-                  </div>
-                )}
-              </div>
-
-              <div className="p-2 rounded bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Способы сварки и стали</div>
-                <div className="font-mono font-bold text-[#1e3799] mt-0.5">
-                  {welderForm.allowedMethods.length > 0
-                    ? welderForm.allowedMethods.join(', ')
-                    : '—'}
-                </div>
-                <div className="text-[10px] text-slate-700 font-mono mt-0.5">
-                  {(welderForm.steelGroups || []).length > 0
-                    ? (welderForm.steelGroups || []).join(', ')
-                    : 'Группы сталей не заданы'}
-                </div>
-              </div>
-
-              <div className="p-2 rounded bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Общий диапазон Ø и S</div>
-                <div className="font-mono font-semibold text-slate-800 mt-0.5">
-                  Ø:{' '}
-                  {formatNumericBoundRange(
-                    welderForm.minDiameterMm,
-                    welderForm.maxDiameterMm
-                  )}
-                </div>
-                <div className="font-mono font-semibold text-slate-800 mt-0.5">
-                  S:{' '}
-                  {formatNumericBoundRange(
-                    welderForm.minWallThicknessMm,
-                    welderForm.maxWallThicknessMm
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <label className="block text-[10px] font-semibold text-slate-600">
-                  Область аттестации
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const summary = buildAttestationAreaSummary(welderForm.naksCerts);
-                    if (summary) {
-                      setWelderForm((prev) => ({ ...prev, attestationArea: summary }));
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-200 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[10px] font-semibold cursor-pointer"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>Обновить из удостоверений</span>
-                </button>
-              </div>
-              <input
-                type="text"
-                list="welder-attestation-area-suggestions"
-                value={welderForm.attestationArea || ''}
-                onChange={(e) =>
-                  setWelderForm((prev) => ({ ...prev, attestationArea: e.target.value }))
-                }
-                placeholder="Формируется автоматически из карточек удостоверений НАКС"
-                className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md text-xs"
-              />
-              {fieldSuggestions.attestationAreas.length > 0 && (
-                <datalist id="welder-attestation-area-suggestions">
-                  {fieldSuggestions.attestationAreas.map((area) => (
-                    <option key={area} value={area} />
-                  ))}
-                </datalist>
-              )}
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block font-medium text-slate-700 mb-1">
-                  № основного удостоверения НАКС *
-                </label>
-                <input
-                  type="text"
-                  required={(welderForm.naksCerts || []).length === 0}
-                  value={welderForm.certNumber}
-                  onChange={(e) =>
-                    setWelderForm((prev) => ({ ...prev, certNumber: e.target.value }))
-                  }
-                  placeholder="Напр.: УР-1АЦ-I-04512"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-              </div>
-              <div>
-                <label className="flex justify-between font-medium text-slate-700 mb-1">
-                  <span>Дата выдачи</span>
-                  <span className="font-mono text-[#1e3799]">
-                    {formatDateDDMMYY(welderForm.certIssueDate)}
-                  </span>
-                </label>
-                <input
-                  type="date"
-                  value={welderForm.certIssueDate || ''}
-                  onChange={(e) =>
-                    setWelderForm((prev) => ({ ...prev, certIssueDate: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-              </div>
-              <div>
-                <label className="flex justify-between font-medium text-slate-700 mb-1">
-                  <span>Срок действия до</span>
-                  <span className="font-mono text-[#1e3799]">
-                    {formatDateDDMMYY(welderForm.certExpiryDate)}
-                  </span>
-                </label>
-                <input
-                  type="date"
-                  value={welderForm.certExpiryDate || ''}
-                  onChange={(e) =>
-                    setWelderForm((prev) => ({ ...prev, certExpiryDate: e.target.value }))
-                  }
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-                {welderForm.certExpiryDate && (() => {
-                  const status = checkNaksCertStatus(welderForm.certExpiryDate);
-                  return (
-                    <div className="mt-1">
-                      {status.badgeVariant === 'expired' && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700">
-                          {status.message}
-                        </span>
-                      )}
-                      {status.badgeVariant === 'expiring' && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
-                          {status.message}
-                        </span>
-                      )}
-                      {status.badgeVariant === 'valid' && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
-                          {status.message}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-medium text-slate-700 mb-1">
-                Область аттестации
-              </label>
-              <input
-                type="text"
-                list="welder-attestation-area-suggestions"
-                value={welderForm.attestationArea || ''}
-                onChange={(e) =>
-                  setWelderForm((prev) => ({ ...prev, attestationArea: e.target.value }))
-                }
-                placeholder="Напр.: РД · ПАО «Газпром» · НГДО пп. 3, 4 · М01 Ø≥28.5, S≥3"
-                className="w-full px-3 py-2 border border-slate-300 rounded-md"
-              />
-              {fieldSuggestions.attestationAreas.length > 0 && (
-                <datalist id="welder-attestation-area-suggestions">
-                  {fieldSuggestions.attestationAreas.map((area) => (
-                    <option key={area} value={area} />
-                  ))}
-                </datalist>
-              )}
-            </div>
-
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-3">
-              <div className="text-[11px] font-bold text-slate-800">
-                Параметры аттестации НАКС для автоматической проверки стыков
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <div className="text-[10px] font-semibold text-slate-600 mb-1.5">
-                    Допущенные способы сварки
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ALL_WELDING_METHODS.map((method) => {
-                      const active = welderForm.allowedMethods.includes(method);
-                      return (
-                        <button
-                          key={method}
-                          type="button"
-                          onClick={() => toggleAllowedMethod(method)}
-                          className={`px-2 py-1 rounded border font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#1e3799] text-white border-[#1e3799]'
-                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-                          }`}
-                        >
-                          {method}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[10px] font-semibold text-slate-600 mb-1.5">
-                    Группы свариваемых сталей
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {Array.from(
-                      new Set([...STANDARD_STEEL_GROUPS, ...(welderForm.steelGroups || [])])
-                    ).map((sg) => {
-                      const active = (welderForm.steelGroups || []).includes(sg);
-                      return (
-                        <button
-                          key={sg}
-                          type="button"
-                          onClick={() => toggleSteelGroup(sg)}
-                          className={`px-2 py-1 rounded border font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#1e3799] text-white border-[#1e3799]'
-                              : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-                          }`}
-                        >
-                          {sg}
-                        </button>
-                      );
-                    })}
-                    <div className="inline-flex items-center gap-1">
-                      <input
-                        type="text"
-                        value={customSteelGroup}
-                        onChange={(e) => setCustomSteelGroup(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddCustomSteelGroup();
-                          }
-                        }}
-                        placeholder="Своя"
-                        className="w-16 px-1.5 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddCustomSteelGroup}
-                        className="p-1 rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer"
-                        title="Добавить группу стали"
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
-                    Мин. диаметр Ø, мм
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={welderForm.minDiameterMm ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value ? parseFloat(e.target.value) : undefined;
-                      setWelderForm((prev) => ({ ...prev, minDiameterMm: val }));
-                    }}
-                    placeholder="57"
-                    className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
-                    Макс. диаметр Ø, мм
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={welderForm.maxDiameterMm ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value ? parseFloat(e.target.value) : undefined;
-                      setWelderForm((prev) => ({ ...prev, maxDiameterMm: val }));
-                    }}
-                    placeholder="и выше"
-                    className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
-                    Мин. толщина S, мм
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={welderForm.minWallThicknessMm ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value ? parseFloat(e.target.value) : undefined;
-                      setWelderForm((prev) => ({ ...prev, minWallThicknessMm: val }));
-                    }}
-                    placeholder="3.0"
-                    className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
-                    Макс. толщина S, мм
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={welderForm.maxWallThicknessMm ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value ? parseFloat(e.target.value) : undefined;
-                      setWelderForm((prev) => ({ ...prev, maxWallThicknessMm: val }));
-                    }}
-                    placeholder="и выше"
-                    className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
-                  />
-                </div>
-              </div>
-            </div>
-          </>
-        )}
+        {/* Сводка параметров аттестации НАКС: для личных сварщиков заполняется строго из удостоверений */}
+        <WelderAttestationSummaryPanel
+          isBrigade={welderModal.isBrigade}
+          welderForm={welderForm}
+          setWelderForm={setWelderForm}
+          fieldSuggestions={fieldSuggestions}
+          customSteelGroup={customSteelGroup}
+          setCustomSteelGroup={setCustomSteelGroup}
+          onToggleAllowedMethod={toggleAllowedMethod}
+          onToggleSteelGroup={toggleSteelGroup}
+          onAddCustomSteelGroup={handleAddCustomSteelGroup}
+          onAddNaksCert={handleAddNaksCert}
+          allWeldingMethods={ALL_WELDING_METHODS}
+          standardSteelGroups={STANDARD_STEEL_GROUPS}
+        />
 
         <div>
           <label className="block font-medium text-slate-700 mb-1">

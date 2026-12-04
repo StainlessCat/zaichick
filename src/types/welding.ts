@@ -92,6 +92,7 @@ export type AppSection =
   | 'registry'
   | 'testing_circuits'
   | 'executive_docs'
+  | 'svok'
   | 'laboratory'
   | 'project_linelist'
   | 'welding_tech'
@@ -331,6 +332,7 @@ export interface FacilityObject {
   rdCodes: {
     code: string;
     title: string;
+    actualRevision?: string;
     contours: string[];
   }[];
 }
@@ -400,6 +402,25 @@ export interface NaksMaterialScope {
   maxDiameterMm?: number; // Макс. наружный диаметр, мм (undefined = «и выше»)
 }
 
+export interface NaksAttestationScopeColumn {
+  label?: string; // Название колонки (напр. «Трубы и листы», «Арматура СК»)
+  weldingType?: WeldingType; // Вид (способ) сварки в колонке
+  detailTypes?: string[]; // Вид деталей: Т, Л, Л+Т, С, Л+С, С+С, П
+  seamTypes?: string[]; // Типы швов: СШ, УШ
+  steelGroups?: string[]; // Группы сталей в колонке: М01, М07, М01+М07
+  electrodeCoatingTypes?: string[]; // Типы покрытий электродов: Б, А, Р, РА, РБ, РЦ, Ц
+  weldingMaterialsText?: string; // Текстовое описание сварочных материалов (напр. «Сварочные материалы для групп 1(М01), (М07)»)
+  minWallThicknessMm?: number; // Толщина деталей от, мм
+  maxWallThicknessMm?: number; // Толщина деталей до, мм (undefined = «и выше»)
+  minDiameterMm?: number; // Диаметр деталей / стержней от, мм
+  maxDiameterMm?: number; // Диаметр деталей / стержней до, мм (undefined = «и выше»)
+  isRebarDiameter?: boolean; // Признак диапазона диаметров стержней (для СК: С, Л+С, С+С)
+  weldingPositions?: string[]; // Положения при сварке: В1, Г, Н1, Н2, Н45, П1, П2
+  jointRootTypes?: string[]; // Вид соединения: ос, дс, ос (бп), ос (сп), дс (бз), дс (зк)
+  rodAxisPositions?: string[]; // Положение осей стержней (ГОСТ 14098): В, Г, Н
+  rebarJointTypes?: string[]; // Типы сварных соединений арматуры: С21-Рн, С23-Рэ, Н1-Рш, К3-Рп, Т12-Рз
+}
+
 export interface WelderNaksCert {
   weldingType: WeldingType; // Способ сварки (РАД, РД, РАД+РД, МП, АФ)
   certNumber: string; // Номер удостоверения НАКС
@@ -411,19 +432,28 @@ export interface WelderNaksCert {
   maxDiameterMm?: number; // Максимальный аттестованный диаметр трубы Ø, мм (undefined = «и выше»)
   minWallThicknessMm?: number; // Минимальная аттестованная толщина стенки S, мм (общий / фолбэк)
   maxWallThicknessMm?: number; // Максимальная аттестованная толщина стенки S, мм (undefined = «и выше»)
-  steelGroups?: string[]; // Группы свариваемых сталей (М01, М03, М03+М01, М11 и др.)
+  steelGroups?: string[]; // Группы свариваемых сталей (М01, М03, М03+М01, М07, М11 и др.)
   isGazpromAttested?: boolean; // Аттестован с учётом «Положения об аттестации на объектах ПАО „Газпром“»
   opoGroups?: NaksOpoGroupScope[]; // Группы ТУ ОПО и пункты
   materialScopes?: NaksMaterialScope[]; // Раздельные допуски по Ø и S в разрезе групп сталей
+  scopeColumns?: NaksAttestationScopeColumn[]; // Многоколоночная «Область распространения аттестации» (стр. 3 бланка НАКС)
   lastWorkConfirmationDate?: string; // Стр. 4: дата последней отметки «Сведения о работе сварщика» (раз в 6 мес.)
   seamTypes?: string[]; // Вид шва: СШ, УШ
-  detailTypes?: string[]; // Вид деталей: Т, Л, Л+Т, П
-  jointRootTypes?: string[]; // Вид соединения / корень: ос (бп), ос (сп), ос (оп), дс (бз), дс (зк)
+  detailTypes?: string[]; // Вид деталей: Т, Л, Л+Т, С, Л+С, С+С, П
+  jointRootTypes?: string[]; // Вид соединения / корень: ос, дс, ос (бп), ос (сп), ос (оп), дс (бз), дс (зк)
   weldingPositions?: string[]; // Положения при сварке: Н1, Н2, Г, В1, В2, Н45, П1, П2
   electrodeCoatingTypes?: string[]; // Типы покрытий электродов (для РД): Б, А, Р, РА, РБ, РЦ, Ц
+  weldingMaterialsText?: string; // Сварочные материалы (текст по бланку)
+  rodAxisPositions?: string[]; // Положение осей стержней: В, Г, Н
+  rebarJointTypes?: string[]; // Типы сварного соединения арматуры: С21-Рн, С23-Рэ, Н1-Рш, К3-Рп, Т12-Рз
   protocolNumber?: string; // № протокола аттестации НАКС
   protocolDate?: string; // Дата протокола аттестации (YYYY-MM-DD / ДД.ММ.ГГ)
+  protocolKind?: string; // Вид аттестации (Первичная, Периодическая, Дополнительная, Внеочередная)
+  attestationPlace?: string; // Место проведения аттестации (напр. ТОР-5АЦ, 8АП)
+  specialPrepCert?: string; // Удостоверение о спецподготовке (напр. ТОР-1ЦСП-I-22889 от 04.11.2024 г.)
   attestationCenter?: string; // Аттестационный центр (АЦ НАКС)
+  attestationComplianceNumber?: string; // Аттестат соответствия АЦ № (напр. АС-САСв-133)
+  attestationComplianceExpiryDate?: string; // Срок действия аттестата соответствия АЦ
   naksCheckUrl?: string; // Ссылка на проверку удостоверения в реестре НАКС (с QR-кода)
 }
 

@@ -11,7 +11,7 @@ import {
   applyBulkUpdateToLineList,
   buildUniqueLineId,
 } from '../../utils/weldingLogic';
-import { getUserRolePermissions } from '../../utils/rbac';
+import { canManageSvokSection, getUserRolePermissions } from '../../utils/rbac';
 import type { FacilityGeoOverride } from '../useServerSync';
 import type {
   LineBatchImportSummary,
@@ -805,6 +805,110 @@ export function useLineListActions(params: UseLineListActionsParams) {
     ]
   );
 
+  const handleSaveFacilitySvok = useCallback(
+    async (
+      facilityName: string,
+      items: Array<{
+        code: string;
+        previousCode?: string;
+        title: string;
+        actualRevision: string;
+      }>
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!isAuthenticated || !currentUser.login) {
+        setIsLoginModalOpen(true);
+        const msg = 'Изменение СВОК запрещено: требуется авторизация на сервере.';
+        notifyError(msg);
+        return { ok: false, error: msg };
+      }
+      if (!canManageSvokSection(currentUser)) {
+        const msg =
+          'Доступ запрещён: управление СВОК доступно только суперадминистратору и администратору ПТО.';
+        notifyError(msg);
+        return { ok: false, error: msg };
+      }
+      const cleanName = facilityName.trim();
+      try {
+        setIsDbSyncing(true);
+        const serverFac = serverFacilities.find(
+          (f) => f.name.trim() === cleanName
+        );
+        const facId = serverFac?.id && UUID_RE.test(serverFac.id)
+          ? serverFac.id
+          : await ensureFacilityId(cleanName, serverFac?.id);
+        const version = serverFac?.version ?? 1;
+        const updatedFac = await zaychickApi.updateFacilitySvok(facId, {
+          version,
+          items,
+        });
+
+        setServerFacilities((prev) => {
+          const exists = prev.some((f) => f.id === updatedFac.id);
+          return exists
+            ? prev.map((f) => (f.id === updatedFac.id ? updatedFac : f))
+            : [...prev, updatedFac];
+        });
+
+        const renames = items.filter(
+          (it) => it.previousCode && it.previousCode.trim() !== it.code.trim()
+        );
+        if (renames.length > 0) {
+          const renameMap = new Map(
+            renames.map((r) => [r.previousCode!.trim(), r.code.trim()])
+          );
+          setProjectLineList((prev) =>
+            prev.map((l) =>
+              l.objectName.trim() === cleanName && renameMap.has(l.rdCode.trim())
+                ? { ...l, rdCode: renameMap.get(l.rdCode.trim())! }
+                : l
+            )
+          );
+          setLrvCatalog((prev) =>
+            prev.map((it) =>
+              it.objectName.trim() === cleanName && renameMap.has(it.rdCode.trim())
+                ? { ...it, rdCode: renameMap.get(it.rdCode.trim())! }
+                : it
+            )
+          );
+          setJoints((prev) =>
+            prev.map((j) =>
+              j.objectName.trim() === cleanName && renameMap.has(j.rdCode.trim())
+                ? { ...j, rdCode: renameMap.get(j.rdCode.trim())! }
+                : j
+            )
+          );
+        }
+
+        bumpRevisionMeta(`Обновлён СВОК объекта «${cleanName}»`, currentUser.fullName);
+        return { ok: true };
+      } catch (err) {
+        reportError(err, 'Ошибка сохранения СВОК');
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Не удалось сохранить СВОК на сервере.';
+        return { ok: false, error: msg };
+      } finally {
+        setIsDbSyncing(false);
+      }
+    },
+    [
+      bumpRevisionMeta,
+      currentUser,
+      ensureFacilityId,
+      isAuthenticated,
+      notifyError,
+      reportError,
+      serverFacilities,
+      setIsDbSyncing,
+      setIsLoginModalOpen,
+      setJoints,
+      setLrvCatalog,
+      setProjectLineList,
+      setServerFacilities,
+    ]
+  );
+
   return {
     handleAddLineItems,
     handleUpdateLineItem,
@@ -814,5 +918,6 @@ export function useLineListActions(params: UseLineListActionsParams) {
     handleDeleteRdCode,
     handleSaveFacilityLocation,
     handleCreateStandaloneObject,
+    handleSaveFacilitySvok,
   };
 }

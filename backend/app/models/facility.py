@@ -97,6 +97,9 @@ class FacilityRdCode(Base):
     )
     code: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     title: Mapped[str] = mapped_column(String(512), nullable=False, default="")
+    actual_revision: Mapped[str] = mapped_column(
+        String(128), nullable=False, default="", server_default=""
+    )
     contours: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
 
     facility: Mapped[Facility] = relationship(back_populates="rd_codes")

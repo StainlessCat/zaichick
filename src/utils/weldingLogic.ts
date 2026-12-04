@@ -30,6 +30,7 @@ export * from './journals';
 export * from './weatherService';
 export * from './weldersDirectory';
 export * from './naksScopeUtils';
+export * from './naksScopeColumns';
 export * from './admissionSheetUtils';
 export * from './admissionSheetValidation';
 export * from './admissionSheetPrintHtml';

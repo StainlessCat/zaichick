@@ -1,14 +1,21 @@
 import { useModalDismiss } from '../../hooks/useModalDismiss';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Layers, Lock, X } from 'lucide-react';
-import { ExecutiveDocStatus, ProjectLineItem, TestCircuit } from '../../types/welding';
+import {
+  ExecutiveDocStatus,
+  FacilityObject,
+  ProjectLineItem,
+  TestCircuit,
+} from '../../types/welding';
 import { formatDateDDMMYY } from '../../utils/weldingLogic';
+import { getFacilitySvokCodeList } from '../../utils/svokValidation';
 
 interface LineListBulkEditModalProps {
   isOpen: boolean;
   onClose: () => void;
   selectedLineIds: string[];
   lineList: ProjectLineItem[];
+  facilities?: FacilityObject[];
   testCircuits?: TestCircuit[];
   onApplyBulk: (patch: Partial<ProjectLineItem>) => void;
 }
@@ -18,6 +25,7 @@ export const LineListBulkEditModal: React.FC<LineListBulkEditModalProps> = ({
   onClose,
   selectedLineIds,
   lineList,
+  facilities = [],
   testCircuits = [],
   onApplyBulk,
 }) => {
@@ -111,6 +119,16 @@ export const LineListBulkEditModal: React.FC<LineListBulkEditModalProps> = ({
     }
     return testCircuits;
   }, [testCircuits, selectedLines]);
+
+  const svokRdOptions = useMemo(() => {
+    const objNames = Array.from(
+      new Set(selectedLines.map((l) => l.objectName).filter(Boolean))
+    );
+    if (objNames.length === 1) {
+      return getFacilitySvokCodeList(facilities, objNames[0]);
+    }
+    return getFacilitySvokCodeList(facilities);
+  }, [facilities, selectedLines]);
 
   const isDirty = Boolean(
     bulkEnableQuality ||
@@ -317,14 +335,19 @@ export const LineListBulkEditModal: React.FC<LineListBulkEditModalProps> = ({
                 <span className="text-xs font-bold text-slate-900">Шифр РД</span>
               </label>
               {bulkEnableRd && (
-                <input
-                  type="text"
-                  list="ll-rds-list"
+                <select
                   value={bulkRdCode}
                   onChange={(e) => setBulkRdCode(e.target.value)}
-                  placeholder="Введите или выберите шифр РД"
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono"
-                />
+                  aria-label="Шифр РД из СВОК"
+                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono cursor-pointer"
+                >
+                  <option value="">Выберите шифр РД из СВОК...</option>
+                  {svokRdOptions.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
               )}
             </div>
 

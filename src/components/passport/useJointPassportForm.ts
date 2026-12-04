@@ -138,13 +138,15 @@ export function useJointPassportForm({
     weatherStation: 'Метеостанция объекта',
     latitude: 66.53,
     longitude: 66.6,
-    rdCodes: [
-      {
-        code: defaultRdCode || 'НОВЫЙ-ШИФР-РД',
-        title: 'Рабочая документация',
-        contours: ['Основной контур'],
-      },
-    ],
+    rdCodes: defaultRdCode
+      ? [
+          {
+            code: defaultRdCode,
+            title: 'Рабочая документация',
+            contours: ['Основной контур'],
+          },
+        ]
+      : [],
   };
 
   const firstFac =
@@ -154,8 +156,7 @@ export function useJointPassportForm({
   const firstRd =
     firstFac.rdCodes.find((r) => r.code === defaultRdCode)?.code ||
     firstFac.rdCodes[0]?.code ||
-    defaultRdCode ||
-    'НОВЫЙ-ШИФР-РД';
+    '';
   const firstLineObj =
     projectLineList.find(
       (l) => l.objectName === firstFac.name && l.rdCode === firstRd

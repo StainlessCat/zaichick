@@ -265,3 +265,155 @@ export function splitMaterialForPartialReplacement(params: {
     replacementItem,
   };
 }
+
+export interface EffectiveLrvFields {
+  isSubstituted: boolean;
+  effective: {
+    lrvCode: string;
+    shortName: string;
+    fullName?: string;
+    material: string;
+    ntd: string;
+    manufacturer?: string;
+    diameterMm: number;
+    wallThickness: number;
+  };
+  projectBaseline: {
+    lrvCode: string;
+    shortName: string;
+    fullName?: string;
+    material: string;
+    ntd: string;
+    manufacturer?: string;
+    diameterMm: number;
+    wallThickness: number;
+  };
+  notice?: MaterialReplacementNotice;
+}
+
+/**
+ * Разрешает приоритетные реквизиты позиции ЛРВ с учётом замены на непроектный материал.
+ * Исходные проектные поля на самом LRVItem остаются нетронутыми и доступны в projectBaseline.
+ */
+export function resolveEffectiveLrvFields(item: LRVItem): EffectiveLrvFields {
+  const projectBaseline = {
+    lrvCode: item.lrvCode,
+    shortName: item.shortName,
+    fullName: item.fullName,
+    material: item.material,
+    ntd: item.ntd,
+    manufacturer: item.manufacturer,
+    diameterMm: item.diameterMm,
+    wallThickness: item.wallThickness,
+  };
+
+  const notice = item.replacementNotice;
+  const isSubstituted = Boolean(
+    notice &&
+      notice.isNonProjectSubstitution &&
+      notice.isActive !== false &&
+      (notice.replacementShortName ||
+        notice.replacementMaterial ||
+        notice.replacementNtd ||
+        notice.replacementLrvCode ||
+        notice.replacementManufacturer ||
+        notice.replacementDiameterMm ||
+        notice.replacementWallThickness)
+  );
+
+  if (!isSubstituted || !notice) {
+    return {
+      isSubstituted: false,
+      effective: { ...projectBaseline },
+      projectBaseline,
+      notice,
+    };
+  }
+
+  return {
+    isSubstituted: true,
+    effective: {
+      lrvCode: notice.replacementLrvCode?.trim() || item.lrvCode,
+      shortName: notice.replacementShortName?.trim() || item.shortName,
+      fullName: notice.replacementFullName?.trim() || item.fullName,
+      material: notice.replacementMaterial?.trim() || item.material,
+      ntd: notice.replacementNtd?.trim() || item.ntd,
+      manufacturer: notice.replacementManufacturer?.trim() || item.manufacturer,
+      diameterMm:
+        notice.replacementDiameterMm !== undefined && notice.replacementDiameterMm > 0
+          ? notice.replacementDiameterMm
+          : item.diameterMm,
+      wallThickness:
+        notice.replacementWallThickness !== undefined && notice.replacementWallThickness > 0
+          ? notice.replacementWallThickness
+          : item.wallThickness,
+    },
+    projectBaseline,
+    notice,
+  };
+}
+
+export interface NonProjectSubstitutionInput {
+  letterNumber: string;
+  letterDate: string;
+  approvedBy: string;
+  reason: string;
+  replacementLrvCode?: string;
+  replacementShortName?: string;
+  replacementFullName?: string;
+  replacementMaterial?: string;
+  replacementNtd?: string;
+  replacementManufacturer?: string;
+  replacementDiameterMm?: number;
+  replacementWallThickness?: number;
+}
+
+/**
+ * Применяет непроектную замену поверх проектной позиции ЛРВ без перезаписи базовых проектных полей.
+ */
+export function applyNonProjectSubstitution(
+  item: LRVItem,
+  input: NonProjectSubstitutionInput
+): LRVItem {
+  return {
+    ...item,
+    replacementLetter: input.letterNumber.trim(),
+    replacementDate: input.letterDate.trim(),
+    replacementNotice: {
+      letterNumber: input.letterNumber.trim(),
+      letterDate: input.letterDate.trim(),
+      approvedBy: input.approvedBy.trim(),
+      originalMaterialId: item.id,
+      originalMaterialCode: item.lrvCode,
+      replacedQuantity: item.totalSpecQty ?? item.specQty ?? 0,
+      reason: input.reason.trim(),
+      isActive: true,
+      isNonProjectSubstitution: true,
+      replacementLrvCode: input.replacementLrvCode?.trim() || undefined,
+      replacementShortName: input.replacementShortName?.trim() || undefined,
+      replacementFullName: input.replacementFullName?.trim() || undefined,
+      replacementMaterial: input.replacementMaterial?.trim() || undefined,
+      replacementNtd: input.replacementNtd?.trim() || undefined,
+      replacementManufacturer: input.replacementManufacturer?.trim() || undefined,
+      replacementDiameterMm:
+        input.replacementDiameterMm && input.replacementDiameterMm > 0
+          ? input.replacementDiameterMm
+          : undefined,
+      replacementWallThickness:
+        input.replacementWallThickness && input.replacementWallThickness > 0
+          ? input.replacementWallThickness
+          : undefined,
+    },
+  };
+}
+
+/**
+ * Отключает активную замену на непроектный материал и возвращает приоритет исходным проектным данным.
+ */
+export function clearNonProjectSubstitution(item: LRVItem): LRVItem {
+  return {
+    ...item,
+    replacementNotice: undefined,
+  };
+}
+

@@ -48,6 +48,7 @@ export interface LrvTableProps {
   onOpenReplaceBatch: (item: LRVItem, batch: MaterialBatchAct) => void;
   onOpenJointsByLrvCode?: (lrvCode: string, rdCode?: string) => void;
   onRequestDeleteOrSupersede: (item: LRVItem) => void;
+  onOpenSubstitute?: (item: LRVItem) => void;
   onConfirmDeleteSingle: (id: string) => void;
   onCancelConfirmDelete: () => void;
   onOpenScans?: (item: LRVItem) => void;
@@ -85,6 +86,7 @@ export const LrvTable: React.FC<LrvTableProps> = ({
   onOpenReplaceBatch,
   onOpenJointsByLrvCode,
   onRequestDeleteOrSupersede,
+  onOpenSubstitute,
   onConfirmDeleteSingle,
   onCancelConfirmDelete,
   onOpenScans,
@@ -231,6 +233,7 @@ export const LrvTable: React.FC<LrvTableProps> = ({
                   onOpenReplaceBatch={(batch) => onOpenReplaceBatch(item, batch)}
                   onOpenJointsByLrvCode={onOpenJointsByLrvCode}
                   onRequestDeleteOrSupersede={() => onRequestDeleteOrSupersede(item)}
+                  onOpenSubstitute={onOpenSubstitute ? () => onOpenSubstitute(item) : undefined}
                   onConfirmDeleteSingle={() => onConfirmDeleteSingle(item.id)}
                   onCancelConfirmDelete={onCancelConfirmDelete}
                   onOpenScans={onOpenScans ? () => onOpenScans(item) : undefined}

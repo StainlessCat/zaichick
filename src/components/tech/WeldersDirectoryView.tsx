@@ -28,10 +28,14 @@ import {
 import {
   buildAttestationAreaSummary,
   checkNaksCertStatus,
+  createPipeScopeColumn,
   deriveWelderAttestationFromCerts,
   extractCanonicalSteelGroups,
   formatDateDDMMYY,
+  isValidHttpUrlInput,
+  sanitizeSafeHttpUrl,
   STANDARD_NAKS_STEEL_GROUPS,
+  syncCertFlatFieldsFromScopeColumns,
   syncWelderProfileWithCerts,
 } from '../../utils/weldingLogic';
 import {
@@ -65,15 +69,17 @@ function createEmptyWelderDraft(isBrigade: boolean): WelderProfile {
   const initialCerts: WelderNaksCert[] = isBrigade
     ? []
     : [
-        {
-          weldingType: 'РД',
-          certNumber: '',
-          issueDate: '',
-          expiryDate: '',
-          isGazpromAttested: false,
-          opoGroups: [],
-          materialScopes: [{ steelGroup: 'М01' }],
-        },
+        syncCertFlatFieldsFromScopeColumns(
+          {
+            weldingType: 'РД',
+            certNumber: '',
+            issueDate: '',
+            expiryDate: '',
+            isGazpromAttested: false,
+            opoGroups: [],
+          },
+          [createPipeScopeColumn('РД')]
+        ),
       ];
 
   const base: WelderProfile = {
@@ -407,6 +413,23 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
           electrodeCoatingTypes: c.electrodeCoatingTypes
             ? [...c.electrodeCoatingTypes]
             : undefined,
+          rodAxisPositions: c.rodAxisPositions ? [...c.rodAxisPositions] : undefined,
+          rebarJointTypes: c.rebarJointTypes ? [...c.rebarJointTypes] : undefined,
+          scopeColumns: c.scopeColumns
+            ? c.scopeColumns.map((col) => ({
+                ...col,
+                detailTypes: col.detailTypes ? [...col.detailTypes] : undefined,
+                seamTypes: col.seamTypes ? [...col.seamTypes] : undefined,
+                steelGroups: col.steelGroups ? [...col.steelGroups] : undefined,
+                electrodeCoatingTypes: col.electrodeCoatingTypes
+                  ? [...col.electrodeCoatingTypes]
+                  : undefined,
+                weldingPositions: col.weldingPositions ? [...col.weldingPositions] : undefined,
+                jointRootTypes: col.jointRootTypes ? [...col.jointRootTypes] : undefined,
+                rodAxisPositions: col.rodAxisPositions ? [...col.rodAxisPositions] : undefined,
+                rebarJointTypes: col.rebarJointTypes ? [...col.rebarJointTypes] : undefined,
+              }))
+            : undefined,
         })),
         admissionSheets: (item.admissionSheets || []).map((s) => ({
           ...s,
@@ -500,20 +523,22 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
         existingCerts[0]?.weldingType ||
         prev.allowedMethods[0] ||
         'РД';
-      const newCert: WelderNaksCert = {
-        weldingType: defaultType,
-        certNumber: '',
-        issueDate: '',
-        expiryDate: '',
-        isGazpromAttested: false,
-        opoGroups: [],
-        materialScopes: [{ steelGroup: 'М01' }],
-      };
+      const newCert: WelderNaksCert = syncCertFlatFieldsFromScopeColumns(
+        {
+          weldingType: defaultType,
+          certNumber: '',
+          issueDate: '',
+          expiryDate: '',
+          isGazpromAttested: false,
+          opoGroups: [],
+        },
+        [createPipeScopeColumn(defaultType)]
+      );
       const updated = {
         ...prev,
         naksCerts: [...existingCerts, newCert],
       };
-      return syncWelderProfileWithCerts(updated, { clearWhenEmpty: !welderModal.item });
+      return syncWelderProfileWithCerts(updated, { clearWhenEmpty: !prev.isBrigade });
     });
   };
 
@@ -525,7 +550,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
           i === idx ? { ...c, ...patch } : c
         ),
       };
-      return syncWelderProfileWithCerts(updated, { clearWhenEmpty: !welderModal.item });
+      return syncWelderProfileWithCerts(updated, { clearWhenEmpty: !prev.isBrigade });
     });
   };
 
@@ -535,7 +560,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
         ...prev,
         naksCerts: (prev.naksCerts || []).filter((_, i) => i !== idx),
       };
-      return syncWelderProfileWithCerts(updated, { clearWhenEmpty: !welderModal.item });
+      return syncWelderProfileWithCerts(updated, { clearWhenEmpty: !prev.isBrigade });
     });
   };
 
@@ -618,7 +643,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       const c = welderForm.naksCerts![i];
       if (!c.certNumber.trim()) {
         setModalError(
-          `Укажите номер удостоверения НАКС в дополнительной строке №${i + 1} или удалите пустую строку.`
+          `Укажите номер удостоверения НАКС №${i + 1} или удалите пустую карточку.`
         );
         return;
       }
@@ -631,6 +656,12 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       if (c.protocolDate && c.expiryDate && c.protocolDate > c.expiryDate) {
         setModalError(
           `В удостоверении НАКС №${i + 1} дата протокола позже срока действия удостоверения.`
+        );
+        return;
+      }
+      if (!isValidHttpUrlInput(c.naksCheckUrl)) {
+        setModalError(
+          `В удостоверении НАКС №${i + 1} некорректная ссылка проверки реестра НАКС.`
         );
         return;
       }
@@ -654,51 +685,30 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
         );
         return;
       }
-      const cleanedScopes = (c.materialScopes || [])
-        .filter((ms) => Boolean(ms.steelGroup && ms.steelGroup.trim()))
-        .map((ms) => {
-          const cleanGroup = ms.steelGroup.trim();
-          const isCombined =
-            cleanGroup.includes('+') ||
-            extractCanonicalSteelGroups(cleanGroup).length >= 2;
-          if (isCombined) {
-            return {
-              steelGroup: cleanGroup,
-              minWallThicknessMm: undefined,
-              maxWallThicknessMm: undefined,
-              minDiameterMm: undefined,
-              maxDiameterMm: undefined,
-            };
-          }
-          return {
-            steelGroup: cleanGroup,
-            minWallThicknessMm: ms.minWallThicknessMm,
-            maxWallThicknessMm: ms.maxWallThicknessMm,
-            minDiameterMm: ms.minDiameterMm,
-            maxDiameterMm: ms.maxDiameterMm,
-          };
-        });
 
-      for (const ms of cleanedScopes) {
-        if (
-          ms.minDiameterMm !== undefined &&
-          ms.maxDiameterMm !== undefined &&
-          ms.minDiameterMm > ms.maxDiameterMm
-        ) {
-          setModalError(
-            `В удостоверении НАКС №${i + 1} (${ms.steelGroup}) минимальный диаметр превышает максимальный.`
-          );
-          return;
-        }
-        if (
-          ms.minWallThicknessMm !== undefined &&
-          ms.maxWallThicknessMm !== undefined &&
-          ms.minWallThicknessMm > ms.maxWallThicknessMm
-        ) {
-          setModalError(
-            `В удостоверении НАКС №${i + 1} (${ms.steelGroup}) минимальная толщина стенки превышает максимальную.`
-          );
-          return;
+      if (c.scopeColumns && c.scopeColumns.length > 0) {
+        for (let colIdx = 0; colIdx < c.scopeColumns.length; colIdx++) {
+          const col = c.scopeColumns[colIdx];
+          if (
+            col.minDiameterMm !== undefined &&
+            col.maxDiameterMm !== undefined &&
+            col.minDiameterMm > col.maxDiameterMm
+          ) {
+            setModalError(
+              `В удостоверении НАКС №${i + 1} (колонка ${colIdx + 1}) минимальный диаметр превышает максимальный.`
+            );
+            return;
+          }
+          if (
+            col.minWallThicknessMm !== undefined &&
+            col.maxWallThicknessMm !== undefined &&
+            col.minWallThicknessMm > col.maxWallThicknessMm
+          ) {
+            setModalError(
+              `В удостоверении НАКС №${i + 1} (колонка ${colIdx + 1}) минимальная толщина превышает максимальную.`
+            );
+            return;
+          }
         }
       }
 
@@ -709,12 +719,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
           points: (g.points || []).map((p) => p.trim()).filter(Boolean),
         }));
 
-      const derivedCertSteelGroups =
-        cleanedScopes.length > 0
-          ? Array.from(new Set(cleanedScopes.map((ms) => ms.steelGroup)))
-          : c.steelGroups;
-
-      cleanedCerts.push({
+      const baseCert: WelderNaksCert = {
         ...c,
         certNumber: c.certNumber.trim(),
         admissionSheetNumber: c.admissionSheetNumber?.trim() || undefined,
@@ -724,23 +729,96 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
         lastWorkConfirmationDate: c.lastWorkConfirmationDate || undefined,
         isGazpromAttested: Boolean(c.isGazpromAttested),
         opoGroups: cleanedOpo.length > 0 ? cleanedOpo : undefined,
-        materialScopes: cleanedScopes.length > 0 ? cleanedScopes : undefined,
-        steelGroups: derivedCertSteelGroups,
-        seamTypes: c.seamTypes && c.seamTypes.length > 0 ? [...c.seamTypes] : undefined,
-        detailTypes: c.detailTypes && c.detailTypes.length > 0 ? [...c.detailTypes] : undefined,
-        jointRootTypes:
-          c.jointRootTypes && c.jointRootTypes.length > 0 ? [...c.jointRootTypes] : undefined,
-        weldingPositions:
-          c.weldingPositions && c.weldingPositions.length > 0 ? [...c.weldingPositions] : undefined,
-        electrodeCoatingTypes:
-          c.electrodeCoatingTypes && c.electrodeCoatingTypes.length > 0
-            ? [...c.electrodeCoatingTypes]
-            : undefined,
         protocolNumber: c.protocolNumber?.trim() || undefined,
         protocolDate: c.protocolDate || undefined,
+        protocolKind: c.protocolKind?.trim() || undefined,
+        attestationPlace: c.attestationPlace?.trim() || undefined,
+        specialPrepCert: c.specialPrepCert?.trim() || undefined,
         attestationCenter: c.attestationCenter?.trim() || undefined,
-        naksCheckUrl: undefined,
-      });
+        attestationComplianceNumber: c.attestationComplianceNumber?.trim() || undefined,
+        attestationComplianceExpiryDate: c.attestationComplianceExpiryDate || undefined,
+        naksCheckUrl: sanitizeSafeHttpUrl(c.naksCheckUrl),
+      };
+
+      if (c.scopeColumns && c.scopeColumns.length > 0) {
+        cleanedCerts.push(syncCertFlatFieldsFromScopeColumns(baseCert, c.scopeColumns));
+      } else {
+        const cleanedScopes = (c.materialScopes || [])
+          .filter((ms) => Boolean(ms.steelGroup && ms.steelGroup.trim()))
+          .map((ms) => {
+            const cleanGroup = ms.steelGroup.trim();
+            const isCombined =
+              cleanGroup.includes('+') ||
+              extractCanonicalSteelGroups(cleanGroup).length >= 2;
+            if (isCombined) {
+              return {
+                steelGroup: cleanGroup,
+                minWallThicknessMm: undefined,
+                maxWallThicknessMm: undefined,
+                minDiameterMm: undefined,
+                maxDiameterMm: undefined,
+              };
+            }
+            return {
+              steelGroup: cleanGroup,
+              minWallThicknessMm: ms.minWallThicknessMm,
+              maxWallThicknessMm: ms.maxWallThicknessMm,
+              minDiameterMm: ms.minDiameterMm,
+              maxDiameterMm: ms.maxDiameterMm,
+            };
+          });
+
+        for (const ms of cleanedScopes) {
+          if (
+            ms.minDiameterMm !== undefined &&
+            ms.maxDiameterMm !== undefined &&
+            ms.minDiameterMm > ms.maxDiameterMm
+          ) {
+            setModalError(
+              `В удостоверении НАКС №${i + 1} (${ms.steelGroup}) минимальный диаметр превышает максимальный.`
+            );
+            return;
+          }
+          if (
+            ms.minWallThicknessMm !== undefined &&
+            ms.maxWallThicknessMm !== undefined &&
+            ms.minWallThicknessMm > ms.maxWallThicknessMm
+          ) {
+            setModalError(
+              `В удостоверении НАКС №${i + 1} (${ms.steelGroup}) минимальная толщина стенки превышает максимальную.`
+            );
+            return;
+          }
+        }
+
+        const derivedCertSteelGroups =
+          cleanedScopes.length > 0
+            ? Array.from(new Set(cleanedScopes.map((ms) => ms.steelGroup)))
+            : c.steelGroups;
+
+        cleanedCerts.push({
+          ...baseCert,
+          materialScopes: cleanedScopes.length > 0 ? cleanedScopes : undefined,
+          steelGroups: derivedCertSteelGroups,
+          seamTypes: c.seamTypes && c.seamTypes.length > 0 ? [...c.seamTypes] : undefined,
+          detailTypes: c.detailTypes && c.detailTypes.length > 0 ? [...c.detailTypes] : undefined,
+          jointRootTypes:
+            c.jointRootTypes && c.jointRootTypes.length > 0 ? [...c.jointRootTypes] : undefined,
+          weldingPositions:
+            c.weldingPositions && c.weldingPositions.length > 0 ? [...c.weldingPositions] : undefined,
+          electrodeCoatingTypes:
+            c.electrodeCoatingTypes && c.electrodeCoatingTypes.length > 0
+              ? [...c.electrodeCoatingTypes]
+              : undefined,
+        });
+      }
+    }
+
+    if (!welderForm.isBrigade && cleanedCerts.length === 0) {
+      setModalError(
+        'Добавьте хотя бы одно удостоверение НАКС — параметры аттестации личного сварщика заполняются из удостоверений.'
+      );
+      return;
     }
 
     const useDerivedFromCerts = !welderForm.isBrigade && cleanedCerts.length > 0;

@@ -92,6 +92,11 @@ const MAIN_NAV_ITEMS: MainNavItem[] = [
     title: 'Исполнительная документация',
   },
   {
+    id: 'svok',
+    shortLabel: 'СВОК',
+    title: 'СВОК — перечень шифров РД',
+  },
+  {
     id: 'lrv_catalog',
     shortLabel: 'База материалов',
     title: 'База материалов и комплектующих',
@@ -206,6 +211,11 @@ const INDUSTRIAL_NAV_GROUPS: IndustrialNavGroup[] = [
         label: 'Журналы сварки',
         title: 'Журналы сварочных работ',
       },
+      {
+        id: 'svok',
+        label: 'СВОК',
+        title: 'СВОК — перечень шифров РД',
+      },
     ],
   },
 ];
@@ -272,18 +282,22 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
   const canManageObjects = isAuthenticated && (perms.isSuperAdmin || perms.canEditLineList);
   const canViewAudit = isAuthenticated && perms.canViewAuditLogs;
   const canAccessIncomingControl = isAuthenticated && perms.canAccessIncomingControlSection;
+  const canAccessSvok = isAuthenticated && perms.canAccessSvok;
   const visibleNavItems = MAIN_NAV_ITEMS.filter((item) => {
     if (item.id === 'audit_log') return canViewAudit;
     if (item.id === 'incoming_control') return canAccessIncomingControl;
+    if (item.id === 'svok') return canAccessSvok;
     return true;
   });
   const visibleIndustrialGroups = INDUSTRIAL_NAV_GROUPS.map((group) => {
     if (!group.items) return group;
     return {
       ...group,
-      items: group.items.filter(
-        (item) => item.id !== 'incoming_control' || canAccessIncomingControl
-      ),
+      items: group.items.filter((item) => {
+        if (item.id === 'incoming_control') return canAccessIncomingControl;
+        if (item.id === 'svok') return canAccessSvok;
+        return true;
+      }),
     };
   });
 

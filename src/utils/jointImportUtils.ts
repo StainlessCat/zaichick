@@ -8,6 +8,8 @@ import {
   WeldJoint,
 } from '../types/welding';
 import { isAngularWeldJoint } from './journals';
+import { isRdCodeInSvok } from './svokValidation';
+import { resolveEffectiveLrvFields } from './materialControlLogic';
 import {
   buildUniqueLineId,
   calculateEquivalentDiaInch,
@@ -23,6 +25,7 @@ export interface ParsedJointImportRow {
 
   // Извлеченные данные
   rdCode: string;
+  rdMismatch?: boolean;
   lineNumber: string;
   jointNumber: string;
   diameterMm?: number;
@@ -136,7 +139,8 @@ export function parseAndValidateJointsImport(
   techCards: TechCardItem[],
   existingJoints: WeldJoint[],
   defaultObjectName = 'УКПГ-2В Бованенковское НГКМ',
-  defaultRdCode = ''
+  defaultRdCode = '',
+  allowedRdCodes?: string[]
 ): JointImportParseResult {
   const parsedRows: ParsedJointImportRow[] = [];
   const seenLineJointKeys = new Map<string, number>(); // track duplicates in file
@@ -299,9 +303,14 @@ export function parseAndValidateJointsImport(
     );
     const gostJointType = normalizeGostJointType(gostTypeVal);
 
-    // 1. ВАЛИДАЦИЯ ОБЯЗАТЕЛЬНЫХ ПОЛЕЙ
+    // 1. ВАЛИДАЦИЯ ОБЯЗАТЕЛЬНЫХ ПОЛЕЙ И СВОК
+    let rdMismatch = false;
     if (!rdCode) {
+      rdMismatch = true;
       errors.push('Не указан шифр РД');
+    } else if (allowedRdCodes !== undefined && !isRdCodeInSvok(rdCode, allowedRdCodes)) {
+      rdMismatch = true;
+      errors.push(`Шифр РД «${rdCode}» не найден в реестре СВОК объекта`);
     }
     if (!lineNumber) {
       errors.push('Не указан номер линии');
@@ -381,26 +390,37 @@ export function parseAndValidateJointsImport(
     let elem2WallThickness = thickness || 8.0;
 
     if (lrv1Code) {
+      const targetLrv1Lower = lrv1Code.toLowerCase();
       matchedLrv1 =
-        lrvCatalog.find(
-          (item) =>
-            item.lrvCode.trim().toLowerCase() === lrv1Code.toLowerCase() &&
+        lrvCatalog.find((item) => {
+          const eff = resolveEffectiveLrvFields(item).effective;
+          const matchesCode =
+            item.lrvCode.trim().toLowerCase() === targetLrv1Lower ||
+            eff.lrvCode.trim().toLowerCase() === targetLrv1Lower;
+          return (
+            matchesCode &&
             (item.rdCode === rdCode ||
               extractRdSuffix(item.rdCode).toLowerCase() ===
                 extractRdSuffix(rdCode).toLowerCase())
-        ) ||
-        lrvCatalog.find(
-          (item) => item.lrvCode.trim().toLowerCase() === lrv1Code.toLowerCase()
-        );
+          );
+        }) ||
+        lrvCatalog.find((item) => {
+          const eff = resolveEffectiveLrvFields(item).effective;
+          return (
+            item.lrvCode.trim().toLowerCase() === targetLrv1Lower ||
+            eff.lrvCode.trim().toLowerCase() === targetLrv1Lower
+          );
+        });
       if (matchedLrv1) {
-        elem1Name = matchedLrv1.shortName;
-        elem1Material = matchedLrv1.material;
-        elem1Ntd = matchedLrv1.ntd;
-        elem1Manufacturer = matchedLrv1.manufacturer || '';
-        elem1DiameterMm = matchedLrv1.diameterMm;
-        elem1WallThickness = matchedLrv1.wallThickness;
-        if (!diameter) elem1DiameterMm = matchedLrv1.diameterMm;
-        if (!thickness) elem1WallThickness = matchedLrv1.wallThickness;
+        const eff1 = resolveEffectiveLrvFields(matchedLrv1).effective;
+        elem1Name = eff1.shortName;
+        elem1Material = eff1.material;
+        elem1Ntd = eff1.ntd;
+        elem1Manufacturer = eff1.manufacturer || '';
+        elem1DiameterMm = eff1.diameterMm;
+        elem1WallThickness = eff1.wallThickness;
+        if (!diameter) elem1DiameterMm = eff1.diameterMm;
+        if (!thickness) elem1WallThickness = eff1.wallThickness;
 
         if (
           matchedLrv1.rdCode &&
@@ -409,7 +429,7 @@ export function parseAndValidateJointsImport(
             extractRdSuffix(rdCode).toLowerCase()
         ) {
           warnings.push(
-            `Код ЛРВ 1 «${lrv1Code}» принадлежит другому шифру РД (${matchedLrv1.rdCode}).`
+            `Код ЛРВ 1 «${lrv1Code}» принадлежит другому шифру РД: ${matchedLrv1.rdCode}.`
           );
         }
       } else {
@@ -420,35 +440,46 @@ export function parseAndValidateJointsImport(
     }
 
     if (lrv2Code) {
+      const targetLrv2Lower = lrv2Code.toLowerCase();
       matchedLrv2 =
-        lrvCatalog.find(
-          (item) =>
-            item.lrvCode.trim().toLowerCase() === lrv2Code.toLowerCase() &&
+        lrvCatalog.find((item) => {
+          const eff = resolveEffectiveLrvFields(item).effective;
+          const matchesCode =
+            item.lrvCode.trim().toLowerCase() === targetLrv2Lower ||
+            eff.lrvCode.trim().toLowerCase() === targetLrv2Lower;
+          return (
+            matchesCode &&
             (item.rdCode === rdCode ||
               extractRdSuffix(item.rdCode).toLowerCase() ===
                 extractRdSuffix(rdCode).toLowerCase())
-        ) ||
-        lrvCatalog.find(
-          (item) => item.lrvCode.trim().toLowerCase() === lrv2Code.toLowerCase()
-        );
+          );
+        }) ||
+        lrvCatalog.find((item) => {
+          const eff = resolveEffectiveLrvFields(item).effective;
+          return (
+            item.lrvCode.trim().toLowerCase() === targetLrv2Lower ||
+            eff.lrvCode.trim().toLowerCase() === targetLrv2Lower
+          );
+        });
       if (matchedLrv2) {
-        elem2Name = matchedLrv2.shortName;
-        elem2Material = matchedLrv2.material;
-        elem2Ntd = matchedLrv2.ntd;
-        elem2Manufacturer = matchedLrv2.manufacturer || '';
+        const eff2 = resolveEffectiveLrvFields(matchedLrv2).effective;
+        elem2Name = eff2.shortName;
+        elem2Material = eff2.material;
+        elem2Ntd = eff2.ntd;
+        elem2Manufacturer = eff2.manufacturer || '';
 
         // Проверяем второй конец для переходов / тройников
         const useSecondEnd =
           matchedLrv2.diameterMm2 !== undefined &&
-          matchedLrv2.diameterMm !== elem1DiameterMm &&
+          eff2.diameterMm !== elem1DiameterMm &&
           matchedLrv2.diameterMm2 === elem1DiameterMm;
 
         elem2DiameterMm = useSecondEnd
           ? matchedLrv2.diameterMm2!
-          : matchedLrv2.diameterMm;
+          : eff2.diameterMm;
         elem2WallThickness = useSecondEnd
-          ? matchedLrv2.wallThickness2 ?? matchedLrv2.wallThickness
-          : matchedLrv2.wallThickness;
+          ? matchedLrv2.wallThickness2 ?? eff2.wallThickness
+          : eff2.wallThickness;
 
         if (
           matchedLrv2.rdCode &&
@@ -457,7 +488,7 @@ export function parseAndValidateJointsImport(
             extractRdSuffix(rdCode).toLowerCase()
         ) {
           warnings.push(
-            `Код ЛРВ 2 «${lrv2Code}» принадлежит другому шифру РД (${matchedLrv2.rdCode}).`
+            `Код ЛРВ 2 «${lrv2Code}» принадлежит другому шифру РД: ${matchedLrv2.rdCode}.`
           );
         }
       } else {
@@ -628,6 +659,7 @@ export function parseAndValidateJointsImport(
       rowNumber,
       raw: row,
       rdCode,
+      rdMismatch,
       lineNumber,
       jointNumber,
       diameterMm: finalDiameter,

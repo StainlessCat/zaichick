@@ -27,8 +27,28 @@ def _normalize_cell(val: Any) -> Any:
     return val
 
 
-def parse_spreadsheet_bytes(raw: bytes, filename: str) -> list[dict[str, Any]]:
-    """Safely parse .xlsx (via openpyxl read-only) or .csv into row dicts."""
+def _read_worksheet_rows(ws: Any) -> list[dict[str, Any]]:
+    iterator = ws.iter_rows(values_only=True)
+    header_row = next(iterator, None)
+    if not header_row:
+        return []
+    headers = [
+        str(cell).strip() if cell is not None and str(cell).strip() else f"Column_{idx + 1}"
+        for idx, cell in enumerate(header_row)
+    ]
+    result: list[dict[str, Any]] = []
+    for row_vals in iterator:
+        row_dict = {
+            headers[idx]: _normalize_cell(row_vals[idx]) if idx < len(row_vals) else ""
+            for idx in range(len(headers))
+        }
+        if any(str(v).strip() != "" for v in row_dict.values()):
+            result.append(row_dict)
+    return result
+
+
+def parse_workbook_bytes(raw: bytes, filename: str) -> dict[str, list[dict[str, Any]]]:
+    """Safely parse .xlsx (all sheets via openpyxl read-only) or .csv into {sheet_name: rows}."""
     lower = (filename or "").strip().lower()
     if lower.endswith(".xls") and not lower.endswith(".xlsx"):
         raise HTTPException(
@@ -46,7 +66,7 @@ def parse_spreadsheet_bytes(raw: bytes, filename: str) -> list[dict[str, Any]]:
             cleaned = {str(k).strip(): (v if v is not None else "") for k, v in r.items() if k is not None}
             if any(str(v).strip() != "" for v in cleaned.values()):
                 rows.append(cleaned)
-        return rows
+        return {"CSV": rows}
 
     try:
         wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
@@ -58,27 +78,22 @@ def parse_spreadsheet_bytes(raw: bytes, filename: str) -> list[dict[str, Any]]:
 
     try:
         if not wb.sheetnames:
-            return []
-        ws = wb[wb.sheetnames[0]]
-        iterator = ws.iter_rows(values_only=True)
-        header_row = next(iterator, None)
-        if not header_row:
-            return []
-        headers = [
-            str(cell).strip() if cell is not None and str(cell).strip() else f"Column_{idx + 1}"
-            for idx, cell in enumerate(header_row)
-        ]
-        result: list[dict[str, Any]] = []
-        for row_vals in iterator:
-            row_dict = {
-                headers[idx]: _normalize_cell(row_vals[idx]) if idx < len(row_vals) else ""
-                for idx in range(len(headers))
-            }
-            if any(str(v).strip() != "" for v in row_dict.values()):
-                result.append(row_dict)
-        return result
+            return {}
+        sheets: dict[str, list[dict[str, Any]]] = {}
+        for name in wb.sheetnames:
+            sheets[name] = _read_worksheet_rows(wb[name])
+        return sheets
     finally:
         wb.close()
+
+
+def parse_spreadsheet_bytes(raw: bytes, filename: str) -> list[dict[str, Any]]:
+    """Safely parse first sheet of .xlsx (via openpyxl read-only) or .csv into row dicts."""
+    sheets = parse_workbook_bytes(raw, filename)
+    if not sheets:
+        return []
+    first_name = next(iter(sheets))
+    return sheets[first_name]
 
 
 async def _read_file_with_size_limit(file: UploadFile, max_bytes: int = _MAX_UPLOAD_BYTES) -> bytes:
@@ -116,13 +131,16 @@ async def parse_uploaded_spreadsheet(
     file: UploadFile = File(...),
     _current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Server-side Excel/CSV parser replacing vulnerable client-side SheetJS (xlsx@0.18.5)."""
+    """Server-side Excel/CSV parser supporting single- and multi-sheet .xlsx workbooks."""
     raw = await _read_file_with_size_limit(file, _MAX_UPLOAD_BYTES)
-    rows = parse_spreadsheet_bytes(raw, file.filename or "upload.xlsx")
+    sheets = parse_workbook_bytes(raw, file.filename or "upload.xlsx")
+    first_rows = next(iter(sheets.values()), []) if sheets else []
     return {
         "filename": file.filename or "upload.xlsx",
-        "rows": rows,
-        "count": len(rows),
+        "rows": first_rows,
+        "count": len(first_rows),
+        "sheet_names": list(sheets.keys()),
+        "sheets": sheets,
     }
 
 

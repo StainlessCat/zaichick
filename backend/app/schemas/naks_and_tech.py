@@ -95,6 +95,25 @@ class WelderAdmissionSheet(BaseModel):
     customer_sk_rep_name: str | None = Field(default=None, max_length=255)
 
 
+class NaksAttestationScopeColumn(BaseModel):
+    label: str | None = Field(default=None, max_length=64)
+    welding_type: WeldingTypeEnum | None = None
+    detail_types: list[str] | None = None
+    seam_types: list[str] | None = None
+    steel_groups: list[str] | None = None
+    electrode_coating_types: list[str] | None = None
+    welding_materials_text: str | None = Field(default=None, max_length=512)
+    min_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    min_diameter_mm: float | None = Field(default=None, ge=0.0)
+    max_diameter_mm: float | None = Field(default=None, ge=0.0)
+    is_rebar_diameter: bool = False
+    welding_positions: list[str] | None = None
+    joint_root_types: list[str] | None = None
+    rod_axis_positions: list[str] | None = None
+    rebar_joint_types: list[str] | None = None
+
+
 class WelderNaksCertIn(BaseModel):
     welding_type: WeldingTypeEnum
     cert_number: str = Field(min_length=1, max_length=128)
@@ -110,15 +129,24 @@ class WelderNaksCertIn(BaseModel):
     is_gazprom_attested: bool = False
     opo_groups: list[NaksOpoGroupScope] | None = None
     material_scopes: list[NaksMaterialScope] | None = None
+    scope_columns: list[NaksAttestationScopeColumn] | None = None
     last_work_confirmation_date: date | None = None
     seam_types: list[str] | None = None
     detail_types: list[str] | None = None
     joint_root_types: list[str] | None = None
     welding_positions: list[str] | None = None
     electrode_coating_types: list[str] | None = None
+    welding_materials_text: str | None = Field(default=None, max_length=512)
+    rod_axis_positions: list[str] | None = None
+    rebar_joint_types: list[str] | None = None
     protocol_number: str | None = Field(default=None, max_length=128)
     protocol_date: date | None = None
+    protocol_kind: str | None = Field(default=None, max_length=64)
+    attestation_place: str | None = Field(default=None, max_length=255)
+    special_prep_cert: str | None = Field(default=None, max_length=255)
     attestation_center: str | None = Field(default=None, max_length=255)
+    attestation_compliance_number: str | None = Field(default=None, max_length=128)
+    attestation_compliance_expiry_date: date | None = None
     naks_check_url: str | None = Field(default=None, max_length=512)
 
     @field_validator("naks_check_url")

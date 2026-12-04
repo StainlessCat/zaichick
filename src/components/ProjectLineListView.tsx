@@ -17,6 +17,7 @@ import type {
   LineBatchImportSummary,
   LineImportDuplicateMode,
 } from '../utils/linelistImportValidation';
+import { getFacilitySvokCodeList, isRdCodeInSvok } from '../utils/svokValidation';
 import { exportProjectLineListToExcel } from '../utils/excelUtils';
 import { useResizableColumns } from '../utils/useResizableColumns';
 import {
@@ -218,7 +219,6 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
   });
 
   const [isCustomObject, setIsCustomObject] = useState(false);
-  const [isCustomRd, setIsCustomRd] = useState(false);
   const [cascadeRename, setCascadeRename] = useState(true);
   const [lineFormError, setLineFormError] = useState('');
 
@@ -236,23 +236,20 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
     ),
   });
 
-  // Список доступных шифров РД для выбранного в форме объекта
-  const rdsForCurrentObject = useMemo(() => {
-    const curObj = editForm.objectName.trim();
-    const fac = facilities.find((f) => f.name.trim() === curObj);
-    const fromFac = fac ? fac.rdCodes.map((r) => r.code.trim()).filter(Boolean) : [];
-    const fromLines = lineList
-      .filter((l) => l.objectName.trim() === curObj)
-      .map((l) => l.rdCode.trim())
-      .filter(Boolean);
-    return Array.from(new Set([...fromFac, ...fromLines]));
-  }, [facilities, lineList, editForm.objectName]);
+  // Список доступных шифров РД строго из СВОК выбранного объекта
+  const rdsForCurrentObject = useMemo(
+    () => getFacilitySvokCodeList(facilities, editForm.objectName),
+    [facilities, editForm.objectName]
+  );
+
+  const svokRdCodesForSelectedObject = useMemo(
+    () => getFacilitySvokCodeList(facilities, selectedObjectName),
+    [facilities, selectedObjectName]
+  );
 
   const handleSelectExistingObject = (newObj: string) => {
     const fac = facilities.find((f) => f.name === newObj);
-    const rds = fac
-      ? fac.rdCodes.map((r) => r.code)
-      : lineList.filter((l) => l.objectName === newObj).map((l) => l.rdCode);
+    const rds = getFacilitySvokCodeList(facilities, newObj);
     const firstRd = rds[0] || '';
     const firstContour = fac?.rdCodes[0]?.contours[0] || '';
     setEditForm((prev) => ({
@@ -262,7 +259,6 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
       uniqueLineId: buildUniqueLineId(firstRd, prev.lineNumber),
       testContour: firstContour,
     }));
-    setIsCustomRd(false);
   };
 
   const handleSelectExistingRd = (newRd: string) => {
@@ -279,14 +275,13 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
 
   const openCreateLineModal = () => {
     const initObj = defaultObj || state.availableObjectOptions[0] || '';
-    const fac = facilities.find((f) => f.name === initObj);
-    const rds = fac
-      ? fac.rdCodes.map((r) => r.code)
-      : lineList.filter((l) => l.objectName === initObj).map((l) => l.rdCode);
-    const initRd = defaultRd && defaultRd !== 'ALL' ? defaultRd : rds[0] || '';
+    const rds = getFacilitySvokCodeList(facilities, initObj);
+    const initRd =
+      defaultRd && defaultRd !== 'ALL' && isRdCodeInSvok(defaultRd, rds)
+        ? defaultRd
+        : rds[0] || '';
 
     setIsCustomObject(!initObj);
-    setIsCustomRd(!initRd);
     setLineFormError('');
 
     setEditForm({
@@ -324,11 +319,6 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
     });
     setCascadeRename(true);
     setIsCustomObject(!state.availableObjectOptions.includes(item.objectName));
-    const knownRds =
-      facilities
-        .find((f) => f.name === item.objectName)
-        ?.rdCodes.map((r) => r.code) || [];
-    setIsCustomRd(!knownRds.includes(item.rdCode));
     setRowModal({ isOpen: true, mode: 'edit', item });
   };
 
@@ -341,9 +331,12 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
       return;
     }
 
-    const cleanRd = editForm.rdCode.trim() || defaultRd;
-    if (!cleanRd) {
-      setLineFormError('Укажите шифр рабочей документации.');
+    const cleanRd = editForm.rdCode.trim();
+    const allowedRdsForObj = getFacilitySvokCodeList(facilities, cleanObj);
+    if (!cleanRd || !isRdCodeInSvok(cleanRd, allowedRdsForObj)) {
+      setLineFormError(
+        'Шифр РД должен быть выбран из раздела «СВОК» для данного объекта.'
+      );
       return;
     }
 
@@ -504,6 +497,7 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
       {importFlow.showImportPanel && (
         <LineListImportPanel
           existingLineList={lineList}
+          allowedRdCodes={svokRdCodesForSelectedObject}
           joints={joints}
           fileInputRef={importFlow.fileInputRef}
           uploadedFileName={importFlow.uploadedFileName}
@@ -571,8 +565,6 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
         availableObjectOptions={state.availableObjectOptions}
         isCustomObject={isCustomObject}
         setIsCustomObject={setIsCustomObject}
-        isCustomRd={isCustomRd}
-        setIsCustomRd={setIsCustomRd}
         rdsForCurrentObject={rdsForCurrentObject}
         onSelectExistingObject={handleSelectExistingObject}
         onSelectExistingRd={handleSelectExistingRd}
@@ -590,6 +582,7 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
         onClose={() => setIsBulkModalOpen(false)}
         selectedLineIds={state.selectedLineIds}
         lineList={lineList}
+        facilities={facilities}
         testCircuits={testCircuits}
         onApplyBulk={handleApplyBulk}
       />

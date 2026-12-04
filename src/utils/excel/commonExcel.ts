@@ -170,6 +170,30 @@ export function parseCsvTextToRows(text: string): Record<string, unknown>[] {
   });
 }
 
+export async function parseSpreadsheetWorkbook(file: File): Promise<{
+  filename: string;
+  rows: Record<string, unknown>[];
+  sheetNames: string[];
+  sheets: Record<string, Record<string, unknown>[]>;
+}> {
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith('.csv')) {
+    try {
+      return await zaychickApi.parseSpreadsheetWorkbook(file);
+    } catch {
+      const text = await file.text();
+      const rows = parseCsvTextToRows(text);
+      return {
+        filename: file.name,
+        rows,
+        sheetNames: ['CSV'],
+        sheets: { CSV: rows },
+      };
+    }
+  }
+  return zaychickApi.parseSpreadsheetWorkbook(file);
+}
+
 export async function parseSpreadsheetFile(file: File): Promise<Record<string, unknown>[]> {
   const lower = file.name.toLowerCase();
   if (lower.endsWith('.csv')) {

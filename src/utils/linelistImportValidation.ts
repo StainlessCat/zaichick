@@ -1,5 +1,6 @@
 import { ProjectLineItem } from '../types/welding';
 import { buildUniqueLineId } from './linelistUtils';
+import { isRdCodeInSvok } from './svokValidation';
 
 export type LineImportDuplicateMode = 'skip' | 'update';
 
@@ -14,6 +15,7 @@ export interface LineImportValidationRow {
   normalizedUniqueId: string;
   status: LineImportRowStatus;
   reasons: string[];
+  rdMismatch?: boolean;
   existingLine?: ProjectLineItem;
   isExistingLocked?: boolean;
 }
@@ -26,6 +28,7 @@ export interface LineImportValidationSummary {
   duplicateLockedCount: number;
   duplicateFileCount: number;
   invalidCount: number;
+  rdMismatchCount: number;
 }
 
 export interface LineBatchImportSummary {
@@ -39,12 +42,13 @@ export interface LineBatchImportSummary {
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Валидирует строки импорта лайнлиста и классифицирует их относительно текущей БД
- * и дубликатов внутри самого загружаемого файла.
+ * Валидирует строки импорта лайнлиста и классифицирует их относительно текущей БД,
+ * реестра СВОК и дубликатов внутри самого загружаемого файла.
  */
 export function validateLineListImportPreview(
   previewItems: ProjectLineItem[],
-  existingLineList: ProjectLineItem[]
+  existingLineList: ProjectLineItem[],
+  allowedRdCodes?: string[]
 ): LineImportValidationSummary {
   const existingByUid = new Map<string, ProjectLineItem>();
   for (const line of existingLineList) {
@@ -62,6 +66,7 @@ export function validateLineListImportPreview(
   let duplicateLockedCount = 0;
   let duplicateFileCount = 0;
   let invalidCount = 0;
+  let rdMismatchCount = 0;
 
   for (const item of previewItems) {
     const reasons: string[] = [];
@@ -71,9 +76,16 @@ export function validateLineListImportPreview(
     const normalizedUniqueId =
       (item.uniqueLineId || '').trim() || buildUniqueLineId(cleanRd, cleanNum);
     const uidKey = normalizedUniqueId.toLowerCase();
+    let rdMismatch = false;
 
     if (!cleanObj) reasons.push('Не указан объект строительства');
-    if (!cleanRd) reasons.push('Не указан шифр РД');
+    if (!cleanRd) {
+      rdMismatch = true;
+      reasons.push('Не указан шифр РД');
+    } else if (allowedRdCodes !== undefined && !isRdCodeInSvok(cleanRd, allowedRdCodes)) {
+      rdMismatch = true;
+      reasons.push(`Шифр РД «${cleanRd}» не найден в реестре СВОК объекта`);
+    }
     if (!cleanNum) reasons.push('Не указан номер линии');
     if (item.testDate && item.testDate.trim() && !ISO_DATE_RE.test(item.testDate.trim())) {
       reasons.push(`Некорректная дата испытания: «${item.testDate}»`);
@@ -89,6 +101,10 @@ export function validateLineListImportPreview(
       reasons.push('Процент НК должен быть в диапазоне 0–100');
     }
 
+    if (rdMismatch) {
+      rdMismatchCount += 1;
+    }
+
     if (reasons.length > 0) {
       invalidCount += 1;
       rows.push({
@@ -96,6 +112,7 @@ export function validateLineListImportPreview(
         normalizedUniqueId,
         status: 'invalid',
         reasons,
+        rdMismatch,
       });
       continue;
     }
@@ -149,6 +166,7 @@ export function validateLineListImportPreview(
     duplicateLockedCount,
     duplicateFileCount,
     invalidCount,
+    rdMismatchCount,
   };
 }
 
