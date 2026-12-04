@@ -350,6 +350,10 @@ class TechCardCreate(BaseModel):
     max_wall_thickness_mm: float = Field(default=999.0, ge=0.0)
     max_joined_wall_thickness_mm: float | None = Field(default=None, ge=0.0, le=200.0)
     recommended_materials: str = ""
+    root_pass_materials: str | None = Field(default=None, max_length=1000)
+    fill_pass_materials: str | None = Field(default=None, max_length=1000)
+    cap_pass_materials: str | None = Field(default=None, max_length=1000)
+    min_welders_count: int | None = Field(default=None, ge=1, le=20)
     required_opo_groups: list[NaksOpoGroupScope] | None = None
     required_supervisor_level: str | None = Field(default=None, max_length=64)
     thermal_weather_regime: TechCardThermalWeatherRegime | None = None
@@ -384,6 +388,10 @@ class TechCardUpdate(BaseModel):
     max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
     max_joined_wall_thickness_mm: float | None = Field(default=None, ge=0.0, le=200.0)
     recommended_materials: str | None = None
+    root_pass_materials: str | None = Field(default=None, max_length=1000)
+    fill_pass_materials: str | None = Field(default=None, max_length=1000)
+    cap_pass_materials: str | None = Field(default=None, max_length=1000)
+    min_welders_count: int | None = Field(default=None, ge=1, le=20)
     required_opo_groups: list[NaksOpoGroupScope] | None = None
     required_supervisor_level: str | None = Field(default=None, max_length=64)
     thermal_weather_regime: TechCardThermalWeatherRegime | None = None
@@ -420,6 +428,10 @@ class TechCardOut(BaseModel):
     max_wall_thickness_mm: float
     max_joined_wall_thickness_mm: float | None = None
     recommended_materials: str
+    root_pass_materials: str | None = None
+    fill_pass_materials: str | None = None
+    cap_pass_materials: str | None = None
+    min_welders_count: int | None = None
     required_opo_groups: list[NaksOpoGroupScope] | None = None
     required_supervisor_level: str | None = None
     thermal_weather_regime: TechCardThermalWeatherRegime | None = None
@@ -443,6 +455,8 @@ class TechCardOut(BaseModel):
 class WeldingMaterialCreate(BaseModel):
     legacy_id: str | None = None
     brand_and_diameter: str = Field(min_length=1, max_length=255)
+    diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
+    electrode_length_mm: float | None = Field(default=None, gt=0.0, le=2000.0)
     material_type: WeldingMaterialTypeEnum
     welding_method: WeldingTypeEnum
     batch_number: str = ""
@@ -461,6 +475,8 @@ class WeldingMaterialCreate(BaseModel):
 class WeldingMaterialUpdate(BaseModel):
     version: int = Field(ge=1)
     brand_and_diameter: str | None = None
+    diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
+    electrode_length_mm: float | None = Field(default=None, gt=0.0, le=2000.0)
     material_type: WeldingMaterialTypeEnum | None = None
     welding_method: WeldingTypeEnum | None = None
     batch_number: str | None = None
@@ -481,6 +497,8 @@ class WeldingMaterialOut(BaseModel):
     id: uuid.UUID
     legacy_id: str | None = None
     brand_and_diameter: str
+    diameter_mm: float | None = None
+    electrode_length_mm: float | None = None
     material_type: WeldingMaterialTypeEnum
     welding_method: WeldingTypeEnum
     batch_number: str

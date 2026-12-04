@@ -94,7 +94,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
     );
   }, [app.derivedFacilities, app.selectedObjectName]);
 
-  const { scopedTechCards, unassignedTechCards } = useMemo(
+  const { scopedTechCards } = useMemo(
     () =>
       filterTechCardsByObject(
         techCards,
@@ -266,7 +266,6 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
         <TechCardsDirectoryView
           techCards={scopedTechCards}
           allTechCards={techCards}
-          unassignedTechCards={unassignedTechCards}
           facilities={app.derivedFacilities}
           selectedObjectName={app.selectedObjectName}
           selectedFacilityId={selectedFacility?.id ?? null}

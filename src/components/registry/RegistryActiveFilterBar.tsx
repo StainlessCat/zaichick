@@ -10,6 +10,7 @@ const QUICK_FILTER_LABELS: Record<Exclude<RegistryQuickFilter, 'all'>, string> =
   ready_for_lab: 'Готовы к ЛНК',
   incomplete: 'Неполный паспорт',
   in_repair: 'В ремонте',
+  tc_warnings: 'Замечания по ТК',
   duplicates: 'Дубли',
 };
 

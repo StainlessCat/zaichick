@@ -860,6 +860,10 @@ export const INITIAL_TECH_CARDS: TechCardItem[] = [
     minWallThicknessMm: 4.0,
     maxWallThicknessMm: 12.0,
     recommendedMaterials: 'Св-08Г2С Ø2.0 / УОНИ-13/55 Ø3.0 (LB-52U Ø3.2)',
+    rootPassMaterials: 'Св-08Г2С Ø2.0',
+    fillPassMaterials: 'УОНИ-13/55 Ø3.0',
+    capPassMaterials: 'LB-52U Ø3.2',
+    minWeldersCount: 1,
     preheatRules: [
       {
         ambientMinC: -60,
@@ -1160,6 +1164,8 @@ export const INITIAL_WELDING_MATERIALS: WeldingMaterialCertificate[] = [
   {
     id: 'wm-1',
     brandAndDiameter: 'Св-08Г2С Ø2.0 / УОНИ-13/55 Ø3.0',
+    diameterMm: 3.0,
+    electrodeLengthMm: 350,
     materialType: 'Комбинированный комплект (РАД+РД)',
     weldingMethod: 'РАД+РД',
     batchNumber: 'Пл. 40821 / Партия 819',
@@ -1171,6 +1177,8 @@ export const INITIAL_WELDING_MATERIALS: WeldingMaterialCertificate[] = [
   {
     id: 'wm-2',
     brandAndDiameter: 'Св-08Г2С Ø2.0 / LB-52U Ø3.2',
+    diameterMm: 3.2,
+    electrodeLengthMm: 350,
     materialType: 'Комбинированный комплект (РАД+РД)',
     weldingMethod: 'РАД+РД',
     batchNumber: 'Пл. 40821 / Kobelco Lot 77A',
@@ -1182,6 +1190,8 @@ export const INITIAL_WELDING_MATERIALS: WeldingMaterialCertificate[] = [
   {
     id: 'wm-3',
     brandAndDiameter: 'Св-08Г2С Ø2.4 / ОК 53.70 Ø3.2',
+    diameterMm: 3.2,
+    electrodeLengthMm: 350,
     materialType: 'Комбинированный комплект (РАД+РД)',
     weldingMethod: 'РАД+РД',
     batchNumber: 'Пл. 51204 / ESAB Batch 4410',
@@ -1193,6 +1203,7 @@ export const INITIAL_WELDING_MATERIALS: WeldingMaterialCertificate[] = [
   {
     id: 'wm-4',
     brandAndDiameter: 'Св-04Х19Н11М3 Ø1.6 (Ar 99.99%)',
+    diameterMm: 1.6,
     materialType: 'Проволока сварочная',
     weldingMethod: 'РАД',
     batchNumber: 'Пл. НЖ-994 / Баллон Ar № 208',
@@ -1204,12 +1215,28 @@ export const INITIAL_WELDING_MATERIALS: WeldingMaterialCertificate[] = [
   {
     id: 'wm-5',
     brandAndDiameter: 'Св-08Г2С Ø1.2 / CO2+Ar',
+    diameterMm: 1.2,
     materialType: 'Проволока сварочная',
     weldingMethod: 'МП',
     batchNumber: 'Пл. 60912 / Смесь Ar 82% + CO2 18%',
     certificateNumber: 'Серт. № ЧТПЗ-3319-26',
     incomingControlAct: 'Акт ВК № 162/26-СМ',
     incomingControlDate: '2026-10-08',
+    status: 'Допущен в производство',
+  },
+  {
+    id: 'wm-6',
+    brandAndDiameter: 'УОНИ-13/55 Ø3.0',
+    diameterMm: 3.0,
+    electrodeLengthMm: 350,
+    materialType: 'Электроды покрытые',
+    weldingMethod: 'РД',
+    batchNumber: 'Партия 819-Э',
+    certificateNumber: 'Серт. № НАКС-СМ-8841',
+    incomingControlAct: 'Акт ВК № 143/26-СМ',
+    incomingControlDate: '2026-09-29',
+    electrodeCoatingType: 'Б',
+    isGazpromApproved: true,
     status: 'Допущен в производство',
   },
 ];

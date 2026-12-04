@@ -36,6 +36,7 @@ import {
 } from './linelist';
 import type { LineActualLengthSummary } from '../utils/weldingLogic';
 import { evaluateJointTechCardCompliance } from '../utils/techCardCompliance';
+import { resolveTechCardForJoint } from '../utils/weldingTechUtils';
 import { useAuth, useAppContext } from '../context';
 
 export interface ProjectLineListViewProps {
@@ -111,12 +112,11 @@ export const ProjectLineListView: React.FC<ProjectLineListViewProps> = (props) =
   const lineTechCardWarningsMap = useMemo(() => {
     const map = new Map<string, { jointsCount: number; tooltip: string }>();
     if (!techCards.length || !joints.length) return map;
-    const tcByNumber = new Map(techCards.map((tc) => [tc.number, tc]));
     const bucket = new Map<string, { jointsCount: number; lines: string[] }>();
 
     for (const joint of joints) {
       if (!joint.uniqueLineId || !joint.techCardNumber) continue;
-      const tc = tcByNumber.get(joint.techCardNumber);
+      const tc = resolveTechCardForJoint(techCards, joint);
       if (!tc) continue;
       const { warnings } = evaluateJointTechCardCompliance({
         joint,

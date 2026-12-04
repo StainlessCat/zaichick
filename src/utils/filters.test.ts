@@ -1,6 +1,7 @@
 import { test, assert } from 'vitest';
 import {
   computeColumnUniqueValues,
+  computeRegistryQuickFilterCounts,
   filterAndSortJoints,
   filterJointsByColumnFilters,
   filterJointsByDateRange,
@@ -17,7 +18,7 @@ import {
 } from './filters';
 import { resolveLrvFullName } from './pipeCalc';
 import { normalizeLrvItem } from './entityNormalizers';
-import { FacilityObject, LRVItem, NdtLabRequest, WeldJoint } from '../types/welding';
+import { FacilityObject, LRVItem, TechCardItem, WeldJoint } from '../types/welding';
 
 const mockJoints: WeldJoint[] = [
   {
@@ -424,5 +425,58 @@ test('lrv: resolveLrvFullName generates full name when missing and normalizeLrvI
   assert.equal(
     resolveLrvFullName(normalized),
     'Кран шаровой DN 200, PN 6,3 МПа, КШ-200-6,3, 09Г2С'
+  );
+});
+
+test('filters: tc_warnings quick filter isolates joints violating Tech Card minWeldersCount', () => {
+  const tcList: TechCardItem[] = [
+    {
+      id: 'tc-w2',
+      objectName: 'ГСП-1',
+      number: 'ТК-2СВ',
+      title: 'Сварка в два сварщика',
+      weldingType: 'РД',
+      jointKind: 'Стыковое',
+      elementCombination: 'Труба+Труба',
+      ntd: 'СТО Газпром',
+      steelGroup: 'М01',
+      minDiameterMm: 100,
+      maxDiameterMm: 530,
+      minWallThicknessMm: 4,
+      maxWallThicknessMm: 20,
+      recommendedMaterials: 'УОНИ-13/55',
+      minWeldersCount: 2,
+      preheatRules: [],
+    },
+  ];
+
+  const jointsForTcTest = [
+    {
+      ...mockJoints[0],
+      id: 'j-warn',
+      techCardNumber: 'ТК-2СВ',
+      welderStamp: 'С01',
+    },
+    {
+      ...mockJoints[1],
+      id: 'j-ok',
+      techCardNumber: 'ТК-2СВ',
+      welderStamp: 'С01, С02',
+      welderStampsList: ['С01', 'С02'],
+    },
+  ] as unknown as WeldJoint[];
+
+  const counts = computeRegistryQuickFilterCounts(jointsForTcTest, {
+    techCards: tcList,
+  });
+  assert.equal(counts.tc_warnings, 1);
+
+  const warned = filterAndSortJoints(jointsForTcTest, {
+    quickFilter: 'tc_warnings',
+    techCards: tcList,
+  });
+  assert.deepEqual(
+    warned.map((j) => j.id),
+    ['j-warn']
   );
 });

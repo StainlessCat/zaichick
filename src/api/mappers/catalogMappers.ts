@@ -801,6 +801,13 @@ export function mapTechCardDto(dto: Record<string, unknown>): TechCardItem {
         ? Number(dto.max_joined_wall_thickness_mm)
         : null,
     recommendedMaterials: String(dto.recommended_materials || ''),
+    rootPassMaterials: dto.root_pass_materials ? String(dto.root_pass_materials) : undefined,
+    fillPassMaterials: dto.fill_pass_materials ? String(dto.fill_pass_materials) : undefined,
+    capPassMaterials: dto.cap_pass_materials ? String(dto.cap_pass_materials) : undefined,
+    minWeldersCount:
+      dto.min_welders_count !== null && dto.min_welders_count !== undefined
+        ? Number(dto.min_welders_count)
+        : null,
     requiredOpoGroups: opoRaw
       ? opoRaw.map((g) => {
           const rec = g as Record<string, unknown>;
@@ -955,6 +962,16 @@ export function mapTechCardToPayload(
         ? Number(tc.maxJoinedWallThicknessMm)
         : null,
     recommended_materials: tc.recommendedMaterials || '',
+    root_pass_materials: asNullableStr(tc.rootPassMaterials),
+    fill_pass_materials: asNullableStr(tc.fillPassMaterials),
+    cap_pass_materials: asNullableStr(tc.capPassMaterials),
+    min_welders_count:
+      tc.minWeldersCount !== null &&
+      tc.minWeldersCount !== undefined &&
+      !Number.isNaN(Number(tc.minWeldersCount)) &&
+      Number(tc.minWeldersCount) >= 1
+        ? Math.round(Number(tc.minWeldersCount))
+        : null,
     required_opo_groups:
       Array.isArray(tc.requiredOpoGroups) && tc.requiredOpoGroups.length > 0
         ? tc.requiredOpoGroups
@@ -1044,6 +1061,14 @@ export function mapMaterialDto(dto: Record<string, unknown>): WeldingMaterialCer
     id: String(dto.id || ''),
     version: Number(dto.version ?? 1),
     brandAndDiameter: String(dto.brand_and_diameter || ''),
+    diameterMm:
+      dto.diameter_mm !== null && dto.diameter_mm !== undefined
+        ? Number(dto.diameter_mm)
+        : null,
+    electrodeLengthMm:
+      dto.electrode_length_mm !== null && dto.electrode_length_mm !== undefined
+        ? Number(dto.electrode_length_mm)
+        : null,
     materialType: String(
       dto.material_type || 'Электроды покрытые'
     ) as WeldingMaterialCertificate['materialType'],
@@ -1079,6 +1104,8 @@ export function mapMaterialToPayload(
   return {
     ...(includeVersion ? { version: mat.version ?? 1 } : { legacy_id: mat.id || null }),
     brand_and_diameter: mat.brandAndDiameter,
+    diameter_mm: asNullableFloat(mat.diameterMm),
+    electrode_length_mm: asNullableFloat(mat.electrodeLengthMm),
     material_type: mat.materialType,
     welding_method: mat.weldingMethod,
     batch_number: mat.batchNumber || '',

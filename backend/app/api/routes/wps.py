@@ -268,6 +268,22 @@ async def create_tech_card(
         max_wall_thickness_mm=payload.max_wall_thickness_mm,
         max_joined_wall_thickness_mm=payload.max_joined_wall_thickness_mm,
         recommended_materials=payload.recommended_materials,
+        root_pass_materials=(
+            payload.root_pass_materials.strip()
+            if payload.root_pass_materials and payload.root_pass_materials.strip()
+            else None
+        ),
+        fill_pass_materials=(
+            payload.fill_pass_materials.strip()
+            if payload.fill_pass_materials and payload.fill_pass_materials.strip()
+            else None
+        ),
+        cap_pass_materials=(
+            payload.cap_pass_materials.strip()
+            if payload.cap_pass_materials and payload.cap_pass_materials.strip()
+            else None
+        ),
+        min_welders_count=payload.min_welders_count,
         required_opo_groups=(
             [g.model_dump() for g in payload.required_opo_groups]
             if payload.required_opo_groups is not None
@@ -452,6 +468,13 @@ async def update_tech_card(
         )
         patch_data["facility_id"] = resolved_fac_id
         patch_data["object_name"] = resolved_obj_name
+
+    for layer_field in ("root_pass_materials", "fill_pass_materials", "cap_pass_materials"):
+        if layer_field in patch_data:
+            raw_val = patch_data[layer_field]
+            patch_data[layer_field] = (
+                str(raw_val).strip() if raw_val is not None and str(raw_val).strip() else None
+            )
 
     apply_patch_fields(tc, patch_data, skip={"preheat_rules"})
     if payload.preheat_rules is not None:

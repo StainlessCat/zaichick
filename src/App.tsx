@@ -244,6 +244,7 @@ export const App: React.FC = () => {
     labRequests,
     testCircuits,
     welders,
+    techCards,
     visibleColumns,
     setVisibleColumns,
     setColumnOrder,

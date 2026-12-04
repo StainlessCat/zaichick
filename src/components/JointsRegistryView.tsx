@@ -290,9 +290,10 @@ const JointsRegistryViewComponent: React.FC<JointsRegistryViewProps> = (props) =
     return computeRegistryQuickFilterCounts(joints, {
       labRequests,
       welders,
+      techCards,
       duplicateJointIds,
     });
-  }, [props.quickFilterCounts, joints, labRequests, welders, duplicateJointIds]);
+  }, [props.quickFilterCounts, joints, labRequests, welders, techCards, duplicateJointIds]);
 
   const activeTemplate = templates.find((t) => t.id === activeTemplateId);
 

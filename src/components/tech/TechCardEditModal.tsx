@@ -4,14 +4,12 @@ import {
   Copy,
   FileCheck2,
   Loader2,
-  PackageCheck,
   Paperclip,
   Trash2,
   X,
 } from 'lucide-react';
 import {
   ElementCombination,
-  FacilityObject,
   JointKind,
   PreheatRegimeRule,
   TechCardItem,
@@ -25,6 +23,7 @@ import {
 } from '../../utils/techCardCompliance';
 import { TechCardThermalSection } from './TechCardThermalSection';
 import { TechCardApprovalSection } from './TechCardApprovalSection';
+import { TechCardLayerMaterialsSection } from './TechCardLayerMaterialsSection';
 
 type ModalTab = 'general' | 'thermal' | 'interruption' | 'approval';
 
@@ -53,7 +52,6 @@ export interface TechCardEditModalProps {
   tcForm: TechCardItem;
   setTcForm: React.Dispatch<React.SetStateAction<TechCardItem>>;
   techCards: TechCardItem[];
-  facilities?: FacilityObject[];
   sortedMaterialsForPicker: WeldingMaterialCertificate[];
   modalError: string;
   isSaving: boolean;
@@ -85,7 +83,6 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
   tcForm,
   setTcForm,
   techCards,
-  facilities = [],
   sortedMaterialsForPicker,
   modalError,
   isSaving,
@@ -325,33 +322,33 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Объект строительства
+                  <label
+                    className="block font-medium text-slate-700 mb-1"
+                    title="Минимальное количество сварщиков, одновременно выполняющих стык. Проверяется в реестре стыков."
+                  >
+                    Мин. сварщиков на стык
                   </label>
-                  <select
-                    value={tcForm.objectName || ''}
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    step={1}
+                    value={tcForm.minWeldersCount ?? ''}
+                    placeholder="Не задано"
                     onChange={(e) => {
-                      const nextName = e.target.value;
-                      const matched = facilities.find((f) => f.name === nextName);
+                      const raw = e.target.value.trim();
+                      if (!raw) {
+                        setTcForm((prev) => ({ ...prev, minWeldersCount: null }));
+                        return;
+                      }
+                      const num = Math.round(Number(raw));
                       setTcForm((prev) => ({
                         ...prev,
-                        objectName: nextName || undefined,
-                        facilityId: matched?.id ?? null,
+                        minWeldersCount: Number.isNaN(num) ? null : num,
                       }));
                     }}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md bg-white text-slate-800"
-                  >
-                    <option value="">— Не выбран —</option>
-                    {facilities.map((f) => (
-                      <option key={f.id} value={f.name}>
-                        {f.name}
-                      </option>
-                    ))}
-                    {tcForm.objectName &&
-                      !facilities.some((f) => f.name === tcForm.objectName) && (
-                        <option value={tcForm.objectName}>{tcForm.objectName}</option>
-                      )}
-                  </select>
+                    className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono tabular-nums"
+                  />
                 </div>
               </div>
 
@@ -554,41 +551,12 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <label className="block font-medium text-slate-700">
-                  Применяемые сварочные материалы
-                </label>
-                <input
-                  type="text"
-                  value={tcForm.recommendedMaterials}
-                  onChange={(e) =>
-                    setTcForm((prev) => ({
-                      ...prev,
-                      recommendedMaterials: e.target.value,
-                    }))
-                  }
-                  placeholder="Напр.: Св-08Г2С Ø2.0 / УОНИ-13/55 Ø3.0"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
-                />
-                {sortedMaterialsForPicker.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <PackageCheck className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <select
-                      value=""
-                      onChange={(e) => handleAppendMaterialFromDirectory(e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-md text-[11px] text-slate-700"
-                    >
-                      <option value="">Добавить из справочника сварочных материалов...</option>
-                      {sortedMaterialsForPicker.map((m) => (
-                        <option key={m.id} value={m.brandAndDiameter}>
-                          {m.brandAndDiameter} · {m.weldingMethod}
-                          {m.status === 'На испытании' ? ' · На испытании' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
+              <TechCardLayerMaterialsSection
+                tcForm={tcForm}
+                setTcForm={setTcForm}
+                sortedMaterialsForPicker={sortedMaterialsForPicker}
+                onAppendMaterialFromDirectory={handleAppendMaterialFromDirectory}
+              />
             </>
           )}
 

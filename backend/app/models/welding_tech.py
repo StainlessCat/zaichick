@@ -194,6 +194,10 @@ class TechCard(Base):
         CheckConstraint("max_diameter_mm >= min_diameter_mm", name="max_ge_min_diameter"),
         CheckConstraint("min_wall_thickness_mm >= 0", name="min_wall_non_negative"),
         CheckConstraint("max_wall_thickness_mm >= min_wall_thickness_mm", name="max_ge_min_wall"),
+        CheckConstraint(
+            "min_welders_count IS NULL OR (min_welders_count >= 1 AND min_welders_count <= 20)",
+            name="ck_tech_cards_min_welders_range",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -225,6 +229,10 @@ class TechCard(Base):
     min_wall_thickness_mm: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     max_wall_thickness_mm: Mapped[float] = mapped_column(Float, nullable=False, default=999.0)
     recommended_materials: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    root_pass_materials: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fill_pass_materials: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cap_pass_materials: Mapped[str | None] = mapped_column(Text, nullable=True)
+    min_welders_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     element_combinations: Mapped[list[str] | None] = mapped_column(
         ARRAY(String(32)), nullable=True
@@ -345,12 +353,24 @@ class WeldingMaterial(Base):
     """Welding consumable certificate with incoming quality control act."""
 
     __tablename__ = "welding_materials"
+    __table_args__ = (
+        CheckConstraint(
+            "diameter_mm IS NULL OR (diameter_mm > 0 AND diameter_mm <= 50)",
+            name="ck_welding_materials_diameter_positive",
+        ),
+        CheckConstraint(
+            "electrode_length_mm IS NULL OR (electrode_length_mm > 0 AND electrode_length_mm <= 2000)",
+            name="ck_welding_materials_length_positive",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     legacy_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
     brand_and_diameter: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    electrode_length_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     material_type: Mapped[WeldingMaterialTypeEnum] = mapped_column(
         pg_enum(WeldingMaterialTypeEnum, "welding_material_type_enum"), nullable=False
     )

@@ -31,6 +31,7 @@ import {
   evaluateJointTechCardCompliance,
   TechCardAdvisoryWarning,
 } from '../../utils/techCardCompliance';
+import { resolveTechCardForJoint } from '../../utils/weldingTechUtils';
 import { ExcelColumnFilter } from '../ExcelColumnFilter';
 import { RecordStatusBadge } from '../RecordStatusControls';
 import { RegistryTableProps } from './types';
@@ -139,14 +140,6 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
     return { leftMap, lastStickyKey };
   }, [activeColumnDefs, columnWidths]);
 
-  const techCardByNumber = useMemo(() => {
-    const map = new Map<string, (typeof techCards)[number]>();
-    for (const tc of techCards) {
-      if (tc.number) map.set(tc.number, tc);
-    }
-    return map;
-  }, [techCards]);
-
   // Мемоизация тяжёлых вычислений статусов и проверки паспортов, чтобы клик по чекбоксу не пересчитывал таблицу
   const rowMetaMap = useMemo(() => {
     const map = new Map<
@@ -160,7 +153,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
     >();
     for (const joint of filteredAndSortedJoints) {
       const matchedTc = joint.techCardNumber
-        ? techCardByNumber.get(joint.techCardNumber)
+        ? resolveTechCardForJoint(techCards, joint)
         : undefined;
       const tcWarnings = matchedTc
         ? evaluateJointTechCardCompliance({
@@ -177,7 +170,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
       });
     }
     return map;
-  }, [filteredAndSortedJoints, labRequests, welders, techCardByNumber]);
+  }, [filteredAndSortedJoints, labRequests, welders, techCards]);
 
   const rowVirtualizer = useVirtualizer({
     count: filteredAndSortedJoints.length,
@@ -757,6 +750,16 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                                 ? formatDateDDMMYY(strVal)
                                 : ''
                               : strVal;
+                          const minWelderWarn =
+                            fieldKey === 'welderStamp'
+                              ? meta?.tcWarnings.find((w) => w.code === 'min_welders')
+                              : undefined;
+                          const baseCellTitle = inlineEditable
+                            ? `${displayText || 'Не заполнено'} · Нажмите карандаш для быстрого ввода`
+                            : displayText || '—';
+                          const cellTitle = minWelderWarn
+                            ? `${minWelderWarn.message}\n${baseCellTitle}`
+                            : baseCellTitle;
 
                           return (
                             <td
@@ -769,13 +772,11 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                               } ${
                                 fieldKey === 'ambientTemp'
                                   ? 'text-right text-slate-800'
-                                  : 'text-slate-700'
+                                  : minWelderWarn
+                                    ? 'text-amber-900 font-semibold'
+                                    : 'text-slate-700'
                               }`}
-                              title={
-                                inlineEditable
-                                  ? `${displayText || 'Не заполнено'} · Нажмите карандаш для быстрого ввода`
-                                  : displayText || '—'
-                              }
+                              title={cellTitle}
                             >
                               {isEditingThis ? (
                                 <input
@@ -813,15 +814,23 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                                 />
                               ) : (
                                 <div className="flex items-center justify-between gap-1 min-w-0">
-                                  <span
-                                    className={`truncate ${
-                                      fieldKey === 'ambientTemp' ? 'ml-auto' : ''
-                                    } ${isSavingThis ? 'opacity-50' : ''}`}
-                                  >
-                                    {displayText || (
-                                      <span className="text-slate-300">—</span>
+                                  <div className="inline-flex items-center gap-1 min-w-0">
+                                    {minWelderWarn && (
+                                      <AlertTriangle
+                                        className="w-3.5 h-3.5 text-amber-600 shrink-0"
+                                        aria-label={minWelderWarn.message}
+                                      />
                                     )}
-                                  </span>
+                                    <span
+                                      className={`truncate ${
+                                        fieldKey === 'ambientTemp' ? 'ml-auto' : ''
+                                      } ${isSavingThis ? 'opacity-50' : ''}`}
+                                    >
+                                      {displayText || (
+                                        <span className="text-slate-300">—</span>
+                                      )}
+                                    </span>
+                                  </div>
                                   {inlineEditable && (
                                     <button
                                       type="button"

@@ -49,6 +49,8 @@ function createEmptyMaterialDraft(): WeldingMaterialCertificate {
     brandAndDiameter: '',
     materialType: 'Комбинированный комплект (РАД+РД)',
     weldingMethod: 'РАД+РД',
+    diameterMm: null,
+    electrodeLengthMm: null,
     batchNumber: '',
     certificateNumber: '',
     incomingControlAct: '',
@@ -101,7 +103,9 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
     defaultWidths: {
       brandAndDiameter: 200,
       materialType: 150,
-      weldingMethod: 120,
+      weldingMethod: 110,
+      diameterMm: 78,
+      electrodeLengthMm: 82,
       batchNumber: 145,
       certificateNumber: 165,
       incomingControlAct: 155,
@@ -126,6 +130,12 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
     brandAndDiameter: (m) => m.brandAndDiameter,
     materialType: (m) => m.materialType,
     weldingMethod: (m) => m.weldingMethod,
+    diameterMm: (m) =>
+      m.diameterMm !== null && m.diameterMm !== undefined ? String(m.diameterMm) : '',
+    electrodeLengthMm: (m) =>
+      m.electrodeLengthMm !== null && m.electrodeLengthMm !== undefined
+        ? String(m.electrodeLengthMm)
+        : '',
     batchNumber: (m) => m.batchNumber,
     certificateNumber: (m) => m.certificateNumber,
     incomingControlAct: (m) => m.incomingControlAct,
@@ -153,6 +163,10 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
           (m.lrvCode || '').toLowerCase().includes(q) ||
           (m.electrodeCoatingType || '').toLowerCase().includes(q) ||
           (m.gazpromRegistryNumber || '').toLowerCase().includes(q) ||
+          (m.diameterMm !== null && m.diameterMm !== undefined && String(m.diameterMm).includes(q)) ||
+          (m.electrodeLengthMm !== null &&
+            m.electrodeLengthMm !== undefined &&
+            String(m.electrodeLengthMm).includes(q)) ||
           (m.isGazpromApproved && 'газпром'.includes(q));
         if (!matches) return false;
       }
@@ -235,9 +249,28 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
       return;
     }
 
+    if (
+      matForm.diameterMm !== null &&
+      matForm.diameterMm !== undefined &&
+      (matForm.diameterMm <= 0 || matForm.diameterMm > 50)
+    ) {
+      setModalError('Диаметр сварочного материала должен быть в диапазоне от 0.1 до 50 мм.');
+      return;
+    }
+    if (
+      matForm.electrodeLengthMm !== null &&
+      matForm.electrodeLengthMm !== undefined &&
+      (matForm.electrodeLengthMm <= 0 || matForm.electrodeLengthMm > 2000)
+    ) {
+      setModalError('Длина электрода L должна быть в диапазоне от 1 до 2000 мм.');
+      return;
+    }
+
     const payload: WeldingMaterialCertificate = {
       ...matForm,
       brandAndDiameter: cleanBrand,
+      diameterMm: matForm.diameterMm ?? null,
+      electrodeLengthMm: matForm.electrodeLengthMm ?? null,
       batchNumber: matForm.batchNumber.trim(),
       certificateNumber: matForm.certificateNumber.trim(),
       incomingControlAct: matForm.incomingControlAct.trim(),
@@ -417,7 +450,35 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                   width={getMaterialColWidth('weldingMethod')}
                   minWidth={90}
                   onResizeStart={handleMaterialResizeStart}
-                  onAutoFit={() => handleMaterialAutoFit('weldingMethod', 120)}
+                  onAutoFit={() => handleMaterialAutoFit('weldingMethod', 110)}
+                />
+                <TableColumnFilterHeader
+                  columnKey="diameterMm"
+                  label="Ø, мм"
+                  rows={preFilteredMaterials}
+                  getValue={materialGetters.diameterMm}
+                  activeFilters={materialFilters}
+                  onApplyFilter={handleApplyMaterialFilter}
+                  sortConfig={materialSort}
+                  onSort={(k, dir) => setMaterialSort({ key: k, direction: dir })}
+                  width={getMaterialColWidth('diameterMm')}
+                  minWidth={68}
+                  onResizeStart={handleMaterialResizeStart}
+                  onAutoFit={() => handleMaterialAutoFit('diameterMm', 78)}
+                />
+                <TableColumnFilterHeader
+                  columnKey="electrodeLengthMm"
+                  label="L, мм"
+                  rows={preFilteredMaterials}
+                  getValue={materialGetters.electrodeLengthMm}
+                  activeFilters={materialFilters}
+                  onApplyFilter={handleApplyMaterialFilter}
+                  sortConfig={materialSort}
+                  onSort={(k, dir) => setMaterialSort({ key: k, direction: dir })}
+                  width={getMaterialColWidth('electrodeLengthMm')}
+                  minWidth={68}
+                  onResizeStart={handleMaterialResizeStart}
+                  onAutoFit={() => handleMaterialAutoFit('electrodeLengthMm', 82)}
                 />
                 <TableColumnFilterHeader
                   columnKey="batchNumber"
@@ -529,7 +590,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
               {filteredMaterials.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={usageCounts ? 10 : 9}
+                    colSpan={usageCounts ? 12 : 11}
                     className="py-10 text-center text-slate-500 text-xs"
                   >
                     {materials.length === 0
@@ -597,6 +658,28 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                         className="py-2.5 px-3 font-mono font-semibold text-slate-800"
                       >
                         {m.weldingMethod}
+                      </td>
+                      <td
+                        style={{
+                          width: getMaterialColWidth('diameterMm'),
+                          minWidth: getMaterialColWidth('diameterMm'),
+                        }}
+                        className="py-2.5 px-3 font-mono tabular-nums text-right text-slate-800 whitespace-nowrap"
+                      >
+                        {m.diameterMm !== null && m.diameterMm !== undefined
+                          ? m.diameterMm
+                          : '—'}
+                      </td>
+                      <td
+                        style={{
+                          width: getMaterialColWidth('electrodeLengthMm'),
+                          minWidth: getMaterialColWidth('electrodeLengthMm'),
+                        }}
+                        className="py-2.5 px-3 font-mono tabular-nums text-right text-slate-800 whitespace-nowrap"
+                      >
+                        {m.electrodeLengthMm !== null && m.electrodeLengthMm !== undefined
+                          ? m.electrodeLengthMm
+                          : '—'}
                       </td>
                       <td
                         style={{

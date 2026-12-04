@@ -479,6 +479,8 @@ async def create_material(
         id=uuid.uuid4(),
         legacy_id=payload.legacy_id,
         brand_and_diameter=payload.brand_and_diameter.strip(),
+        diameter_mm=payload.diameter_mm,
+        electrode_length_mm=payload.electrode_length_mm,
         material_type=payload.material_type,
         welding_method=payload.welding_method,
         batch_number=payload.batch_number.strip(),

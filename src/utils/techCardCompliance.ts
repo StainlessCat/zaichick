@@ -10,7 +10,7 @@ import {
 import { getTechCardElementCombinations } from './weldingTechUtils';
 import { classifyJointElements } from './pipe/weldingNorms';
 import { validatePreheatTemperature } from './pipe/pipeGeometry';
-import { findWelderByStamp } from './weldersDirectory';
+import { findWelderByStamp, normalizeStampString } from './weldersDirectory';
 
 export const ELEMENT_COMBINATION_OPTIONS: Array<{
   value: ElementCombination;
@@ -78,7 +78,8 @@ export interface TechCardAdvisoryWarning {
     | 'wall_thickness'
     | 'preheat_corridor'
     | 'extreme_cold'
-    | 'opo_naks';
+    | 'opo_naks'
+    | 'min_welders';
   title: string;
   message: string;
 }
@@ -145,6 +146,52 @@ function welderHasRequiredOpo(
 }
 
 /**
+ * Подсчитывает фактическое количество уникальных сварщиков на стыке
+ * с учётом личных клейм и раскрытия состава бригадных клейм (без двойного счёта).
+ */
+export function countActualJointWelders(
+  joint: Pick<WeldJoint, 'welderStamp' | 'welderStampsList' | 'brigadeStamp'>,
+  welders: WelderProfile[] = []
+): { count: number; stamps: string[] } {
+  const rawTokens: string[] = [];
+  if (Array.isArray(joint.welderStampsList)) {
+    rawTokens.push(...joint.welderStampsList);
+  }
+  if (joint.welderStamp) {
+    rawTokens.push(...joint.welderStamp.split(/[,;/\s]+/));
+  }
+  if (joint.brigadeStamp) {
+    rawTokens.push(...joint.brigadeStamp.split(/[,;/\s]+/));
+  }
+
+  const distinctNormToDisplay = new Map<string, string>();
+  const addStamp = (raw: string) => {
+    const clean = raw.trim();
+    if (!clean) return;
+    const norm = normalizeStampString(clean);
+    if (norm && !distinctNormToDisplay.has(norm)) {
+      distinctNormToDisplay.set(norm, clean);
+    }
+  };
+
+  for (const token of rawTokens) {
+    const clean = (token || '').trim();
+    if (!clean) continue;
+    const matched = welders.length > 0 ? findWelderByStamp(welders, clean, true) : undefined;
+    if (matched?.isBrigade && Array.isArray(matched.brigadeMembers) && matched.brigadeMembers.length > 0) {
+      for (const member of matched.brigadeMembers) {
+        addStamp(member);
+      }
+    } else {
+      addStamp(clean);
+    }
+  }
+
+  const stamps = Array.from(distinctNormToDisplay.values());
+  return { count: stamps.length, stamps };
+}
+
+/**
  * Рассчитывает неблокирующие предупреждения и технологические подсказки
  * по выбранной технологической карте для Паспорта стыка и Лайнлиста.
  */
@@ -165,7 +212,7 @@ export function evaluateJointTechCardCompliance(params: {
     | 'weldingDate'
     | 'welderStamp'
     | 'welderStampsList'
-  >;
+  > & { brigadeStamp?: string };
   techCard?: TechCardItem;
   welders?: WelderProfile[];
 }): TechCardComplianceSummary {
@@ -310,6 +357,22 @@ export function evaluateJointTechCardCompliance(params: {
     }
   }
 
+  // 6.1. Проверка минимального количества сварщиков на стык по ТК
+  if (techCard.minWeldersCount != null && techCard.minWeldersCount >= 1) {
+    const actualWelders = countActualJointWelders(joint, welders);
+    const hasWeldingStarted = Boolean(
+      (joint.weldingDate && String(joint.weldingDate).trim()) || actualWelders.count > 0
+    );
+    if (hasWeldingStarted && actualWelders.count < techCard.minWeldersCount) {
+      warnings.push({
+        id: 'tc-min-welders',
+        code: 'min_welders',
+        title: 'Недостаточно сварщиков на стык',
+        message: `По ${techCard.number} требуется не менее ${techCard.minWeldersCount} сварщиков, указано: ${actualWelders.count}.`,
+      });
+    }
+  }
+
   // 7. Справочные памятки и режимы для Паспорта стыка
   if (techCard.isSpecialProcess) {
     reminders.push({
@@ -418,6 +481,34 @@ export function evaluateJointTechCardCompliance(params: {
       id: 'rem-qual',
       label: 'Аттестация',
       value: qualParts.join(' · '),
+      emphasis: 'normal',
+    });
+  }
+
+  if (techCard.minWeldersCount != null && techCard.minWeldersCount >= 1) {
+    reminders.push({
+      id: 'rem-min-welders',
+      label: 'Мин. сварщиков',
+      value: `≥ ${techCard.minWeldersCount} чел.`,
+      emphasis: 'normal',
+    });
+  }
+
+  const layerParts: string[] = [];
+  if (techCard.rootPassMaterials?.trim()) {
+    layerParts.push(`Корень: ${techCard.rootPassMaterials.trim()}`);
+  }
+  if (techCard.fillPassMaterials?.trim()) {
+    layerParts.push(`Заполнение: ${techCard.fillPassMaterials.trim()}`);
+  }
+  if (techCard.capPassMaterials?.trim()) {
+    layerParts.push(`Облицовка: ${techCard.capPassMaterials.trim()}`);
+  }
+  if (layerParts.length > 0) {
+    reminders.push({
+      id: 'rem-layer-materials',
+      label: 'Материалы по слоям',
+      value: layerParts.join(' · '),
       emphasis: 'normal',
     });
   }

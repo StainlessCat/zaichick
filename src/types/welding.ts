@@ -650,7 +650,11 @@ export interface TechCardItem {
   minWallThicknessMm: number; // Мин. толщина стенки, мм
   maxWallThicknessMm: number; // Макс. толщина стенки, мм
   maxJoinedWallThicknessMm?: number | null; // Предельная номинальная толщина присоединяемой детали Sn макс, мм
-  recommendedMaterials: string; // Применяемые сварочные материалы
+  recommendedMaterials: string; // Применяемые сварочные материалы (сводно)
+  rootPassMaterials?: string; // Сварочные материалы на корневой слой (опционально)
+  fillPassMaterials?: string; // Сварочные материалы на заполняющие слои (опционально)
+  capPassMaterials?: string; // Сварочные материалы на облицовочный слой (опционально)
+  minWeldersCount?: number | null; // Минимальное количество сварщиков на стык
   requiredOpoGroups?: NaksOpoGroupScope[]; // Требуемые пункты ОПО НАКС (напр. НГДО п. 3)
   requiredSupervisorLevel?: string; // Требуемый уровень специалистов сварочного производства
   preheatRules: PreheatRegimeRule[]; // Режимы подогрева при разных T окр. среды
@@ -675,6 +679,8 @@ export interface WeldingMaterialCertificate {
   id: string;
   version?: number;
   brandAndDiameter: string; // Марка и диаметр (напр. Св-08Г2С Ø2.0 / УОНИ-13/55 Ø3.0)
+  diameterMm?: number | null; // Диаметр сварочного материала (электрода / проволоки), мм
+  electrodeLengthMm?: number | null; // Длина электрода L, мм
   materialType: 'Проволока сварочная' | 'Электроды покрытые' | 'Защитный газ' | 'Комбинированный комплект (РАД+РД)';
   weldingMethod: WeldingType;
   batchNumber: string; // Партия / плавка

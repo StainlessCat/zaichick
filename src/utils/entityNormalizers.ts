@@ -27,6 +27,8 @@ export function normalizeTechCard(tc: Partial<TechCardItem>): TechCardItem {
   return {
     id: tc.id || `tc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     version: tc.version,
+    facilityId: tc.facilityId ?? null,
+    objectName: tc.objectName ? tc.objectName.trim() : undefined,
     number: tc.number || '',
     title: tc.title || tc.number || 'Технологическая карта сварки',
     weldingType: (tc.weldingType as WeldingType) || 'РД',
@@ -43,6 +45,13 @@ export function normalizeTechCard(tc: Partial<TechCardItem>): TechCardItem {
     maxWallThicknessMm: Number(tc.maxWallThicknessMm) || 999,
     maxJoinedWallThicknessMm: tc.maxJoinedWallThicknessMm ?? null,
     recommendedMaterials: tc.recommendedMaterials || '',
+    rootPassMaterials: tc.rootPassMaterials || undefined,
+    fillPassMaterials: tc.fillPassMaterials || undefined,
+    capPassMaterials: tc.capPassMaterials || undefined,
+    minWeldersCount:
+      tc.minWeldersCount !== null && tc.minWeldersCount !== undefined
+        ? Number(tc.minWeldersCount)
+        : null,
     requiredOpoGroups: Array.isArray(tc.requiredOpoGroups)
       ? tc.requiredOpoGroups.map((g) => ({
           group: g.group,
@@ -163,17 +172,28 @@ export function normalizeMaterialCertificate(
 ): WeldingMaterialCertificate {
   return {
     id: m.id || `mat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    version: m.version,
     brandAndDiameter: m.brandAndDiameter || '',
+    diameterMm:
+      m.diameterMm !== null && m.diameterMm !== undefined ? Number(m.diameterMm) : null,
+    electrodeLengthMm:
+      m.electrodeLengthMm !== null && m.electrodeLengthMm !== undefined
+        ? Number(m.electrodeLengthMm)
+        : null,
     materialType: m.materialType || 'Электроды покрытые',
     weldingMethod: (m.weldingMethod as WeldingType) || 'РД',
     batchNumber: m.batchNumber || '',
     certificateNumber: m.certificateNumber || '',
     incomingControlAct: m.incomingControlAct || '',
     incomingControlDate: m.incomingControlDate || '',
+    lrvCode: m.lrvCode || undefined,
+    incomingControlActId: m.incomingControlActId || undefined,
     electrodeCoatingType: m.electrodeCoatingType || undefined,
     isGazpromApproved: Boolean(m.isGazpromApproved),
     gazpromRegistryNumber: m.gazpromRegistryNumber || undefined,
     status: m.status || 'Допущен в производство',
+    recordStatus: m.recordStatus,
+    createdById: m.createdById,
   };
 }
 

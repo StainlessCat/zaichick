@@ -3,7 +3,16 @@
  * Изолированные чистые функции без привязки к React для тестирования и переиспользования.
  */
 
-import { FacilityObject, LRVItem, NdtLabRequest, TestCircuit, WelderProfile, WeldJoint, WeldJointFieldKey } from '../types/welding';
+import {
+  FacilityObject,
+  LRVItem,
+  NdtLabRequest,
+  TechCardItem,
+  TestCircuit,
+  WelderProfile,
+  WeldJoint,
+  WeldJointFieldKey,
+} from '../types/welding';
 import { ALL_COLUMNS } from './columns';
 import { formatDateDDMMYY } from './formatting';
 import { isDateColumnKey, isWeldingDateInRange } from './dates';
@@ -14,6 +23,8 @@ import {
 } from './laboratoryLogic';
 import { isJointCurrentlyInRepair, isJointFullyAccepted } from './readiness';
 import { getMissingPassportFields } from './normativeValidation';
+import { evaluateJointTechCardCompliance } from './techCardCompliance';
+import { resolveTechCardForJoint } from './weldingTechUtils';
 
 export type RegistryQuickFilter =
   | 'all'
@@ -21,6 +32,7 @@ export type RegistryQuickFilter =
   | 'ready_for_lab'
   | 'incomplete'
   | 'in_repair'
+  | 'tc_warnings'
   | 'duplicates';
 
 export interface RegistryQuickFilterCounts {
@@ -29,6 +41,7 @@ export interface RegistryQuickFilterCounts {
   ready_for_lab: number;
   incomplete: number;
   in_repair: number;
+  tc_warnings: number;
   duplicates: number;
 }
 
@@ -45,6 +58,7 @@ export interface FilterJointsOptions {
   onlyActiveRepairs?: boolean;
   quickFilter?: RegistryQuickFilter;
   welders?: WelderProfile[];
+  techCards?: TechCardItem[];
   duplicateJointIds?: Set<string>;
 }
 
@@ -229,6 +243,7 @@ export function buildDuplicateJointIdsSet(joints: WeldJoint[]): Set<string> {
 export interface QuickFilterContext {
   labRequests?: NdtLabRequest[];
   welders?: WelderProfile[];
+  techCards?: TechCardItem[];
   duplicateJointIds?: Set<string>;
 }
 
@@ -258,6 +273,19 @@ export function matchesRegistryQuickFilter(
     return Boolean(ctx.duplicateJointIds && ctx.duplicateJointIds.has(joint.id));
   }
 
+  if (quickFilter === 'tc_warnings') {
+    if (!joint.techCardNumber) return false;
+    const tc = resolveTechCardForJoint(ctx.techCards ?? [], joint);
+    if (!tc) return false;
+    return (
+      evaluateJointTechCardCompliance({
+        joint,
+        techCard: tc,
+        welders: ctx.welders ?? [],
+      }).warnings.length > 0
+    );
+  }
+
   if (quickFilter === 'ready_for_lab') {
     if (isJointFullyAccepted(joint)) return false;
     const validation = validateJointForLabRequestSubmission(joint, ctx.welders ?? []);
@@ -280,6 +308,7 @@ export function computeRegistryQuickFilterCounts(
   const effectiveCtx: QuickFilterContext = {
     labRequests: ctx.labRequests ?? [],
     welders: ctx.welders ?? [],
+    techCards: ctx.techCards ?? [],
     duplicateJointIds,
   };
 
@@ -287,6 +316,7 @@ export function computeRegistryQuickFilterCounts(
   let ready_for_lab = 0;
   let incomplete = 0;
   let in_repair = 0;
+  let tc_warnings = 0;
   let duplicates = 0;
 
   for (const joint of joints) {
@@ -302,6 +332,9 @@ export function computeRegistryQuickFilterCounts(
     if (duplicateJointIds.has(joint.id)) {
       duplicates += 1;
     }
+    if (matchesRegistryQuickFilter(joint, 'tc_warnings', effectiveCtx)) {
+      tc_warnings += 1;
+    }
     if (matchesRegistryQuickFilter(joint, 'ready_for_lab', effectiveCtx)) {
       ready_for_lab += 1;
     }
@@ -313,6 +346,7 @@ export function computeRegistryQuickFilterCounts(
     ready_for_lab,
     incomplete,
     in_repair,
+    tc_warnings,
     duplicates,
   };
 }
@@ -337,6 +371,7 @@ export function filterAndSortJoints(
     onlyActiveRepairs = false,
     quickFilter = 'all',
     welders = [],
+    techCards = [],
     duplicateJointIds,
   } = options;
 
@@ -356,6 +391,7 @@ export function filterAndSortJoints(
       matchesRegistryQuickFilter(j, quickFilter, {
         labRequests,
         welders,
+        techCards,
         duplicateJointIds: resolvedDupes,
       })
     );

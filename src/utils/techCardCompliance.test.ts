@@ -3,6 +3,7 @@ import type { TechCardItem, WelderProfile, WeldJoint } from '../types/welding';
 import { findMatchingTechCard } from './pipe/weldingNorms';
 import { validatePreheatTemperature } from './pipe/pipeGeometry';
 import {
+  countActualJointWelders,
   evaluateJointTechCardCompliance,
   validateTechCardScanFileClient,
 } from './techCardCompliance';
@@ -239,5 +240,87 @@ describe('Tech Card extended auto-matching, preheat corridors, and compliance', 
       type: 'application/octet-stream',
     });
     expect(validateTechCardScanFileClient(badExt)).not.toBeNull();
+  });
+
+  it('counts distinct welders including brigade expansion without double-counting Cyrillic/Latin homoglyphs', () => {
+    const brigade: WelderProfile = {
+      id: 'w-br',
+      stamp: 'БР-01',
+      isBrigade: true,
+      brigadeMembers: ['А142', 'К089'],
+      fullName: 'Бригада 1',
+      certNumber: 'АЦ-100',
+      allowedMethods: ['РД'],
+      crewForeman: 'Мастер',
+    };
+
+    // Single welder with duplicate Latin/Cyrillic stamp
+    expect(
+      countActualJointWelders(
+        { welderStamp: 'А142', welderStampsList: ['A142'] },
+        [welderWithNaks, brigade]
+      ).count
+    ).toBe(1);
+
+    // Two distinct personal welders
+    expect(
+      countActualJointWelders(
+        { welderStamp: 'А142, К089', welderStampsList: ['А142', 'К089'] },
+        [welderWithNaks, brigade]
+      ).count
+    ).toBe(2);
+
+    // Brigade expands to 2 members; overlapping personal stamp is not double-counted
+    expect(
+      countActualJointWelders(
+        { welderStamp: 'БР-01', brigadeStamp: 'БР-01', welderStampsList: ['А142'] },
+        [welderWithNaks, brigade]
+      ).count
+    ).toBe(2);
+  });
+
+  it('checks minWeldersCount after welding starts and emits layer/min-welder reminders', () => {
+    const twoWelderCard: TechCardItem = {
+      ...baseCard,
+      minWeldersCount: 2,
+      rootPassMaterials: 'Св-08Г2С Ø2.0',
+      fillPassMaterials: 'УОНИ-13/55 Ø3.0',
+      capPassMaterials: 'УОНИ-13/55 Ø4.0',
+    };
+
+    // Unwelded joint without stamps does not trigger min_welders warning yet
+    const preWeld = evaluateJointTechCardCompliance({
+      joint: {
+        ...sampleJoint,
+        weldingDate: '',
+        welderStamp: '',
+        welderStampsList: [],
+      },
+      techCard: twoWelderCard,
+      welders: [welderWithNaks],
+    });
+    expect(preWeld.warnings.some((w) => w.code === 'min_welders')).toBe(false);
+    expect(preWeld.reminders.some((r) => r.id === 'rem-min-welders')).toBe(true);
+    expect(preWeld.reminders.some((r) => r.id === 'rem-layer-materials')).toBe(true);
+
+    // Welded with 1 welder -> emits min_welders warning
+    const oneWelder = evaluateJointTechCardCompliance({
+      joint: sampleJoint,
+      techCard: twoWelderCard,
+      welders: [welderWithNaks],
+    });
+    expect(oneWelder.warnings.some((w) => w.code === 'min_welders')).toBe(true);
+
+    // Welded with 2 welders -> clears min_welders warning
+    const twoWelders = evaluateJointTechCardCompliance({
+      joint: {
+        ...sampleJoint,
+        welderStamp: 'А142, К089',
+        welderStampsList: ['А142', 'К089'],
+      },
+      techCard: twoWelderCard,
+      welders: [welderWithNaks],
+    });
+    expect(twoWelders.warnings.some((w) => w.code === 'min_welders')).toBe(false);
   });
 });

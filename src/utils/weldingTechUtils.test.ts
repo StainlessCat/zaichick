@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   appendMaterialToRecommendedList,
+  buildSummaryFromLayerMaterials,
   buildTechCardCopyDraft,
   computeTechUsageCounts,
   createEmptyTechCardDraft,
+  filterTechCardsByObject,
   formatPreheatConditionLabel,
+  formatWeldingMaterialLabel,
+  resolveTechCardForJoint,
   suggestUniqueTechCardNumber,
   validateTechCardDraft,
 } from './weldingTechUtils';
@@ -227,5 +231,78 @@ describe('weldingTechUtils', () => {
     expect(counts.welderCounts.get('А142')).toBe(2);
     expect(counts.welderCounts.get('БР-01')).toBe(1);
     expect(counts.materialCounts.get('m-1')).toBe(1);
+  });
+
+  it('filterTechCardsByObject strictly isolates cards by facilityId/objectName and excludes unassigned cards', () => {
+    const cards: TechCardItem[] = [
+      { ...sampleTechCard, id: 'tc-a', number: 'ТК-А', facilityId: 'fac-a', objectName: 'Объект А' },
+      { ...sampleTechCard, id: 'tc-b', number: 'ТК-Б', facilityId: 'fac-b', objectName: 'Объект Б' },
+      { ...sampleTechCard, id: 'tc-none', number: 'ТК-ОБЩАЯ', facilityId: null, objectName: undefined },
+    ];
+
+    const resA = filterTechCardsByObject(cards, 'Объект А', 'fac-a');
+    expect(resA.scopedTechCards.map((c) => c.id)).toEqual(['tc-a']);
+    expect(resA.unassignedTechCards.map((c) => c.id)).toEqual(['tc-none']);
+
+    // Historical passport joint reference may force-include its assigned card number
+    const resWithInclude = filterTechCardsByObject(cards, 'Объект А', 'fac-a', [], ['ТК-ОБЩАЯ']);
+    expect(resWithInclude.scopedTechCards.map((c) => c.id)).toEqual(['tc-a', 'tc-none']);
+
+    // resolveTechCardForJoint avoids cross-object collision when card numbers match
+    const colliding: TechCardItem[] = [
+      { ...sampleTechCard, id: 'tc-1a', number: 'ТК-01', facilityId: 'fac-a', objectName: 'Объект А', minWeldersCount: 1 },
+      { ...sampleTechCard, id: 'tc-1b', number: 'ТК-01', facilityId: 'fac-b', objectName: 'Объект Б', minWeldersCount: 3 },
+    ];
+    const resolved = resolveTechCardForJoint(colliding, {
+      techCardNumber: 'ТК-01',
+      objectName: 'Объект Б',
+      facilityId: 'fac-b',
+    });
+    expect(resolved?.id).toBe('tc-1b');
+  });
+
+  it('buildTechCardCopyDraft preserves layer materials and minWeldersCount, and validateTechCardDraft checks minWeldersCount bounds', () => {
+    const richCard: TechCardItem = {
+      ...sampleTechCard,
+      rootPassMaterials: 'Св-08Г2С Ø2.0',
+      fillPassMaterials: 'УОНИ-13/55 Ø3.0',
+      capPassMaterials: 'УОНИ-13/55 Ø4.0',
+      minWeldersCount: 2,
+    };
+
+    const draft = buildTechCardCopyDraft(richCard, [richCard]);
+    expect(draft.rootPassMaterials).toBe('Св-08Г2С Ø2.0');
+    expect(draft.fillPassMaterials).toBe('УОНИ-13/55 Ø3.0');
+    expect(draft.capPassMaterials).toBe('УОНИ-13/55 Ø4.0');
+    expect(draft.minWeldersCount).toBe(2);
+
+    expect(validateTechCardDraft({ ...richCard, minWeldersCount: 0 }, [], null)).toContain(
+      'Минимальное количество сварщиков'
+    );
+    expect(validateTechCardDraft({ ...richCard, minWeldersCount: 21 }, [], null)).toContain(
+      'Минимальное количество сварщиков'
+    );
+    expect(validateTechCardDraft({ ...richCard, minWeldersCount: 1.5 }, [], null)).toContain(
+      'Минимальное количество сварщиков'
+    );
+    expect(validateTechCardDraft({ ...richCard, minWeldersCount: 2 }, [], null)).toBeNull();
+  });
+
+  it('buildSummaryFromLayerMaterials and formatWeldingMaterialLabel format layer lists and dimensions', () => {
+    expect(
+      buildSummaryFromLayerMaterials({
+        rootPassMaterials: 'Св-08Г2С Ø2.0',
+        fillPassMaterials: 'УОНИ-13/55 Ø3.0',
+        capPassMaterials: 'УОНИ-13/55 Ø3.0',
+      })
+    ).toBe('Корень: Св-08Г2С Ø2.0; Заполнение: УОНИ-13/55 Ø3.0; Облицовка: УОНИ-13/55 Ø3.0');
+
+    expect(
+      formatWeldingMaterialLabel({
+        brandAndDiameter: 'УОНИ-13/55',
+        diameterMm: 3,
+        electrodeLengthMm: 350,
+      })
+    ).toBe('УОНИ-13/55 · Ø3 мм · L=350 мм');
   });
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePersistentState } from './usePersistentState';
 import {
   NdtLabRequest,
+  TechCardItem,
   TestCircuit,
   WelderProfile,
   WeldJoint,
@@ -23,6 +24,7 @@ export interface UseRegistryFiltersParams {
   labRequests: NdtLabRequest[];
   testCircuits?: TestCircuit[];
   welders?: WelderProfile[];
+  techCards?: TechCardItem[];
   visibleColumns: WeldJointFieldKey[];
   setVisibleColumns: React.Dispatch<React.SetStateAction<WeldJointFieldKey[]>>;
   setColumnOrder: React.Dispatch<React.SetStateAction<WeldJointFieldKey[]>>;
@@ -37,6 +39,7 @@ export function useRegistryFilters(params: UseRegistryFiltersParams) {
     labRequests,
     testCircuits,
     welders = [],
+    techCards = [],
     visibleColumns,
     setVisibleColumns,
     setColumnOrder,
@@ -111,9 +114,10 @@ export function useRegistryFilters(params: UseRegistryFiltersParams) {
     return computeRegistryQuickFilterCounts(scopedJoints, {
       labRequests,
       welders,
+      techCards,
       duplicateJointIds,
     });
-  }, [scopedJoints, labRequests, welders, duplicateJointIds]);
+  }, [scopedJoints, labRequests, welders, techCards, duplicateJointIds]);
 
   const filteredAndSortedJoints = useMemo(() => {
     return filterAndSortJoints(scopedJoints, {
@@ -127,6 +131,7 @@ export function useRegistryFilters(params: UseRegistryFiltersParams) {
       onlyActiveRepairs,
       quickFilter,
       welders,
+      techCards,
       duplicateJointIds,
     });
   }, [
@@ -141,6 +146,7 @@ export function useRegistryFilters(params: UseRegistryFiltersParams) {
     onlyActiveRepairs,
     quickFilter,
     welders,
+    techCards,
     duplicateJointIds,
   ]);
 

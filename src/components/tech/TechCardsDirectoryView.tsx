@@ -28,6 +28,7 @@ import {
   createEmptyTechCardDraft,
   formatPreheatConditionLabel,
   getTechCardElementCombinations,
+  hasTechCardLayerMaterials,
   validateTechCardDraft,
 } from '../../utils/weldingTechUtils';
 import {
@@ -42,7 +43,6 @@ import { TechCardDocumentsModal } from './TechCardDocumentsModal';
 export interface TechCardsDirectoryViewProps {
   techCards: TechCardItem[];
   allTechCards?: TechCardItem[];
-  unassignedTechCards?: TechCardItem[];
   facilities?: FacilityObject[];
   selectedObjectName?: string;
   selectedFacilityId?: string | null;
@@ -127,7 +127,6 @@ function buildCompactRegimeLine(tc: TechCardItem): string[] {
 export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   techCards,
   allTechCards,
-  unassignedTechCards = [],
   facilities = [],
   selectedObjectName = 'ALL',
   selectedFacilityId = null,
@@ -143,7 +142,6 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   const [isSaving, setIsSaving] = useState(false);
   const [modalError, setModalError] = useState('');
   const [docsModalCardId, setDocsModalCardId] = useState<string | null>(null);
-  const [showUnassigned, setShowUnassigned] = useState(false);
 
   const uniqueCheckPool = allTechCards ?? techCards;
   const isSpecificObject = Boolean(selectedObjectName && selectedObjectName !== 'ALL');
@@ -155,10 +153,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
     [isSpecificObject, selectedObjectName, selectedFacilityId]
   );
 
-  const displayedSourceCards = useMemo(() => {
-    if (!showUnassigned || unassignedTechCards.length === 0) return techCards;
-    return [...techCards, ...unassignedTechCards];
-  }, [techCards, unassignedTechCards, showUnassigned]);
+  const displayedSourceCards = techCards;
 
   const [searchQuery, setSearchQuery] = usePersistentState('techCards:searchQuery', '');
   const [filterWeldingType, setFilterWeldingType] = usePersistentState<'ALL' | WeldingType>(
@@ -215,6 +210,9 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
           (tc.steelGroup && tc.steelGroup.toLowerCase().includes(q)) ||
           (tc.steelStrengthClass && tc.steelStrengthClass.toLowerCase().includes(q)) ||
           (tc.recommendedMaterials && tc.recommendedMaterials.toLowerCase().includes(q)) ||
+          (tc.rootPassMaterials && tc.rootPassMaterials.toLowerCase().includes(q)) ||
+          (tc.fillPassMaterials && tc.fillPassMaterials.toLowerCase().includes(q)) ||
+          (tc.capPassMaterials && tc.capPassMaterials.toLowerCase().includes(q)) ||
           (tc.ntd && tc.ntd.toLowerCase().includes(q)) ||
           (tc.weldingType && tc.weldingType.toLowerCase().includes(q));
         if (!matchesQuery) return false;
@@ -411,20 +409,33 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
     }
 
     const combinations = getTechCardElementCombinations(tcForm);
-    const matchedFacility = tcForm.objectName
+    const resolvedObjectName =
+      currentObjectScope.objectName || tcForm.objectName?.trim() || undefined;
+    const matchedFacility = resolvedObjectName
       ? facilities.find(
-          (f) => f.name.trim().toLowerCase() === tcForm.objectName!.trim().toLowerCase()
+          (f) => f.name.trim().toLowerCase() === resolvedObjectName.trim().toLowerCase()
         )
       : undefined;
+    const resolvedFacilityId =
+      currentObjectScope.facilityId ?? matchedFacility?.id ?? tcForm.facilityId ?? null;
     const payload: TechCardItem = {
       ...tcForm,
-      facilityId: matchedFacility?.id ?? tcForm.facilityId ?? null,
-      objectName: tcForm.objectName?.trim() || undefined,
+      facilityId: resolvedFacilityId,
+      objectName: resolvedObjectName,
       number: tcForm.number.trim(),
       title: tcForm.title.trim(),
       ntd: tcForm.ntd.trim(),
       steelGroup: tcForm.steelGroup.trim(),
       recommendedMaterials: tcForm.recommendedMaterials.trim(),
+      rootPassMaterials: tcForm.rootPassMaterials?.trim() || undefined,
+      fillPassMaterials: tcForm.fillPassMaterials?.trim() || undefined,
+      capPassMaterials: tcForm.capPassMaterials?.trim() || undefined,
+      minWeldersCount:
+        tcForm.minWeldersCount !== null &&
+        tcForm.minWeldersCount !== undefined &&
+        !Number.isNaN(Number(tcForm.minWeldersCount))
+          ? Math.round(Number(tcForm.minWeldersCount))
+          : null,
       elementCombination: combinations[0],
       elementCombinations: combinations,
       documentCode: tcForm.documentCode?.trim() || undefined,
@@ -505,23 +516,6 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
           </Button>
         )}
       </div>
-
-      {isSpecificObject && unassignedTechCards.length > 0 && (
-        <div className="bg-amber-50/80 rounded-xl border border-amber-200 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
-          <span>
-            В справочнике есть{' '}
-            <strong className="font-mono tabular-nums">{unassignedTechCards.length}</strong>{' '}
-            ТК без привязки к объекту строительства.
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowUnassigned((prev) => !prev)}
-            className="px-2.5 py-1 rounded-md border border-amber-300 bg-white hover:bg-amber-100 text-amber-900 text-[11px] font-semibold cursor-pointer"
-          >
-            {showUnassigned ? 'Скрыть непривязанные ТК' : 'Показать непривязанные ТК'}
-          </button>
-        </div>
-      )}
 
       {/* Панель поиска и фильтрации ТК */}
       <div className="bg-white rounded-xl border border-slate-200 px-3 py-2 flex flex-wrap items-end justify-between gap-2.5">
@@ -787,15 +781,14 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                               · {tc.documentCode}
                             </span>
                           )}
-                          {(!isSpecificObject || !tc.objectName) && (
-                            <span
-                              className={`px-1.5 py-0.25 rounded border text-[10px] font-medium ${
-                                tc.objectName
-                                  ? 'bg-sky-50 text-[#1e3799] border-sky-200'
-                                  : 'bg-amber-50 text-amber-800 border-amber-200'
-                              }`}
-                            >
-                              {tc.objectName || 'Без привязки к объекту'}
+                          {tc.minWeldersCount != null && tc.minWeldersCount >= 1 && (
+                            <span className="font-mono tabular-nums text-slate-700 font-semibold">
+                              · Мин. сварщиков: {tc.minWeldersCount}
+                            </span>
+                          )}
+                          {!isSpecificObject && tc.objectName && (
+                            <span className="text-slate-600 font-medium">
+                              · {tc.objectName}
                             </span>
                           )}
                         </div>
@@ -868,11 +861,41 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                       </div>
                     </div>
 
-                    <div>
-                      <span className="text-slate-500">Сварочные материалы: </span>
-                      <span className="font-mono font-semibold text-slate-900">
-                        {tc.recommendedMaterials || '—'}
-                      </span>
+                    <div className="space-y-1">
+                      <div>
+                        <span className="text-slate-500">Сварочные материалы: </span>
+                        <span className="font-mono font-semibold text-slate-900">
+                          {tc.recommendedMaterials || (hasTechCardLayerMaterials(tc) ? 'Заданы по слоям' : '—')}
+                        </span>
+                      </div>
+                      {hasTechCardLayerMaterials(tc) && (
+                        <div className="pl-2.5 border-l border-slate-200 space-y-0.5 text-[11px]">
+                          {tc.rootPassMaterials && (
+                            <div>
+                              <span className="text-slate-500">Корень: </span>
+                              <span className="font-mono font-medium text-slate-800">
+                                {tc.rootPassMaterials}
+                              </span>
+                            </div>
+                          )}
+                          {tc.fillPassMaterials && (
+                            <div>
+                              <span className="text-slate-500">Заполнение: </span>
+                              <span className="font-mono font-medium text-slate-800">
+                                {tc.fillPassMaterials}
+                              </span>
+                            </div>
+                          )}
+                          {tc.capPassMaterials && (
+                            <div>
+                              <span className="text-slate-500">Облицовка: </span>
+                              <span className="font-mono font-medium text-slate-800">
+                                {tc.capPassMaterials}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {regimeSummary.length > 0 && (
@@ -932,7 +955,6 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         setTcForm={setTcForm}
         setTcModal={setTcModal}
         techCards={techCards}
-        facilities={facilities}
         sortedMaterialsForPicker={sortedMaterialsForPicker}
         modalError={modalError}
         isSaving={isSaving}

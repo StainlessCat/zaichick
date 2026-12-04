@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AlertTriangle,
   Copy,
+  FileWarning,
   Flame,
   Layers,
   Send,
@@ -72,6 +73,13 @@ export const RegistryQuickFilterBar: React.FC<RegistryQuickFilterBarProps> = ({
       accent: 'amber',
     },
     {
+      id: 'tc_warnings',
+      label: 'Замечания по ТК',
+      count: counts.tc_warnings,
+      icon: <FileWarning className="w-3.5 h-3.5 shrink-0" />,
+      accent: 'amber',
+    },
+    {
       id: 'duplicates',
       label: 'Дубли',
       count: counts.duplicates,
@@ -93,7 +101,10 @@ export const RegistryQuickFilterBar: React.FC<RegistryQuickFilterBarProps> = ({
       {items.map((item) => {
         const isActive = quickFilter === item.id;
         const hasAlertCount =
-          item.count > 0 && (item.id === 'duplicates' || item.id === 'in_repair');
+          item.count > 0 &&
+          (item.id === 'duplicates' ||
+            item.id === 'in_repair' ||
+            item.id === 'tc_warnings');
 
         const activeClass = 'bg-[#1e3799] text-white border-[#1e3799] shadow-2xs';
         let inactiveClass = isIndustrial

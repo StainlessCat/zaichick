@@ -75,49 +75,36 @@ export interface TechCardObjectScopeResult {
 
 /**
  * Фильтрует технологические карты строго по текущему объекту строительства.
- * Устаревшие ТК без явной привязки к объекту определяются по стыкам, в которых они применяются,
- * а полностью непривязанные ТК выделяются отдельно, чтобы не смешивать техкарты разных объектов.
+ * В выборку попадают только ТК с явной привязкой к текущему объекту (по facilityId или objectName),
+ * а также принудительно включённые номера (для уже сохранённого исторического стыка в паспорте).
+ * Непривязанные ТК и ТК других объектов не подмешиваются.
  */
 export function filterTechCardsByObject(
   techCards: TechCardItem[],
   selectedObjectName?: string | null,
   selectedFacilityId?: string | null,
-  joints?: WeldJoint[],
+  _joints?: WeldJoint[],
   includeTechCardNumbers?: string[]
 ): TechCardObjectScopeResult {
   const cleanSelectedName = (selectedObjectName || '').trim();
-  if (!cleanSelectedName || cleanSelectedName.toUpperCase() === 'ALL') {
+  const normSelectedFacId = (selectedFacilityId || '').trim().toLowerCase();
+
+  if ((!cleanSelectedName || cleanSelectedName.toUpperCase() === 'ALL') && !normSelectedFacId) {
     return {
       scopedTechCards: techCards,
       unassignedTechCards: [],
     };
   }
 
-  const normSelectedName = cleanSelectedName.toLowerCase();
-  const normSelectedFacId = (selectedFacilityId || '').trim().toLowerCase();
+  const normSelectedName =
+    cleanSelectedName && cleanSelectedName.toUpperCase() !== 'ALL'
+      ? cleanSelectedName.toLowerCase()
+      : '';
   const forceIncludeSet = new Set(
     (includeTechCardNumbers || [])
       .map((n) => (n || '').trim().toLowerCase())
       .filter(Boolean)
   );
-
-  const jointObjectsByTc = new Map<string, Set<string>>();
-  if (Array.isArray(joints) && joints.length > 0) {
-    for (const j of joints) {
-      const obj = (j.objectName || '').trim().toLowerCase();
-      if (!obj) continue;
-      const mainTc = (j.techCardNumber || '').trim().toLowerCase();
-      const repTc = (j.repairTechCard || '').trim().toLowerCase();
-      if (mainTc) {
-        if (!jointObjectsByTc.has(mainTc)) jointObjectsByTc.set(mainTc, new Set());
-        jointObjectsByTc.get(mainTc)!.add(obj);
-      }
-      if (repTc) {
-        if (!jointObjectsByTc.has(repTc)) jointObjectsByTc.set(repTc, new Set());
-        jointObjectsByTc.get(repTc)!.add(obj);
-      }
-    }
-  }
 
   const scopedTechCards: TechCardItem[] = [];
   const unassignedTechCards: TechCardItem[] = [];
@@ -134,16 +121,8 @@ export function filterTechCardsByObject(
 
     if (tcObjName || tcFacId) {
       const matchesFacId = Boolean(normSelectedFacId && tcFacId && tcFacId === normSelectedFacId);
-      const matchesObjName = Boolean(tcObjName && tcObjName === normSelectedName);
+      const matchesObjName = Boolean(normSelectedName && tcObjName && tcObjName === normSelectedName);
       if (matchesFacId || matchesObjName) {
-        scopedTechCards.push(tc);
-      }
-      continue;
-    }
-
-    const linkedObjects = tcNumLower ? jointObjectsByTc.get(tcNumLower) : undefined;
-    if (linkedObjects && linkedObjects.size > 0) {
-      if (linkedObjects.has(normSelectedName)) {
         scopedTechCards.push(tc);
       }
       continue;
@@ -153,6 +132,45 @@ export function filterTechCardsByObject(
   }
 
   return { scopedTechCards, unassignedTechCards };
+}
+
+/**
+ * Находит технологическую карту для конкретного стыка с учётом его объекта строительства.
+ * Исключает ложное совпадение с ТК другого объекта при одинаковом шифре.
+ */
+export function resolveTechCardForJoint(
+  techCards: TechCardItem[],
+  joint: Pick<WeldJoint, 'techCardNumber' | 'objectName' | 'facilityId'>
+): TechCardItem | undefined {
+  const targetNum = (joint.techCardNumber || '').trim().toLowerCase();
+  if (!targetNum || !techCards.length) return undefined;
+
+  const matchesByNumber = techCards.filter(
+    (tc) => (tc.number || '').trim().toLowerCase() === targetNum
+  );
+  if (matchesByNumber.length === 0) return undefined;
+
+  const jointObj = (joint.objectName || '').trim().toLowerCase();
+  const jointFac = (joint.facilityId || '').trim().toLowerCase();
+
+  if (!jointObj && !jointFac) {
+    return matchesByNumber[0];
+  }
+
+  const exactScopeMatch = matchesByNumber.find((tc) => {
+    const tcObj = (tc.objectName || '').trim().toLowerCase();
+    const tcFac = (tc.facilityId || '').trim().toLowerCase();
+    return Boolean(
+      (jointFac && tcFac && tcFac === jointFac) ||
+        (jointObj && tcObj && tcObj === jointObj)
+    );
+  });
+  if (exactScopeMatch) return exactScopeMatch;
+
+  // Если ни у одной подходящей ТК не задан объект (напр., минимальные тестовые фикстуры) — допускаем только непривязанные
+  return matchesByNumber.find(
+    (tc) => !(tc.objectName || '').trim() && !(tc.facilityId || '').trim()
+  );
 }
 
 /**
@@ -183,6 +201,10 @@ export function createEmptyTechCardDraft(objectScope?: TechCardObjectScope): Tec
     maxWallThicknessMm: 16,
     maxJoinedWallThicknessMm: null,
     recommendedMaterials: '',
+    rootPassMaterials: '',
+    fillPassMaterials: '',
+    capPassMaterials: '',
+    minWeldersCount: null,
     requiredOpoGroups: [],
     requiredSupervisorLevel: '',
     preheatRules: DEFAULT_PREHEAT_RULES.map((r) => ({ ...r })),
@@ -291,6 +313,10 @@ export function buildTechCardCopyDraft(
     maxWallThicknessMm: source.maxWallThicknessMm ?? 16,
     maxJoinedWallThicknessMm: source.maxJoinedWallThicknessMm ?? null,
     recommendedMaterials: source.recommendedMaterials || '',
+    rootPassMaterials: source.rootPassMaterials || '',
+    fillPassMaterials: source.fillPassMaterials || '',
+    capPassMaterials: source.capPassMaterials || '',
+    minWeldersCount: source.minWeldersCount ?? null,
     requiredOpoGroups: Array.isArray(source.requiredOpoGroups)
       ? source.requiredOpoGroups.map((g) => ({
           group: g.group,
@@ -395,6 +421,17 @@ export function validateTechCardDraft(
     return 'Максимальный углеродный эквивалент Cэкв должен быть в пределах 0.05…1.50 %.';
   }
 
+  if (
+    draft.minWeldersCount !== null &&
+    draft.minWeldersCount !== undefined &&
+    (Number.isNaN(Number(draft.minWeldersCount)) ||
+      !Number.isInteger(Number(draft.minWeldersCount)) ||
+      Number(draft.minWeldersCount) < 1 ||
+      Number(draft.minWeldersCount) > 20)
+  ) {
+    return 'Минимальное количество сварщиков на стык должно быть целым числом от 1 до 20.';
+  }
+
   const tw = draft.thermalWeatherRegime;
   if (
     tw &&
@@ -460,6 +497,55 @@ export function appendMaterialToRecommendedList(
   }
 
   return `${trimmed} / ${cleanAdd}`;
+}
+
+export function hasTechCardLayerMaterials(
+  tc: Pick<TechCardItem, 'rootPassMaterials' | 'fillPassMaterials' | 'capPassMaterials'>
+): boolean {
+  return Boolean(
+    tc.rootPassMaterials?.trim() ||
+      tc.fillPassMaterials?.trim() ||
+      tc.capPassMaterials?.trim()
+  );
+}
+
+/**
+ * Формирует сводную строку рекомендуемых материалов из слоёв (корень / заполнение / облицовка).
+ */
+export function buildSummaryFromLayerMaterials(
+  tc: Pick<TechCardItem, 'rootPassMaterials' | 'fillPassMaterials' | 'capPassMaterials'>
+): string {
+  const parts: string[] = [];
+  if (tc.rootPassMaterials?.trim()) parts.push(`Корень: ${tc.rootPassMaterials.trim()}`);
+  if (tc.fillPassMaterials?.trim()) parts.push(`Заполнение: ${tc.fillPassMaterials.trim()}`);
+  if (tc.capPassMaterials?.trim()) parts.push(`Облицовка: ${tc.capPassMaterials.trim()}`);
+  return parts.join('; ');
+}
+
+/**
+ * Форматирует компактную спецификацию сварочного материала с диаметром Ø и длиной L (при наличии).
+ */
+export function formatWeldingMaterialLabel(
+  m: Pick<WeldingMaterialCertificate, 'brandAndDiameter' | 'diameterMm' | 'electrodeLengthMm'>
+): string {
+  const base = (m.brandAndDiameter || '').trim();
+  const dims: string[] = [];
+  if (m.diameterMm != null && Number.isFinite(m.diameterMm) && m.diameterMm > 0) {
+    const hasDiamInBase =
+      base.includes(`Ø${m.diameterMm}`) || base.includes(`Ø ${m.diameterMm}`);
+    if (!hasDiamInBase) {
+      dims.push(`Ø${m.diameterMm} мм`);
+    }
+  }
+  if (
+    m.electrodeLengthMm != null &&
+    Number.isFinite(m.electrodeLengthMm) &&
+    m.electrodeLengthMm > 0
+  ) {
+    dims.push(`L=${m.electrodeLengthMm} мм`);
+  }
+  if (dims.length === 0) return base;
+  return base ? `${base} · ${dims.join(' · ')}` : dims.join(' · ');
 }
 
 export interface TechUsageCounts {

@@ -17,6 +17,16 @@ import {
   NAKS_ELECTRODE_COATINGS,
 } from '../../utils/weldingLogic';
 
+const DIAMETER_PRESETS_MM = [2.0, 2.5, 3.0, 3.2, 4.0, 5.0];
+const ELECTRODE_LENGTH_PRESETS_MM = [250, 300, 350, 400, 450];
+
+function parseOptionalMetric(raw: string): number | null {
+  const cleaned = raw.trim().replace(',', '.');
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
 export interface WeldingMaterialEditModalProps {
   matModal: {
     isOpen: boolean;
@@ -180,6 +190,103 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
               </select>
             </div>
           </div>
+
+          {matForm.materialType !== 'Защитный газ' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div className="space-y-1.5">
+                <label className="block font-medium text-slate-700">
+                  Диаметр, мм
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  max="50"
+                  value={matForm.diameterMm ?? ''}
+                  onChange={(e) =>
+                    setMatForm((prev) => ({
+                      ...prev,
+                      diameterMm: parseOptionalMetric(e.target.value),
+                    }))
+                  }
+                  placeholder="Напр.: 3.0"
+                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {DIAMETER_PRESETS_MM.map((d) => {
+                    const isSelected = matForm.diameterMm === d;
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() =>
+                          setMatForm((prev) => ({
+                            ...prev,
+                            diameterMm: prev.diameterMm === d ? null : d,
+                          }))
+                        }
+                        className={`px-2 py-0.5 rounded border text-[11px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#1e3799] text-white border-[#1e3799]'
+                            : 'bg-white text-slate-700 border-slate-300 hover:bg-sky-50'
+                        }`}
+                      >
+                        {d.toFixed(1)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {(matForm.materialType === 'Электроды покрытые' ||
+                matForm.materialType === 'Комбинированный комплект (РАД+РД)') && (
+                <div className="space-y-1.5">
+                  <label className="block font-medium text-slate-700">
+                    Длина электрода L, мм
+                  </label>
+                  <input
+                    type="number"
+                    step="1"
+                    min="1"
+                    max="2000"
+                    value={matForm.electrodeLengthMm ?? ''}
+                    onChange={(e) =>
+                      setMatForm((prev) => ({
+                        ...prev,
+                        electrodeLengthMm: parseOptionalMetric(e.target.value),
+                      }))
+                    }
+                    placeholder="Напр.: 350"
+                    className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                  />
+                  <div className="flex flex-wrap gap-1">
+                    {ELECTRODE_LENGTH_PRESETS_MM.map((len) => {
+                      const isSelected = matForm.electrodeLengthMm === len;
+                      return (
+                        <button
+                          key={len}
+                          type="button"
+                          onClick={() =>
+                            setMatForm((prev) => ({
+                              ...prev,
+                              electrodeLengthMm: prev.electrodeLengthMm === len ? null : len,
+                            }))
+                          }
+                          className={`px-2 py-0.5 rounded border text-[11px] font-mono tabular-nums font-semibold transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#1e3799] text-white border-[#1e3799]'
+                              : 'bg-white text-slate-700 border-slate-300 hover:bg-sky-50'
+                          }`}
+                        >
+                          {len}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
