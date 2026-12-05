@@ -1,8 +1,15 @@
 import React from 'react';
 import type { LabDetailedConclusion, LabProfile } from '../../../types/laboratory';
 import type { ProjectLineItem, WeldJoint } from '../../../types/welding';
-import { JointUnwrapSketchSvg } from '../sketch/JointUnwrapSketchEditor';
 import { FormGCommonFooter, FormGCommonHeader } from './FormGCommonHeader';
+import {
+  formatDefectCoordinates,
+  formatDefectDescription,
+  formatRuVerdictLower,
+  JointCrosshairSchemeSvg,
+  resolveJointDisplayCode,
+  resolveJointSizeDisplay,
+} from './printFormatHelpers';
 
 interface SheetProps {
   conclusion: LabDetailedConclusion;
@@ -12,89 +19,84 @@ interface SheetProps {
 }
 
 export const FormG1VikSheet: React.FC<SheetProps> = ({ conclusion, joint, lineItem, profile }) => {
-  const showSketch =
-    conclusion.result !== 'Годен' || conclusion.sketchData.markers.length > 0;
+  const eq = conclusion.equipmentSnapshot;
+  const vikToolsText = [
+    eq.vikKit || eq.deviceName || '—',
+    eq.deviceSerial ? `зав. № ${eq.deviceSerial}` : '',
+    eq.luxLevel ? `Люксметр ${eq.luxLevel}` : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+
+  const jointCode = resolveJointDisplayCode(joint, conclusion);
+  const jointSize = resolveJointSizeDisplay(joint, conclusion, false);
+
+  const hasDefects = conclusion.defects.some(
+    (d) => d.defectCode || d.defectName || d.dimensionsMm || d.coordinatesMm
+  );
+  const coordsText = hasDefects
+    ? conclusion.defects.map(formatDefectCoordinates).join('; ')
+    : '-';
+  const descText = hasDefects
+    ? conclusion.defects.map(formatDefectDescription).join('; ')
+    : 'Дефекты не обнаружены';
 
   return (
-    <div className="lab-print-sheet bg-white mx-auto w-full max-w-[210mm] min-h-[297mm] p-[12mm] shadow-md print:shadow-none space-y-3 text-black">
+    <div className="lab-print-sheet bg-white mx-auto w-full max-w-[210mm] min-h-[275mm] p-[10mm] shadow-md print:shadow-none space-y-2.5 text-black font-serif">
       <FormGCommonHeader
-        appendixTitle="Приложение Г.1"
-        formHeading="Заключение по результатам визуального и измерительного контроля сварного соединения"
+        appendixCode="Приложение Г.1"
+        methodSubtitle="визуальным и измерительным методом (ВИК, АВИК)"
         conclusion={conclusion}
         joint={joint}
         lineItem={lineItem}
         profile={profile}
+        showQualityLevelRow
+        showPriorVikRow={false}
+        equipmentRows={[{ content: vikToolsText }]}
       />
 
-      <table className="w-full border-collapse border border-black text-[10px]">
-        <tbody>
-          <tr>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100 w-[30%]">
-              Комплект средств ВИК
-            </td>
-            <td className="border border-black px-2 py-1">
-              {conclusion.equipmentSnapshot.vikKit || conclusion.equipmentSnapshot.deviceName || '—'}
-              {conclusion.equipmentSnapshot.deviceSerial
-                ? ` · зав. № ${conclusion.equipmentSnapshot.deviceSerial}`
-                : ''}
-            </td>
-          </tr>
-          <tr>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100">
-              Освещённость поверхности / Смещение кромок
-            </td>
-            <td className="border border-black px-2 py-1">
-              Освещённость: {conclusion.equipmentSnapshot.luxLevel || '≥ 500 лк'} · Смещение кромок:{' '}
-              {String(conclusion.methodParams.edgeDisplacementMm ?? 'в пределах нормы')}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <table className="w-full border-collapse border border-black text-[10px]">
+      <table className="w-full border-collapse border border-black text-[9px] leading-[1.22]">
         <thead>
-          <tr className="bg-slate-100">
-            <th className="border border-black px-2 py-1 text-left">Положение</th>
-            <th className="border border-black px-2 py-1 text-left">Шифр / Вид дефекта</th>
-            <th className="border border-black px-2 py-1 text-left">Размеры, мм</th>
-            <th className="border border-black px-2 py-1 text-left">Оценка</th>
+          <tr className="text-center font-normal">
+            <th className="border border-black px-1.5 py-1 font-normal w-[16%]">
+              Номер сварного соединения по журналу сварки
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[14%]">
+              Диаметр и толщина стенки трубы, мм
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[15%]">
+              Координаты выявленных дефектов по периметру сварного шва, мм
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[17%]">
+              Описание выявленных дефектов
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[11%]">
+              Заключение (годен, ремонт, вырезать)
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[14%]">
+              Схема проконтролированного сварного соединения
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[13%]">Примечания</th>
           </tr>
         </thead>
         <tbody>
-          {conclusion.defects.length === 0 ? (
-            <tr>
-              <td className="border border-black px-2 py-2 text-center" colSpan={4}>
-                Наружных дефектов формы, геометрии шва и околошовной зоны не выявлено.
-              </td>
-            </tr>
-          ) : (
-            conclusion.defects.map((d) => (
-              <tr key={d.id}>
-                <td className="border border-black px-2 py-1 font-mono">{d.clockPos || '—'}</td>
-                <td className="border border-black px-2 py-1">
-                  {d.defectCode ? `${d.defectCode} · ` : ''}
-                  {d.defectName || '—'}
-                </td>
-                <td className="border border-black px-2 py-1 font-mono">{d.dimensionsMm || '—'}</td>
-                <td className="border border-black px-2 py-1 font-semibold">{d.verdict}</td>
-              </tr>
-            ))
-          )}
+          <tr className="text-center align-middle">
+            <td className="border border-black px-1.5 py-2 font-semibold">{jointCode}</td>
+            <td className="border border-black px-1.5 py-2">{jointSize}</td>
+            <td className="border border-black px-1.5 py-2">{coordsText}</td>
+            <td className="border border-black px-1.5 py-2">{descText}</td>
+            <td className="border border-black px-1.5 py-2">
+              {formatRuVerdictLower(conclusion.result)}
+            </td>
+            <td className="border border-black px-1.5 py-1.5">
+              <JointCrosshairSchemeSvg sketchData={conclusion.sketchData} />
+            </td>
+            <td className="border border-black px-1.5 py-2">{conclusion.notes || ''}</td>
+          </tr>
         </tbody>
       </table>
 
-      {showSketch && (
-        <div className="border border-black p-2">
-          <JointUnwrapSketchSvg
-            sketchData={conclusion.sketchData}
-            diameterMm={joint.diameterMm}
-            jointNumber={joint.jointNumber}
-            compact
-          />
-        </div>
-      )}
-
-      <FormGCommonFooter conclusion={conclusion} profile={profile} />
+      <FormGCommonFooter conclusion={conclusion} joint={joint} />
     </div>
   );
 };

@@ -287,7 +287,12 @@ export function useLabConclusionDrawerForm(params: {
       setErrorMsg('Укажите специалистов в полях «Контроль провёл» и «Заключение выдал».');
       return;
     }
-    if (needsDefectAndSketch && defects.length === 0) {
+    const hasMeaningfulDefects = defects.some(
+      (d) =>
+        Boolean(d.defectCode?.trim() || d.defectName?.trim() || d.dimensionsMm?.trim()) ||
+        d.verdict !== 'Годен'
+    );
+    if (needsDefectAndSketch && !hasMeaningfulDefects) {
       setErrorMsg('Для решения «Ремонт» или «Вырезать» внесите хотя бы один дефект.');
       return;
     }
@@ -374,7 +379,9 @@ export function useLabConclusionDrawerForm(params: {
     otkCode,
     setOtkCode,
     priorVikNumber,
+    setPriorVikNumber,
     priorVikDate,
+    setPriorVikDate,
     conductedById,
     conductedByName,
     setConductedByName,

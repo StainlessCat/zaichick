@@ -118,6 +118,7 @@ export interface LabDefectEntry {
   dimensionsMm: string;
   coordinatesMm?: string;
   amplitudeOrDepth?: string;
+  sensitivityMm?: string;
   verdict: 'Годен' | 'Ремонт' | 'Вырезать';
   notes?: string;
 }
@@ -179,6 +180,7 @@ export interface LabEquipmentSnapshot {
   radiationSource?: string;
   filmType?: string;
   screens?: string;
+  protectiveScreens?: string;
   exposureParams?: string;
   focalDistanceMm?: string;
   probeSpec?: string;

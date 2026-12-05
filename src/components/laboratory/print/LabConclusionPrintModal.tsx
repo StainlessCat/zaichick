@@ -99,7 +99,7 @@ export const LabConclusionPrintModal: React.FC<LabConclusionPrintModalProps> = (
         @media print {
           @page {
             size: A4 portrait;
-            margin: 8mm;
+            margin: 8mm 8mm 8mm 12mm;
           }
           body * {
             visibility: hidden !important;
@@ -109,14 +109,14 @@ export const LabConclusionPrintModal: React.FC<LabConclusionPrintModalProps> = (
             visibility: visible !important;
           }
           .lab-print-sheet {
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
+            position: static !important;
             width: 100% !important;
             max-width: none !important;
+            min-height: 0 !important;
             margin: 0 !important;
-            padding: 4mm !important;
+            padding: 0 !important;
             background: #ffffff !important;
+            box-shadow: none !important;
           }
         }
       `}</style>

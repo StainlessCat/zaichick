@@ -22,6 +22,8 @@ import type { LabDetailedConclusion, LabDocumentMeta } from '../types/laboratory
 import { createDraftFromJoint } from '../components/laboratory/types';
 import type { NdtLabRequest, ProjectLineItem, WeldJoint } from '../types/welding';
 import { INITIAL_JOINTS } from '../data/seedData';
+import { formatDateDDMMYYYY } from './weldingLogic';
+import { buildRkBeltSections } from '../components/laboratory/conclusions/DefectsResultsTable';
 
 const makeTestJoint = (id: string, jointNumber: string, extra?: Partial<WeldJoint>): WeldJoint => ({
   ...INITIAL_JOINTS[0],
@@ -632,5 +634,16 @@ describe('Laboratory Site NTD Rules, Docs Matching, Journal D.2 & МПК Separat
     expect(matchesPhysicalMethod('ПВК', 'МПК')).toBe(false);
     expect(matchesPhysicalMethod('МПК', 'ПВК')).toBe(false);
     expect(matchesPhysicalMethod('ПВК', 'ПВК')).toBe(true);
+  });
+
+  it('buildRkBeltSections generates 0-300..4200-0 perimeter sections and formatDateDDMMYYYY outputs 4-digit year', () => {
+    const sections = buildRkBeltSections(1420, 300, '0,5');
+    expect(sections[0].sectionCode).toBe('0-300');
+    expect(sections[0].sensitivityMm).toBe('0,5');
+    expect(sections[sections.length - 1].sectionCode).toBe('4200-0');
+    expect(sections).toHaveLength(15);
+
+    expect(formatDateDDMMYYYY('2026-09-07')).toBe('07.09.2026');
+    expect(formatDateDDMMYYYY('31.08.26')).toBe('31.08.2026');
   });
 });

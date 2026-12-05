@@ -1,8 +1,14 @@
 import React from 'react';
 import type { LabDetailedConclusion, LabProfile } from '../../../types/laboratory';
 import type { ProjectLineItem, WeldJoint } from '../../../types/welding';
-import { JointUnwrapSketchSvg } from '../sketch/JointUnwrapSketchEditor';
 import { FormGCommonFooter, FormGCommonHeader } from './FormGCommonHeader';
+import {
+  formatDefectCoordinates,
+  formatDefectDescription,
+  formatRuVerdictLower,
+  resolveJointDisplayCode,
+  resolveJointSizeDisplay,
+} from './printFormatHelpers';
 
 interface SheetProps {
   conclusion: LabDetailedConclusion;
@@ -12,104 +18,144 @@ interface SheetProps {
 }
 
 export const FormG2RnkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineItem, profile }) => {
-  const showSketch =
-    conclusion.result !== 'Годен' || conclusion.sketchData.markers.length > 0;
   const eq = conclusion.equipmentSnapshot;
+  const jointCode = resolveJointDisplayCode(joint, conclusion);
+  const jointSize = resolveJointSizeDisplay(joint, conclusion, true);
+  const perimeter = Math.max(100, Math.round(Math.PI * (joint.diameterMm || 159)));
+
+  const sourceLine = [
+    eq.radiationSource || eq.deviceName || '—',
+    eq.deviceSerial ? `№ ${eq.deviceSerial}` : '',
+    eq.exposureParams || '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+
+  const rkRows =
+    conclusion.defects.length > 0
+      ? conclusion.defects
+      : [
+          {
+            id: 'default-full-perimeter',
+            sectionCode: `0-${perimeter}`,
+            clockPos: '',
+            defectCode: '',
+            defectName: '',
+            dimensionsMm: '',
+            coordinatesMm: '',
+            sensitivityMm: eq.sensitivityLevel || '0,5',
+            verdict: conclusion.result === 'Ремонт' || conclusion.result === 'Вырезать' ? conclusion.result : ('Годен' as const),
+          },
+        ];
+
+  const defaultSensitivity = eq.sensitivityLevel || '0,5';
 
   return (
-    <div className="lab-print-sheet bg-white mx-auto w-full max-w-[210mm] min-h-[297mm] p-[12mm] shadow-md print:shadow-none space-y-3 text-black">
+    <div className="lab-print-sheet bg-white mx-auto w-full max-w-[210mm] min-h-[275mm] p-[10mm] shadow-md print:shadow-none space-y-2 text-black font-serif">
       <FormGCommonHeader
-        appendixTitle="Приложение Г.2"
-        formHeading="Заключение по результатам радиографического контроля сварного соединения"
+        appendixCode="Приложение Г.2"
+        methodSubtitle="радиационным неразрушающим методом (РК, ЦР, КР)"
         conclusion={conclusion}
         joint={joint}
         lineItem={lineItem}
         profile={profile}
+        showQualityLevelRow
+        showPriorVikRow
+        equipmentRows={[
+          {
+            content: (
+              <div className="space-y-0.5 text-[8.5px] leading-[1.2]">
+                <div>
+                  Источник ионизирующего излучения (тип/марка, диапазон напряжений, размер
+                  фокусного пятна)
+                </div>
+                <div className="font-semibold">{sourceLine}</div>
+                <div>Тип детектора / плёнка: {eq.filmType || '—'}</div>
+                <div>Тип защитного экрана: {eq.protectiveScreens || '-'}</div>
+                <div>Тип усиливающего экрана: {eq.screens || '-'}</div>
+                {eq.iqBlock ? <div>Эталон чувствительности: {eq.iqBlock}</div> : null}
+              </div>
+            ),
+          },
+        ]}
       />
 
-      <table className="w-full border-collapse border border-black text-[10px]">
-        <tbody>
-          <tr>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100 w-[25%]">
-              Источник ИИИ / Аппарат
-            </td>
-            <td className="border border-black px-2 py-1 w-[25%]">
-              {eq.radiationSource || eq.deviceName || '—'}
-              {eq.deviceSerial ? ` · № ${eq.deviceSerial}` : ''}
-            </td>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100 w-[25%]">
-              Радиографическая плёнка
-            </td>
-            <td className="border border-black px-2 py-1 w-[25%]">{eq.filmType || '—'}</td>
-          </tr>
-          <tr>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100">
-              Усиливающие экраны
-            </td>
-            <td className="border border-black px-2 py-1">{eq.screens || '—'}</td>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100">
-              Эталон и чувствительность
-            </td>
-            <td className="border border-black px-2 py-1">
-              {eq.iqBlock || '—'} · {eq.sensitivityLevel || '—'}
-            </td>
-          </tr>
-          <tr>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100">
-              Схема и режим просвечивания
-            </td>
-            <td className="border border-black px-2 py-1" colSpan={3}>
-              {eq.exposureParams || '—'}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <table className="w-full border-collapse border border-black text-[10px]">
+      <table className="w-full border-collapse border border-black text-[8.5px] leading-[1.18]">
         <thead>
-          <tr className="bg-slate-100">
-            <th className="border border-black px-2 py-1 text-left">Участок / Снимок</th>
-            <th className="border border-black px-2 py-1 text-left">Координата, ч</th>
-            <th className="border border-black px-2 py-1 text-left">Шифр дефекта</th>
-            <th className="border border-black px-2 py-1 text-left">Описание дефекта</th>
-            <th className="border border-black px-2 py-1 text-left">Размеры, мм</th>
-            <th className="border border-black px-2 py-1 text-left">Оценка</th>
+          <tr className="text-center font-normal">
+            <th className="border border-black px-1 py-1 font-normal w-[13%]">
+              Номер сварного соединения по журналу сварки
+            </th>
+            <th className="border border-black px-1 py-1 font-normal w-[13%]">
+              Диаметр и толщина (Радиационная/номинальная) стенки трубы, мм
+            </th>
+            <th className="border border-black px-1 py-1 font-normal w-[14%]">
+              Номер участка контроля (координаты мерного пояса)
+            </th>
+            <th className="border border-black px-1 py-1 font-normal w-[10%]">
+              Чувствительность контроля, мм
+            </th>
+            <th className="border border-black px-1 py-1 font-normal w-[14%]">
+              Координаты выявленных дефектов по периметру сварного шва, мм
+            </th>
+            <th className="border border-black px-1 py-1 font-normal w-[20%]">
+              Описание выявленных дефектов
+            </th>
+            <th className="border border-black px-1 py-1 font-normal w-[9%]">
+              Заключение (годен, ремонт, вырезать)
+            </th>
+            <th className="border border-black px-1 py-1 font-normal w-[7%]">Примечания</th>
           </tr>
         </thead>
         <tbody>
-          {conclusion.defects.length === 0 ? (
-            <tr>
-              <td className="border border-black px-2 py-2 text-center" colSpan={6}>
-                По результатам расшифровки радиографических снимков недопустимых дефектов не выявлено.
-              </td>
-            </tr>
-          ) : (
-            conclusion.defects.map((d) => (
-              <tr key={d.id}>
-                <td className="border border-black px-2 py-1 font-mono">{d.sectionCode || '—'}</td>
-                <td className="border border-black px-2 py-1 font-mono">{d.clockPos || '—'}</td>
-                <td className="border border-black px-2 py-1 font-mono font-semibold">{d.defectCode || '—'}</td>
-                <td className="border border-black px-2 py-1">{d.defectName || '—'}</td>
-                <td className="border border-black px-2 py-1 font-mono">{d.dimensionsMm || '—'}</td>
-                <td className="border border-black px-2 py-1 font-semibold">{d.verdict}</td>
+          {rkRows.map((row, idx) => {
+            const hasDefectText = Boolean(
+              row.defectCode?.trim() || row.defectName?.trim() || row.dimensionsMm?.trim()
+            );
+            const rowCoords =
+              row.coordinatesMm?.trim() || row.clockPos?.trim()
+                ? formatDefectCoordinates(row)
+                : '-';
+            const rowDesc = hasDefectText
+              ? formatDefectDescription(row)
+              : 'Дефекты не обнаружены';
+
+            return (
+              <tr key={row.id || `rk-row-${idx}`} className="text-center align-middle">
+                {idx === 0 && (
+                  <td
+                    className="border border-black px-1 py-1 font-semibold"
+                    rowSpan={rkRows.length}
+                  >
+                    {jointCode}
+                  </td>
+                )}
+                {idx === 0 && (
+                  <td className="border border-black px-1 py-1" rowSpan={rkRows.length}>
+                    {jointSize}
+                  </td>
+                )}
+                <td className="border border-black px-1 py-0.5">{row.sectionCode || `${idx + 1}`}</td>
+                <td className="border border-black px-1 py-0.5">
+                  {row.sensitivityMm || defaultSensitivity}
+                </td>
+                <td className="border border-black px-1 py-0.5">{rowCoords}</td>
+                <td className="border border-black px-1 py-0.5">{rowDesc}</td>
+                <td className="border border-black px-1 py-0.5">
+                  {formatRuVerdictLower(row.verdict)}
+                </td>
+                {idx === 0 && (
+                  <td className="border border-black px-1 py-1" rowSpan={rkRows.length}>
+                    {conclusion.notes || ''}
+                  </td>
+                )}
               </tr>
-            ))
-          )}
+            );
+          })}
         </tbody>
       </table>
 
-      {showSketch && (
-        <div className="border border-black p-2">
-          <JointUnwrapSketchSvg
-            sketchData={conclusion.sketchData}
-            diameterMm={joint.diameterMm}
-            jointNumber={joint.jointNumber}
-            compact
-          />
-        </div>
-      )}
-
-      <FormGCommonFooter conclusion={conclusion} profile={profile} />
+      <FormGCommonFooter conclusion={conclusion} joint={joint} />
     </div>
   );
 };

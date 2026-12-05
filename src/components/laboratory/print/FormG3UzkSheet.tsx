@@ -1,8 +1,15 @@
 import React from 'react';
 import type { LabDetailedConclusion, LabProfile } from '../../../types/laboratory';
 import type { ProjectLineItem, WeldJoint } from '../../../types/welding';
-import { JointUnwrapSketchSvg } from '../sketch/JointUnwrapSketchEditor';
 import { FormGCommonFooter, FormGCommonHeader } from './FormGCommonHeader';
+import {
+  formatDefectCoordinates,
+  formatDefectDescription,
+  formatRuVerdictLower,
+  JointCrosshairSchemeSvg,
+  resolveJointDisplayCode,
+  resolveJointSizeDisplay,
+} from './printFormatHelpers';
 
 interface SheetProps {
   conclusion: LabDetailedConclusion;
@@ -12,103 +19,119 @@ interface SheetProps {
 }
 
 export const FormG3UzkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineItem, profile }) => {
-  const showSketch =
-    conclusion.result !== 'Годен' || conclusion.sketchData.markers.length > 0;
   const eq = conclusion.equipmentSnapshot;
+  const jointCode = resolveJointDisplayCode(joint, conclusion);
+  const jointSize = resolveJointSizeDisplay(joint, conclusion, false);
+
+  const hasDefects = conclusion.defects.some(
+    (d) => d.defectCode || d.defectName || d.dimensionsMm || d.coordinatesMm || d.amplitudeOrDepth
+  );
+
+  const rows = hasDefects ? conclusion.defects : [null];
 
   return (
-    <div className="lab-print-sheet bg-white mx-auto w-full max-w-[210mm] min-h-[297mm] p-[12mm] shadow-md print:shadow-none space-y-3 text-black">
+    <div className="lab-print-sheet bg-white mx-auto w-full max-w-[210mm] min-h-[275mm] p-[10mm] shadow-md print:shadow-none space-y-2.5 text-black font-serif">
       <FormGCommonHeader
-        appendixTitle="Приложение Г.3"
-        formHeading="Заключение по результатам ультразвукового контроля сварного соединения"
+        appendixCode="Приложение Г.3"
+        methodSubtitle="ультразвуковым методом (УЗК, АУЗК)"
         conclusion={conclusion}
         joint={joint}
         lineItem={lineItem}
         profile={profile}
+        showQualityLevelRow
+        showPriorVikRow
+        equipmentRows={[
+          {
+            content: (
+              <>
+                Дефектоскоп: {eq.deviceName || '—'}
+                {eq.deviceSerial ? ` № ${eq.deviceSerial}` : ''}; ПЭП: {eq.probeSpec || '—'};{' '}
+                Sэкв: {eq.sensitivityLevel || '—'}
+              </>
+            ),
+          },
+          {
+            content: (
+              <>
+                Настроечные образцы: {eq.calibrationBlock || '—'}; Контактная среда:{' '}
+                {eq.couplingAgent || '—'}
+                {eq.surfaceTempC ? `; t°C=${eq.surfaceTempC}` : ''}
+              </>
+            ),
+          },
+        ]}
       />
 
-      <table className="w-full border-collapse border border-black text-[10px]">
-        <tbody>
-          <tr>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100 w-[25%]">
-              Дефектоскоп УЗК
-            </td>
-            <td className="border border-black px-2 py-1 w-[25%]">
-              {eq.deviceName || '—'}
-              {eq.deviceSerial ? ` · № ${eq.deviceSerial}` : ''}
-            </td>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100 w-[25%]">
-              Преобразователь ПЭП
-            </td>
-            <td className="border border-black px-2 py-1 w-[25%]">{eq.probeSpec || '—'}</td>
-          </tr>
-          <tr>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100">
-              Настроечный образец НО / СО
-            </td>
-            <td className="border border-black px-2 py-1">{eq.calibrationBlock || '—'}</td>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100">
-              Эквивалентная площадь / дБ
-            </td>
-            <td className="border border-black px-2 py-1 font-mono">{eq.sensitivityLevel || '—'}</td>
-          </tr>
-          <tr>
-            <td className="border border-black px-2 py-1 font-semibold bg-slate-100">
-              Контактная среда и температура
-            </td>
-            <td className="border border-black px-2 py-1" colSpan={3}>
-              {eq.couplingAgent || '—'} · Температура поверхности: {eq.surfaceTempC || '—'}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <table className="w-full border-collapse border border-black text-[10px]">
+      <table className="w-full border-collapse border border-black text-[9px] leading-[1.22]">
         <thead>
-          <tr className="bg-slate-100">
-            <th className="border border-black px-2 py-1 text-left">Положение, ч</th>
-            <th className="border border-black px-2 py-1 text-left">Шифр / Описание</th>
-            <th className="border border-black px-2 py-1 text-left">Протяжённость, мм</th>
-            <th className="border border-black px-2 py-1 text-left">Глубина / Амплитуда</th>
-            <th className="border border-black px-2 py-1 text-left">Оценка</th>
+          <tr className="text-center font-normal">
+            <th className="border border-black px-1.5 py-1 font-normal w-[14%]">
+              Номер сварного соединения по журналу сварки
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[12%]">
+              Диаметр и толщина стенки трубы, мм
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[13%]">
+              Координаты выявленных дефектов по периметру сварного шва, мм
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[16%]">
+              Эквивалентная площадь (амплитуда), глубина залегания, протяжённость
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[15%]">
+              Описание выявленных дефектов
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[10%]">
+              Заключение (годен, ремонт, вырезать)
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[12%]">
+              Схема проконтролированного сварного соединения
+            </th>
+            <th className="border border-black px-1.5 py-1 font-normal w-[8%]">Примечания</th>
           </tr>
         </thead>
         <tbody>
-          {conclusion.defects.length === 0 ? (
-            <tr>
-              <td className="border border-black px-2 py-2 text-center" colSpan={5}>
-                Внутренних несплошностей с амплитудой выше контрольного уровня не обнаружено.
-              </td>
-            </tr>
-          ) : (
-            conclusion.defects.map((d) => (
-              <tr key={d.id}>
-                <td className="border border-black px-2 py-1 font-mono">{d.clockPos || '—'}</td>
-                <td className="border border-black px-2 py-1">
-                  {d.defectCode ? `${d.defectCode} · ` : ''}
-                  {d.defectName || '—'}
+          {rows.map((d, idx) => (
+            <tr key={d?.id || `uzk-${idx}`} className="text-center align-middle">
+              {idx === 0 && (
+                <td className="border border-black px-1.5 py-2 font-semibold" rowSpan={rows.length}>
+                  {jointCode}
                 </td>
-                <td className="border border-black px-2 py-1 font-mono">{d.dimensionsMm || '—'}</td>
-                <td className="border border-black px-2 py-1 font-mono">{d.amplitudeOrDepth || '—'}</td>
-                <td className="border border-black px-2 py-1 font-semibold">{d.verdict}</td>
-              </tr>
-            ))
-          )}
+              )}
+              {idx === 0 && (
+                <td className="border border-black px-1.5 py-2" rowSpan={rows.length}>
+                  {jointSize}
+                </td>
+              )}
+              <td className="border border-black px-1.5 py-2">
+                {d ? formatDefectCoordinates(d) : '-'}
+              </td>
+              <td className="border border-black px-1.5 py-2">
+                {d
+                  ? [d.amplitudeOrDepth, d.dimensionsMm].filter(Boolean).join('; ') || '-'
+                  : '-'}
+              </td>
+              <td className="border border-black px-1.5 py-2">
+                {d ? formatDefectDescription(d) : 'Дефекты не обнаружены'}
+              </td>
+              <td className="border border-black px-1.5 py-2">
+                {formatRuVerdictLower(d ? d.verdict : conclusion.result)}
+              </td>
+              {idx === 0 && (
+                <td className="border border-black px-1 py-1.5" rowSpan={rows.length}>
+                  <JointCrosshairSchemeSvg sketchData={conclusion.sketchData} />
+                </td>
+              )}
+              {idx === 0 && (
+                <td className="border border-black px-1.5 py-2" rowSpan={rows.length}>
+                  {conclusion.notes || ''}
+                </td>
+              )}
+            </tr>
+          ))}
         </tbody>
       </table>
 
-      {showSketch && (
-        <div className="border border-black p-2">
-          <JointUnwrapSketchSvg
-            sketchData={conclusion.sketchData}
-            diameterMm={joint.diameterMm}
-            jointNumber={joint.jointNumber}
-            compact
-          />
-        </div>
-      )}
-
-      <FormGCommonFooter conclusion={conclusion} profile={profile} />
+      <FormGCommonFooter conclusion={conclusion} joint={joint} />
     </div>
   );
 };

@@ -444,10 +444,109 @@ export const LabConclusionDrawer: React.FC<LabConclusionDrawerProps> = (props) =
                   : 'Открыть развёртку стыка'}
               </button>
             </div>
+            {/* Реквизиты печатного бланка Приложения Г */}
+            <details className="pt-2 border-t border-slate-100">
+              <summary className="text-[11px] font-semibold text-slate-600 cursor-pointer select-none hover:text-[#1e3799]">
+                Реквизиты шапки и таблицы печатного бланка
+              </summary>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">Название трассы</label>
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={String(form.methodParams.routeName ?? '')}
+                    onChange={(e) =>
+                      form.setMethodParams((prev) => ({ ...prev, routeName: e.target.value }))
+                    }
+                    placeholder={props.lineItem?.lineName || joint.objectName || 'Авто из объекта'}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">
+                    Участок трубопровода, километраж
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={String(form.methodParams.pipelineSection ?? '')}
+                    onChange={(e) =>
+                      form.setMethodParams((prev) => ({ ...prev, pipelineSection: e.target.value }))
+                    }
+                    placeholder={joint.contour || 'Авто из контура / линии'}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">
+                    Обозначение стыка для бланка
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={String(form.methodParams.jointWeldJournalLabel ?? '')}
+                    onChange={(e) =>
+                      form.setMethodParams((prev) => ({
+                        ...prev,
+                        jointWeldJournalLabel: e.target.value,
+                      }))
+                    }
+                    placeholder={marking}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-600 mb-1">
+                    Диаметр и толщина для бланка
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={String(form.methodParams.pipeSizeDisplay ?? '')}
+                    onChange={(e) =>
+                      form.setMethodParams((prev) => ({ ...prev, pipeSizeDisplay: e.target.value }))
+                    }
+                    placeholder={`${joint.diameterMm}×${joint.wallThickness}`}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                  />
+                </div>
+                {method !== 'ВИК' && (
+                  <>
+                    <div>
+                      <label className="block font-semibold text-slate-600 mb-1">
+                        Заключение по ВИК №
+                      </label>
+                      <input
+                        type="text"
+                        disabled={!canEdit}
+                        value={form.priorVikNumber}
+                        onChange={(e) => form.setPriorVikNumber(e.target.value)}
+                        placeholder="№ заключения ВИК"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-600 mb-1">
+                        Дата заключения ВИК
+                      </label>
+                      <input
+                        type="date"
+                        disabled={!canEdit}
+                        value={form.priorVikDate}
+                        onChange={(e) => form.setPriorVikDate(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                      />
+                    </div>
+                  </>
+                )}
+              </div>
+            </details>
           </section>
 
           <MethodParamsAndDefectsPanel
             method={method}
+            diameterMm={joint.diameterMm}
             equipmentSnapshot={form.equipmentSnapshot}
             onChangeSnapshot={(patch) =>
               form.setEquipmentSnapshot((prev) => ({ ...prev, ...patch }))
@@ -574,15 +673,26 @@ export const LabConclusionDrawer: React.FC<LabConclusionDrawerProps> = (props) =
             )}
 
             {canEdit && (
-              <button
-                type="button"
-                disabled={form.saving}
-                onClick={() => void form.handleSave(false)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1e3799] hover:bg-[#15276e] disabled:bg-slate-300 text-white text-xs font-bold cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" />
-                <span>{form.saving ? 'Сохранение...' : 'Сохранить заключение'}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={form.saving}
+                  onClick={() => void form.handleSave(false)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#1e3799] bg-white hover:bg-blue-50 disabled:border-slate-300 disabled:text-slate-400 text-[#1e3799] text-xs font-bold cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{form.saving ? 'Сохранение...' : 'Сохранить'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={form.saving}
+                  onClick={() => void form.handleSave(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1e3799] hover:bg-[#15276e] disabled:bg-slate-300 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{form.saving ? 'Сохранение...' : 'Сохранить и печать Г'}</span>
+                </button>
+              </>
             )}
           </div>
         </div>

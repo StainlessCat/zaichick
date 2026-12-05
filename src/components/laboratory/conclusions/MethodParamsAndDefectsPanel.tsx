@@ -1,14 +1,15 @@
 import React from 'react';
-import { Plus, Trash2 } from 'lucide-react';
 import type {
   LabDefectEntry,
   LabEquipmentItem,
   LabEquipmentSnapshot,
 } from '../../../types/laboratory';
 import type { LabConclusionMethodKey } from '../../../types/welding';
+import { DefectsResultsTable } from './DefectsResultsTable';
 
 interface MethodParamsAndDefectsPanelProps {
   method: LabConclusionMethodKey;
+  diameterMm: number;
   equipmentSnapshot: LabEquipmentSnapshot;
   onChangeSnapshot: (patch: Partial<LabEquipmentSnapshot>) => void;
   methodParams: Record<string, string | number | boolean>;
@@ -22,6 +23,7 @@ interface MethodParamsAndDefectsPanelProps {
 
 export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelProps> = ({
   method,
+  diameterMm,
   equipmentSnapshot,
   onChangeSnapshot,
   methodParams,
@@ -71,30 +73,6 @@ export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelPr
     }
   };
 
-  const handleAddDefectRow = () => {
-    const nextRow: LabDefectEntry = {
-      id: `def-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      sectionCode: method === 'РК' ? `${defects.length + 1}` : '',
-      clockPos: '12 ч',
-      defectCode: '',
-      defectName: '',
-      dimensionsMm: '',
-      coordinatesMm: '',
-      amplitudeOrDepth: '',
-      verdict: 'Ремонт',
-      notes: '',
-    };
-    onChangeDefects([...defects, nextRow]);
-  };
-
-  const handleUpdateDefect = (id: string, patch: Partial<LabDefectEntry>) => {
-    onChangeDefects(defects.map((d) => (d.id === id ? { ...d, ...patch } : d)));
-  };
-
-  const handleRemoveDefect = (id: string) => {
-    onChangeDefects(defects.filter((d) => d.id !== id));
-  };
-
   return (
     <div className="space-y-3">
       {/* Блок аппаратуры, эталонов и технологических параметров */}
@@ -134,18 +112,18 @@ export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelPr
                   onChange={(e) =>
                     onChangeSnapshot({ vikKit: e.target.value, deviceName: e.target.value })
                   }
-                  placeholder="УШС-3, лупа 4х, штангенциркуль"
+                  placeholder="Набор ВИК №П0006-25; ОШЛ №2344; WG-2"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Освещённость, лк</label>
+                <label className="block font-semibold text-slate-600 mb-1">Люксметр / Освещённость, лк</label>
                 <input
                   type="text"
                   disabled={!canEdit}
                   value={equipmentSnapshot.luxLevel || ''}
                   onChange={(e) => onChangeSnapshot({ luxLevel: e.target.value })}
-                  placeholder="≥ 500 лк"
+                  placeholder="№ 33 16421 · ≥ 500 лк"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
                 />
               </div>
@@ -166,7 +144,9 @@ export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelPr
           {method === 'РК' && (
             <>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Аппарат / источник ИИИ</label>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Источник ИИИ и параметры
+                </label>
                 <input
                   type="text"
                   disabled={!canEdit}
@@ -177,63 +157,85 @@ export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelPr
                       deviceName: e.target.value,
                     })
                   }
-                  placeholder="Арина-7 / РПД-200 / Ir-192"
+                  placeholder="ТРАНСКАН 250; РПД-250 СВП; 80-250 кВ; 5,0 мм"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Радиографическая плёнка</label>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Тип детектора / плёнка
+                </label>
                 <input
                   type="text"
                   disabled={!canEdit}
                   value={equipmentSnapshot.filmType || ''}
                   onChange={(e) => onChangeSnapshot({ filmType: e.target.value })}
-                  placeholder="AGFA Structurix D7 / F8"
+                  placeholder="Фотодиод с TFT / AGFA D7"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Экраны / кассеты</label>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Тип защитного экрана
+                </label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={equipmentSnapshot.protectiveScreens || ''}
+                  onChange={(e) => onChangeSnapshot({ protectiveScreens: e.target.value })}
+                  placeholder="-"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Тип усиливающего экрана
+                </label>
                 <input
                   type="text"
                   disabled={!canEdit}
                   value={equipmentSnapshot.screens || ''}
                   onChange={(e) => onChangeSnapshot({ screens: e.target.value })}
-                  placeholder="SMP / Pb 0.09 мм"
+                  placeholder="- / SMP / Pb 0.09 мм"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Эталон чувствительности</label>
-                <input
-                  type="text"
-                  disabled={!canEdit}
-                  value={equipmentSnapshot.iqBlock || ''}
-                  onChange={(e) => onChangeSnapshot({ iqBlock: e.target.value })}
-                  placeholder="Канавочный № 1 / Fe-6"
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
-                />
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Эталон / Чувствительность, мм
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={equipmentSnapshot.iqBlock || ''}
+                    onChange={(e) => onChangeSnapshot({ iqBlock: e.target.value })}
+                    placeholder="Эталон"
+                    className="w-1/2 px-2 py-1.5 rounded-lg border border-slate-300"
+                  />
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={equipmentSnapshot.sensitivityLevel || ''}
+                    onChange={(e) => onChangeSnapshot({ sensitivityLevel: e.target.value })}
+                    placeholder="0,5"
+                    className="w-1/2 px-2 py-1.5 rounded-lg border border-slate-300 font-mono"
+                  />
+                </div>
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Чувствительность, мм</label>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Радиационная толщина, мм
+                </label>
                 <input
                   type="text"
                   disabled={!canEdit}
-                  value={equipmentSnapshot.sensitivityLevel || ''}
-                  onChange={(e) => onChangeSnapshot({ sensitivityLevel: e.target.value })}
-                  placeholder="0.2 мм"
+                  value={String(methodParams.radiationWallThicknessMm ?? '')}
+                  onChange={(e) =>
+                    onChangeMethodParam('radiationWallThicknessMm', e.target.value)
+                  }
+                  placeholder="48,0"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">Режим просвечивания</label>
-                <input
-                  type="text"
-                  disabled={!canEdit}
-                  value={equipmentSnapshot.exposureParams || ''}
-                  onChange={(e) => onChangeSnapshot({ exposureParams: e.target.value })}
-                  placeholder="Через 2 стенки · F=450 мм · 45 с"
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
                 />
               </div>
             </>
@@ -303,7 +305,7 @@ export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelPr
                   disabled={!canEdit}
                   value={equipmentSnapshot.surfaceTempC || ''}
                   onChange={(e) => onChangeSnapshot({ surfaceTempC: e.target.value })}
-                  placeholder="от -15 до +25 °C"
+                  placeholder="+20"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
                 />
               </div>
@@ -312,37 +314,65 @@ export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelPr
 
           {method === 'ПВК' && (
             <>
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">Набор дефектоскопических материалов</label>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Дефектоскопический набор материалов
+                </label>
                 <input
                   type="text"
                   disabled={!canEdit}
                   value={equipmentSnapshot.penetrantKit || ''}
                   onChange={(e) => onChangeSnapshot({ penetrantKit: e.target.value })}
-                  placeholder="Sherwin DP-55 / Helling"
+                  placeholder="R-Тест ПС-42; R-Тест ОС-41; R-Тест ПС-43; ОШС-СП №2344"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Класс чувствительности</label>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Контрольные образцы №
+                </label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={equipmentSnapshot.calibrationBlock || ''}
+                  onChange={(e) => onChangeSnapshot({ calibrationBlock: e.target.value })}
+                  placeholder="№ 1111-22"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Температура, °C</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={equipmentSnapshot.surfaceTempC || equipmentSnapshot.ambientTempC || ''}
+                  onChange={(e) => onChangeSnapshot({ surfaceTempC: e.target.value })}
+                  placeholder="+20"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Освещённость, лк</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={equipmentSnapshot.luxLevel || ''}
+                  onChange={(e) => onChangeSnapshot({ luxLevel: e.target.value })}
+                  placeholder="500 лк"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Чувствительность / выдержка
+                </label>
                 <input
                   type="text"
                   disabled={!canEdit}
                   value={equipmentSnapshot.sensitivityLevel || ''}
                   onChange={(e) => onChangeSnapshot({ sensitivityLevel: e.target.value })}
-                  placeholder="I / II класс по ГОСТ 18442"
+                  placeholder="II класс по ГОСТ 18442"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-600 mb-1">Время пропитки / проявления</label>
-                <input
-                  type="text"
-                  disabled={!canEdit}
-                  value={String(methodParams.dwellTimeMin ?? '')}
-                  onChange={(e) => onChangeMethodParam('dwellTimeMin', e.target.value)}
-                  placeholder="15 мин / 10 мин"
-                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
                 />
               </div>
             </>
@@ -351,7 +381,9 @@ export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelPr
           {method === 'МПК' && (
             <>
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Намагничивающее устройство</label>
+                <label className="block font-semibold text-slate-600 mb-1">
+                  Намагничивающее устройство
+                </label>
                 <input
                   type="text"
                   disabled={!canEdit}
@@ -384,7 +416,40 @@ export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelPr
                   disabled={!canEdit}
                   value={equipmentSnapshot.sensitivityLevel || ''}
                   onChange={(e) => onChangeSnapshot({ sensitivityLevel: e.target.value })}
-                  placeholder="≥ 24 А/см · уровень А"
+                  placeholder="≥ 24 А/см"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Контрольные образцы №</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={equipmentSnapshot.calibrationBlock || ''}
+                  onChange={(e) => onChangeSnapshot({ calibrationBlock: e.target.value })}
+                  placeholder="№ образца"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Температура, °C</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={equipmentSnapshot.surfaceTempC || equipmentSnapshot.ambientTempC || ''}
+                  onChange={(e) => onChangeSnapshot({ surfaceTempC: e.target.value })}
+                  placeholder="+20"
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Освещённость, лк</label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={equipmentSnapshot.luxLevel || ''}
+                  onChange={(e) => onChangeSnapshot({ luxLevel: e.target.value })}
+                  placeholder="500 лк"
                   className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono"
                 />
               </div>
@@ -393,165 +458,15 @@ export const MethodParamsAndDefectsPanel: React.FC<MethodParamsAndDefectsPanelPr
         </div>
       </section>
 
-      {/* Поучастковая расшифровка и реестр выявленных дефектов */}
-      <section
-        className={`rounded-xl border p-3.5 space-y-2.5 bg-white ${
-          requireDefectHighlight ? 'border-rose-300 ring-1 ring-rose-200' : 'border-slate-200'
-        }`}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h4 className="text-xs font-bold text-slate-800">
-              {method === 'РК'
-                ? 'Результаты расшифровки снимков и выявленные дефекты'
-                : 'Выявленные дефекты и индикации по результатам контроля'}
-            </h4>
-            <p className="text-[11px] text-slate-500">
-              Обязательно заполняется при итоговой оценке «Ремонт» или «Вырезать».
-            </p>
-          </div>
-          {canEdit && (
-            <button
-              type="button"
-              onClick={handleAddDefectRow}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-[11px] font-semibold text-[#1e3799] hover:bg-blue-100 cursor-pointer whitespace-nowrap"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Добавить запись</span>
-            </button>
-          )}
-        </div>
-
-        {defects.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300 px-3 py-3 text-center text-xs text-slate-500">
-            Дефекты не внесены. При оценке «Годен» таблица может оставаться пустой.
-          </div>
-        ) : (
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-600">
-                  {method === 'РК' && <th className="py-1.5 px-2">Снимок</th>}
-                  <th className="py-1.5 px-2">Положение</th>
-                  <th className="py-1.5 px-2">Шифр дефекта</th>
-                  <th className="py-1.5 px-2">Описание</th>
-                  <th className="py-1.5 px-2">Размеры, мм</th>
-                  {method === 'УЗК' && <th className="py-1.5 px-2">Глубина / дБ</th>}
-                  <th className="py-1.5 px-2">Оценка</th>
-                  <th className="py-1.5 px-2 w-8"></th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {defects.map((row) => (
-                  <tr key={row.id} className="bg-white">
-                    {method === 'РК' && (
-                      <td className="p-1.5">
-                        <input
-                          type="text"
-                          disabled={!canEdit}
-                          value={row.sectionCode || ''}
-                          onChange={(e) =>
-                            handleUpdateDefect(row.id, { sectionCode: e.target.value })
-                          }
-                          placeholder="0-3"
-                          className="w-16 px-2 py-1 rounded border border-slate-300 font-mono"
-                        />
-                      </td>
-                    )}
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        disabled={!canEdit}
-                        value={row.clockPos}
-                        onChange={(e) => handleUpdateDefect(row.id, { clockPos: e.target.value })}
-                        placeholder="4 ч 30 мин"
-                        className="w-24 px-2 py-1 rounded border border-slate-300 font-mono"
-                      />
-                    </td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        disabled={!canEdit}
-                        value={row.defectCode}
-                        onChange={(e) =>
-                          handleUpdateDefect(row.id, { defectCode: e.target.value })
-                        }
-                        placeholder="А, Ш, Нв"
-                        className="w-24 px-2 py-1 rounded border border-slate-300 font-mono"
-                      />
-                    </td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        disabled={!canEdit}
-                        value={row.defectName}
-                        onChange={(e) =>
-                          handleUpdateDefect(row.id, { defectName: e.target.value })
-                        }
-                        placeholder="Шлаковое включение / непровар"
-                        className="w-full min-w-[140px] px-2 py-1 rounded border border-slate-300"
-                      />
-                    </td>
-                    <td className="p-1.5">
-                      <input
-                        type="text"
-                        disabled={!canEdit}
-                        value={row.dimensionsMm}
-                        onChange={(e) =>
-                          handleUpdateDefect(row.id, { dimensionsMm: e.target.value })
-                        }
-                        placeholder="Ø1.5; L=8"
-                        className="w-24 px-2 py-1 rounded border border-slate-300 font-mono"
-                      />
-                    </td>
-                    {method === 'УЗК' && (
-                      <td className="p-1.5">
-                        <input
-                          type="text"
-                          disabled={!canEdit}
-                          value={row.amplitudeOrDepth || ''}
-                          onChange={(e) =>
-                            handleUpdateDefect(row.id, { amplitudeOrDepth: e.target.value })
-                          }
-                          placeholder="H=6 мм · +2 дБ"
-                          className="w-28 px-2 py-1 rounded border border-slate-300 font-mono"
-                        />
-                      </td>
-                    )}
-                    <td className="p-1.5">
-                      <select
-                        disabled={!canEdit}
-                        value={row.verdict}
-                        onChange={(e) =>
-                          handleUpdateDefect(row.id, {
-                            verdict: e.target.value as LabDefectEntry['verdict'],
-                          })
-                        }
-                        className="px-2 py-1 rounded border border-slate-300 bg-white font-semibold"
-                      >
-                        <option value="Годен">Годен</option>
-                        <option value="Ремонт">Ремонт</option>
-                        <option value="Вырезать">Вырезать</option>
-                      </select>
-                    </td>
-                    <td className="p-1.5 text-right">
-                      {canEdit && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveDefect(row.id)}
-                          className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <DefectsResultsTable
+        method={method}
+        diameterMm={diameterMm}
+        defaultSensitivity={equipmentSnapshot.sensitivityLevel || '0,5'}
+        defects={defects}
+        onChangeDefects={onChangeDefects}
+        canEdit={canEdit}
+        requireDefectHighlight={requireDefectHighlight}
+      />
     </div>
   );
 };
