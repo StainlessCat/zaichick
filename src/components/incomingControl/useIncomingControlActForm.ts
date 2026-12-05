@@ -13,7 +13,10 @@ import type {
 import type { FacilityObject, LRVItem } from '../../types/welding';
 import { formatExpectedLrvGeometry } from '../../utils/incomingControlGeometry';
 import { resolveEffectiveLrvFields } from '../../utils/materialControlLogic';
-import { getFacilitySvokCodeList } from '../../utils/svokValidation';
+import {
+  getFacilitySvokCodeList,
+  getFacilitySvokRdEntries,
+} from '../../utils/svokValidation';
 import type { CertificateDraft } from './ActCertificatesSection';
 import { normalizeInspectionMode } from './incomingControlHelpers';
 
@@ -109,11 +112,15 @@ export function useIncomingControlActForm({
   const [rdCode, setRdCode] = useState('');
 
   const [showHeaderRequisites, setShowHeaderRequisites] = useState(false);
+  const [orgMinistry, setOrgMinistry] = useState('');
   const [orgTrust, setOrgTrust] = useState('');
   const [orgSmu, setOrgSmu] = useState('');
   const [orgSite, setOrgSite] = useState('');
   const [constructionProject, setConstructionProject] = useState('');
   const [constructionObject, setConstructionObject] = useState('');
+  const [pipelineBinding, setPipelineBinding] = useState('');
+  const [supplierName, setSupplierName] = useState('');
+  const [contractOrWaybill, setContractOrWaybill] = useState('');
   const [rememberAsDefaults, setRememberAsDefaults] = useState(true);
 
   const [lrvItemId, setLrvItemId] = useState<string | null>(null);
@@ -135,6 +142,11 @@ export function useIncomingControlActForm({
 
   const facilityId = editingAct?.facilityId || activeFacility?.id || '';
   const objectName = editingAct?.objectName || activeFacility?.name || '';
+
+  const svokEntries = useMemo(
+    () => getFacilitySvokRdEntries(activeFacility ? [activeFacility] : [], objectName),
+    [activeFacility, objectName]
+  );
 
   const allowedRdCodes = useMemo(
     () => getFacilitySvokCodeList(activeFacility ? [activeFacility] : [], objectName),
@@ -183,11 +195,15 @@ export function useIncomingControlActForm({
         formType,
         inspectionMode,
         rdCode,
+        orgMinistry,
         orgTrust,
         orgSmu,
         orgSite,
         constructionProject,
         constructionObject,
+        pipelineBinding,
+        supplierName,
+        contractOrWaybill,
         lrvCode,
         productName,
         geometry,
@@ -206,15 +222,19 @@ export function useIncomingControlActForm({
       conclusionText,
       constructionObject,
       constructionProject,
+      contractOrWaybill,
       formType,
       geometry,
       inspectionMode,
       lrvCode,
+      orgMinistry,
       orgSite,
       orgSmu,
       orgTrust,
+      pipelineBinding,
       productName,
       rdCode,
+      supplierName,
       supportingDocs,
     ]
   );
@@ -230,12 +250,16 @@ export function useIncomingControlActForm({
       const firstItem = source.items[0];
       const initRd = source.rdCode || firstItem?.rdCode || '';
       const initActDate = isEdit ? source.actDate : todayIso;
+      const initMinistry = source.orgMinistry ?? (headerDefaults.orgMinistry || '');
       const initTrust = source.orgTrust ?? headerDefaults.orgTrust;
       const initSmu = source.orgSmu ?? headerDefaults.orgSmu;
       const initSite = source.orgSite ?? headerDefaults.orgSite;
       const initProject = source.constructionProject ?? headerDefaults.constructionProject;
       const initObj =
         source.constructionObject ?? (headerDefaults.constructionObject || objectName);
+      const initBinding = source.pipelineBinding ?? (headerDefaults.pipelineBinding || '');
+      const initSupplier = source.supplierName || '';
+      const initWaybill = source.contractOrWaybill || '';
       const initLrvCode = firstItem?.lrvCode || '';
       const initProdName = firstItem?.productName || '';
       const initGeom = firstItem?.geometry || '';
@@ -254,11 +278,15 @@ export function useIncomingControlActForm({
       setFormType(source.formType);
       setInspectionMode(normalizeInspectionMode(source.inspectionType));
       setRdCode(initRd);
+      setOrgMinistry(initMinistry);
       setOrgTrust(initTrust);
       setOrgSmu(initSmu);
       setOrgSite(initSite);
       setConstructionProject(initProject);
       setConstructionObject(initObj);
+      setPipelineBinding(initBinding);
+      setSupplierName(initSupplier);
+      setContractOrWaybill(initWaybill);
       setShowHeaderRequisites(false);
       setRememberAsDefaults(!isEdit);
       setLrvItemId(firstItem?.lrvItemId || null);
@@ -277,11 +305,15 @@ export function useIncomingControlActForm({
         formType: source.formType,
         inspectionMode: normalizeInspectionMode(source.inspectionType),
         rdCode: initRd,
+        orgMinistry: initMinistry,
         orgTrust: initTrust,
         orgSmu: initSmu,
         orgSite: initSite,
         constructionProject: initProject,
         constructionObject: initObj,
+        pipelineBinding: initBinding,
+        supplierName: initSupplier,
+        contractOrWaybill: initWaybill,
         lrvCode: initLrvCode,
         productName: initProdName,
         geometry: initGeom,
@@ -304,7 +336,9 @@ export function useIncomingControlActForm({
         });
       }
     } else {
+      const initMinistry = headerDefaults.orgMinistry || '';
       const initObj = headerDefaults.constructionObject || objectName;
+      const initBinding = headerDefaults.pipelineBinding || '';
       const initCerts = [emptyCertDraft()];
 
       setActNumber('');
@@ -312,11 +346,15 @@ export function useIncomingControlActForm({
       setFormType('FORM_2_1');
       setInspectionMode('Сплошной');
       setRdCode('');
+      setOrgMinistry(initMinistry);
       setOrgTrust(headerDefaults.orgTrust);
       setOrgSmu(headerDefaults.orgSmu);
       setOrgSite(headerDefaults.orgSite);
       setConstructionProject(headerDefaults.constructionProject);
       setConstructionObject(initObj);
+      setPipelineBinding(initBinding);
+      setSupplierName('');
+      setContractOrWaybill('');
       setShowHeaderRequisites(
         !headerDefaults.orgTrust &&
           !headerDefaults.orgSmu &&
@@ -339,11 +377,15 @@ export function useIncomingControlActForm({
         formType: 'FORM_2_1',
         inspectionMode: 'Сплошной',
         rdCode: '',
+        orgMinistry: initMinistry,
         orgTrust: headerDefaults.orgTrust,
         orgSmu: headerDefaults.orgSmu,
         orgSite: headerDefaults.orgSite,
         constructionProject: headerDefaults.constructionProject,
         constructionObject: initObj,
+        pipelineBinding: initBinding,
+        supplierName: '',
+        contractOrWaybill: '',
         lrvCode: '',
         productName: '',
         geometry: '',
@@ -528,11 +570,13 @@ export function useIncomingControlActForm({
     setSaving(true);
     try {
       const nextDefaults: IncomingControlHeaderDefaults = {
+        orgMinistry: orgMinistry.trim(),
         orgTrust: orgTrust.trim(),
         orgSmu: orgSmu.trim(),
         orgSite: orgSite.trim(),
         constructionProject: constructionProject.trim(),
         constructionObject: constructionObject.trim(),
+        pipelineBinding: pipelineBinding.trim(),
       };
       if (rememberAsDefaults) {
         await onSaveHeaderDefaults(facilityId, nextDefaults).catch(() => {
@@ -550,11 +594,15 @@ export function useIncomingControlActForm({
         formType,
         inspectionType: inspectionMode,
         rdCode: rdCode.trim() || undefined,
+        orgMinistry: nextDefaults.orgMinistry || undefined,
         orgTrust: nextDefaults.orgTrust || undefined,
         orgSmu: nextDefaults.orgSmu || undefined,
         orgSite: nextDefaults.orgSite || undefined,
         constructionProject: nextDefaults.constructionProject || undefined,
         constructionObject: nextDefaults.constructionObject || undefined,
+        pipelineBinding: nextDefaults.pipelineBinding || undefined,
+        supplierName: supplierName.trim() || undefined,
+        contractOrWaybill: contractOrWaybill.trim() || undefined,
         supportingDocs: supportingDocs
           .map((d) => ({
             ...d,
@@ -587,6 +635,7 @@ export function useIncomingControlActForm({
     facilityId,
     objectName,
     allowedRdCodes,
+    svokEntries,
     facilityLrvItems,
     matchedLrv,
     facilityDocuments,
@@ -603,6 +652,8 @@ export function useIncomingControlActForm({
     setRdCode,
     showHeaderRequisites,
     setShowHeaderRequisites,
+    orgMinistry,
+    setOrgMinistry,
     orgTrust,
     setOrgTrust,
     orgSmu,
@@ -613,6 +664,12 @@ export function useIncomingControlActForm({
     setConstructionProject,
     constructionObject,
     setConstructionObject,
+    pipelineBinding,
+    setPipelineBinding,
+    supplierName,
+    setSupplierName,
+    contractOrWaybill,
+    setContractOrWaybill,
     rememberAsDefaults,
     setRememberAsDefaults,
     lrvCode,

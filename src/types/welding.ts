@@ -58,7 +58,7 @@ export function getMaterialMasterSubcategory(categoryOrShortName?: string | null
 
 export type ControlResult = 'Годен' | 'Ремонт' | 'Вырезать' | 'В работе' | 'Не проводился';
 
-export type NdtMethod = 'РК' | 'УЗК' | 'ПВК' | 'МК' | 'РК+УЗК' | 'Не требуется';
+export type NdtMethod = 'РК' | 'УЗК' | 'ПВК' | 'МК' | 'МПК' | 'РК+УЗК' | 'Не требуется';
 
 export type SystemRole = 'SUPERADMIN' | 'DEPT_ADMIN' | 'OPERATOR' | 'VIEWER';
 
@@ -203,7 +203,7 @@ export type NdtLabControlStage =
   | 'Повторный НК после ремонта'
   | 'Дублирующий контроль';
 
-export type LabConclusionMethodKey = 'ВИК' | 'РК' | 'УЗК' | 'ПВК';
+export type LabConclusionMethodKey = 'ВИК' | 'РК' | 'УЗК' | 'ПВК' | 'МПК';
 
 export interface LabMethodConclusionEntry {
   reportNumber: string;
@@ -235,6 +235,7 @@ export interface NdtLabRequest {
   acceptedBy?: string; // ФИО дефектоскописта
   completedAt?: string;
   notes?: string;
+  metadata?: import('./laboratory').LabRequestMetadata;
   recordStatus?: RecordStatus;
   createdById?: string | null;
   version?: number;

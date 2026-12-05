@@ -10,9 +10,11 @@ import { formatDateDDMMYY } from '../../utils/weldingLogic';
 import {
   CANONICAL_LAB_METHODS,
   derivePrimaryNdtMethod,
+  evaluateJointSiteNdtProfile,
   getRequestMethodsList,
   NdtDeficitStatementResult,
   NdtLineDeficitRow,
+  normalizeQualityLevel,
   resolveLineLabMethodAvailability,
 } from '../../utils/laboratoryLogic';
 import { CONTROL_STAGE_LABELS, CONTROL_STAGES_LIST, RequestModalState } from './types';
@@ -68,6 +70,7 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
     requestModalState.requestedMethods.length > 0
       ? requestModalState.requestedMethods
       : (['ВИК'] as LabConclusionMethodKey[]);
+  const meta = requestModalState.metadata || {};
 
   const toggleMethod = (m: LabConclusionMethodKey) => {
     if (lineEval.methods[m].disabled) return;
@@ -165,7 +168,7 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
               </select>
             </div>
 
-            <div className="sm:col-span-3">
+            <div>
               <label className="block font-semibold text-slate-700 mb-1">
                 Заявитель
               </label>
@@ -181,6 +184,66 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
                 className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 font-medium"
               />
             </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Сооружение или корпус
+              </label>
+              <input
+                type="text"
+                value={meta.objectBuildingName || ''}
+                onChange={(e) =>
+                  setRequestModalState((prev) => ({
+                    ...prev,
+                    metadata: { ...(prev.metadata || {}), objectBuildingName: e.target.value },
+                  }))
+                }
+                placeholder="Например: Площадка УКПГ, блок сепарации"
+                className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Шифр ОТК
+                </label>
+                <input
+                  type="text"
+                  value={meta.otkCode || ''}
+                  onChange={(e) =>
+                    setRequestModalState((prev) => ({
+                      ...prev,
+                      metadata: { ...(prev.metadata || {}), otkCode: e.target.value },
+                    }))
+                  }
+                  placeholder="ОТК-РК-01"
+                  className="w-full px-2.5 py-2 rounded-lg bg-white border border-slate-300 font-mono text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Уровень качества
+                </label>
+                <select
+                  value={
+                    meta.qualityLevel ||
+                    normalizeQualityLevel(requestModalState.lineRow?.qualityLevel)
+                  }
+                  onChange={(e) =>
+                    setRequestModalState((prev) => ({
+                      ...prev,
+                      metadata: { ...(prev.metadata || {}), qualityLevel: e.target.value },
+                    }))
+                  }
+                  className="w-full px-2.5 py-2 rounded-lg bg-white border border-slate-300 font-mono font-semibold text-slate-900"
+                >
+                  <option value="А">А</option>
+                  <option value="В">В</option>
+                  <option value="С">С</option>
+                </select>
+              </div>
+            </div>
           </div>
 
           {/* Пакет методов контроля по нормативам Лайнлиста */}
@@ -190,9 +253,9 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
                 Пакет методов контроля по Лайнлисту
               </span>
               {requestModalState.lineRow && (
-                <span className="font-mono text-[11px] text-slate-600">
+                <span className="font-mono text-[11px] text-slate-600 tabular-nums">
                   РК {requestModalState.lineRow.rkPlanPct}% · УЗК{' '}
-                  {requestModalState.lineRow.uzkPlanPct}% · ПВК{' '}
+                  {requestModalState.lineRow.uzkPlanPct}% · ПВК/МПК{' '}
                   {requestModalState.lineRow.pvkPlanPct}%
                 </span>
               )}
@@ -205,18 +268,14 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {CANONICAL_LAB_METHODS.map((m) => {
                 const avail = lineEval.methods[m];
                 const isChecked = selectedMethods.includes(m);
                 return (
                   <label
                     key={m}
-                    title={
-                      avail.disabled
-                        ? 'Не требуется по Лайнлисту'
-                        : `Метод ${m}`
-                    }
+                    title={avail.disabled ? 'Не требуется по Лайнлисту' : `Метод ${m}`}
                     className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs transition-colors ${
                       avail.disabled
                         ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
@@ -235,8 +294,14 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
                       />
                       <span className="font-mono">{m}</span>
                     </div>
-                    <span className="text-[10px] font-mono text-slate-500">
-                      {avail.disabled ? '0%' : m === 'ВИК' ? '100%' : avail.planPct > 0 ? `${avail.planPct}%` : '—'}
+                    <span className="text-[10px] font-mono tabular-nums text-slate-500">
+                      {avail.disabled
+                        ? '0%'
+                        : m === 'ВИК'
+                        ? '100%'
+                        : avail.planPct > 0
+                        ? `${avail.planPct}%`
+                        : '—'}
                     </span>
                   </label>
                 );
@@ -303,6 +368,7 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
                   );
                   const checked = requestModalState.selectedJointIds.includes(j.id);
                   const isDisabled = Boolean(activeReq);
+                  const siteProfile = evaluateJointSiteNdtProfile(j);
 
                   return (
                     <label
@@ -315,7 +381,7 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
                       title={
                         activeReq
                           ? `Пересечение с активной заявкой №${activeReq.requestNumber} по методам ${activeReq.requestedMethod}`
-                          : undefined
+                          : siteProfile.warnings[0] || undefined
                       }
                     >
                       <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -339,17 +405,36 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
                         </span>
                         <LabMarkingCell joint={j} compact />
                         {activeReq && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
-                            В заявке №{activeReq.requestNumber}
+                          <span className="text-[11px] font-bold text-amber-800">
+                            · В заявке №{activeReq.requestNumber}
                           </span>
                         )}
-                        <span className="font-mono text-[11px] text-slate-600">
+                        <span className="font-mono text-[11px] text-slate-600 tabular-nums">
                           {j.diameterMm}×{j.wallThickness} мм · {formatDateDDMMYY(j.weldingDate)} ·{' '}
                           {j.welderStamp}
                         </span>
+                        {siteProfile.coldWeather.isColdWeather && (
+                          <span
+                            className={`text-[11px] font-semibold ${
+                              siteProfile.coldWeather.holdSatisfied
+                                ? 'text-sky-700'
+                                : 'text-amber-800'
+                            }`}
+                          >
+                            · {siteProfile.coldWeather.ambientC} °C{' '}
+                            {siteProfile.coldWeather.holdSatisfied
+                              ? 'выдержан'
+                              : `выдержка ${siteProfile.coldWeather.minHoldHours} ч`}
+                          </span>
+                        )}
+                        {siteProfile.isDirectBranch && (
+                          <span className="text-[11px] font-semibold text-indigo-700">
+                            · Врезка
+                          </span>
+                        )}
                       </div>
                       <span className="font-mono text-[11px] text-slate-500 shrink-0">
-                        ВИК: {j.vikResult} | НК: {j.ndtResult}
+                        ВИК: {j.vikResult} · НК: {j.ndtResult}
                       </span>
                     </label>
                   );
@@ -381,7 +466,7 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
           <button
             type="button"
             onClick={handleRequestClose}
-            className="px-4 py-2 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap shrink-0"
           >
             Отмена
           </button>
@@ -389,7 +474,7 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
             type="button"
             disabled={requestModalState.selectedJointIds.length === 0}
             onClick={onSubmitNewRequest}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1e3799] hover:bg-[#15276e] disabled:bg-slate-300 disabled:text-slate-500 text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1e3799] hover:bg-[#15276e] disabled:bg-slate-300 disabled:text-slate-500 text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
           >
             <UserCheck className="w-4 h-4" />
             <span>

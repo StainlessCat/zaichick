@@ -58,6 +58,7 @@ class NdtLabRequestModel(Base):
         DateTime(timezone=True), nullable=True
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    metadata_json: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     record_status: Mapped[RecordStatusEnum] = mapped_column(
         pg_enum(RecordStatusEnum, "record_status_enum"),
         nullable=False,

@@ -117,11 +117,13 @@ function mapActDto(dto: Record<string, unknown>): IncomingControlAct {
     formType: (dto.form_type === 'FORM_3_3' ? 'FORM_3_3' : 'FORM_2_1') as IncomingControlFormType,
     inspectionType: String(dto.inspection_type || 'Сплошной'),
     rdCode: derivedRdCode,
+    orgMinistry: dto.org_ministry ? String(dto.org_ministry) : undefined,
     orgTrust: dto.org_trust ? String(dto.org_trust) : undefined,
     orgSmu: dto.org_smu ? String(dto.org_smu) : undefined,
     orgSite: dto.org_site ? String(dto.org_site) : undefined,
     constructionProject: dto.construction_project ? String(dto.construction_project) : undefined,
     constructionObject: dto.construction_object ? String(dto.construction_object) : undefined,
+    pipelineBinding: dto.pipeline_binding ? String(dto.pipeline_binding) : undefined,
     supportingDocs: mapSupportingDocs(dto.supporting_docs),
     supplierName: dto.supplier_name ? String(dto.supplier_name) : undefined,
     contractOrWaybill: dto.contract_or_waybill ? String(dto.contract_or_waybill) : undefined,
@@ -157,11 +159,13 @@ function mapResponsiblePersonDto(dto: Record<string, unknown>): ResponsiblePerso
 
 function mapHeaderDefaultsDto(dto: Record<string, unknown>): IncomingControlHeaderDefaults {
   return {
+    orgMinistry: String(dto.org_ministry || ''),
     orgTrust: String(dto.org_trust || ''),
     orgSmu: String(dto.org_smu || ''),
     orgSite: String(dto.org_site || ''),
     constructionProject: String(dto.construction_project || ''),
     constructionObject: String(dto.construction_object || ''),
+    pipelineBinding: String(dto.pipeline_binding || ''),
   };
 }
 
@@ -267,11 +271,15 @@ export const incomingControlApi = {
       form_type: act.formType,
       inspection_type: act.inspectionType,
       rd_code: act.rdCode?.trim() || null,
+      org_ministry: act.orgMinistry?.trim() || null,
       org_trust: act.orgTrust?.trim() || null,
       org_smu: act.orgSmu?.trim() || null,
       org_site: act.orgSite?.trim() || null,
       construction_project: act.constructionProject?.trim() || null,
       construction_object: act.constructionObject?.trim() || null,
+      pipeline_binding: act.pipelineBinding?.trim() || null,
+      supplier_name: act.supplierName?.trim() || null,
+      contract_or_waybill: act.contractOrWaybill?.trim() || null,
       supporting_docs: serializeSupportingDocs(act.supportingDocs),
       commission_members: act.commissionMembers,
       conclusion_text: act.conclusionText?.trim() || null,
@@ -301,6 +309,7 @@ export const incomingControlApi = {
     if (act.formType !== undefined) payload.form_type = act.formType;
     if (act.inspectionType !== undefined) payload.inspection_type = act.inspectionType;
     if (act.rdCode !== undefined) payload.rd_code = act.rdCode?.trim() || null;
+    if (act.orgMinistry !== undefined) payload.org_ministry = act.orgMinistry?.trim() || null;
     if (act.orgTrust !== undefined) payload.org_trust = act.orgTrust?.trim() || null;
     if (act.orgSmu !== undefined) payload.org_smu = act.orgSmu?.trim() || null;
     if (act.orgSite !== undefined) payload.org_site = act.orgSite?.trim() || null;
@@ -308,6 +317,11 @@ export const incomingControlApi = {
       payload.construction_project = act.constructionProject?.trim() || null;
     if (act.constructionObject !== undefined)
       payload.construction_object = act.constructionObject?.trim() || null;
+    if (act.pipelineBinding !== undefined)
+      payload.pipeline_binding = act.pipelineBinding?.trim() || null;
+    if (act.supplierName !== undefined) payload.supplier_name = act.supplierName?.trim() || null;
+    if (act.contractOrWaybill !== undefined)
+      payload.contract_or_waybill = act.contractOrWaybill?.trim() || null;
     if (act.supportingDocs !== undefined)
       payload.supporting_docs = serializeSupportingDocs(act.supportingDocs);
     if (act.commissionMembers !== undefined) payload.commission_members = act.commissionMembers;
@@ -515,11 +529,13 @@ export const incomingControlApi = {
       {
         method: 'PUT',
         body: JSON.stringify({
+          org_ministry: defaults.orgMinistry.trim(),
           org_trust: defaults.orgTrust.trim(),
           org_smu: defaults.orgSmu.trim(),
           org_site: defaults.orgSite.trim(),
           construction_project: defaults.constructionProject.trim(),
           construction_object: defaults.constructionObject.trim(),
+          pipeline_binding: defaults.pipelineBinding.trim(),
         }),
       }
     );

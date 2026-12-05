@@ -75,7 +75,7 @@ export function buildAcceptIntoWorkJointPatch(
   const patch: Partial<WeldJoint> = {};
   const reqMethods = getRequestMethodsList(request);
   const physMethods = reqMethods.filter(
-    (m): m is 'РК' | 'УЗК' | 'ПВК' => m !== 'ВИК'
+    (m): m is 'РК' | 'УЗК' | 'ПВК' | 'МПК' => m !== 'ВИК'
   );
   const primaryPhysNdt = derivePrimaryNdtMethod(reqMethods);
 
@@ -225,10 +225,11 @@ export function buildLabConclusionPatch(
       : 'primary';
 
   const syncedConclusions: LabConclusionsMap = { ...(joint.labConclusions || {}) };
-  const targetPhysMethods: ('РК' | 'УЗК' | 'ПВК')[] = [];
+  const targetPhysMethods: ('РК' | 'УЗК' | 'ПВК' | 'МПК')[] = [];
   if (matchesPhysicalMethod(input.ndtMethod, 'РК')) targetPhysMethods.push('РК');
   if (matchesPhysicalMethod(input.ndtMethod, 'УЗК')) targetPhysMethods.push('УЗК');
   if (matchesPhysicalMethod(input.ndtMethod, 'ПВК')) targetPhysMethods.push('ПВК');
+  if (matchesPhysicalMethod(input.ndtMethod, 'МПК')) targetPhysMethods.push('МПК');
   for (const pm of targetPhysMethods) {
     syncedConclusions[pm] = {
       reportNumber: reportNum,
@@ -304,6 +305,7 @@ export const CANONICAL_LAB_METHODS: readonly LabConclusionMethodKey[] = [
   'РК',
   'УЗК',
   'ПВК',
+  'МПК',
 ];
 
 const METHOD_ALIASES_MAP: Record<string, LabConclusionMethodKey> = {
@@ -313,14 +315,18 @@ const METHOD_ALIASES_MAP: Record<string, LabConclusionMethodKey> = {
   РК: 'РК',
   RK: 'РК',
   RT: 'РК',
+  РНК: 'РК',
+  RNK: 'РК',
   УЗК: 'УЗК',
   UZK: 'УЗК',
   UT: 'УЗК',
   ПВК: 'ПВК',
   PVK: 'ПВК',
   PT: 'ПВК',
-  МК: 'ПВК',
-  МПК: 'ПВК',
+  МПК: 'МПК',
+  MPK: 'МПК',
+  МК: 'МПК',
+  MT: 'МПК',
 };
 
 export function normalizeLabMethodKey(token?: string | null): LabConclusionMethodKey | null {
@@ -376,6 +382,7 @@ export function resolveLineLabMethodAvailability(
       РК: { method: 'РК', planPct: 0, required: activeSet.has('РК'), disabled: false },
       УЗК: { method: 'УЗК', planPct: 0, required: activeSet.has('УЗК'), disabled: false },
       ПВК: { method: 'ПВК', planPct: 0, required: activeSet.has('ПВК'), disabled: false },
+      МПК: { method: 'МПК', planPct: 0, required: activeSet.has('МПК'), disabled: false },
     };
     return {
       hasLineNorms: false,
@@ -397,6 +404,7 @@ export function resolveLineLabMethodAvailability(
       РК: { method: 'РК', planPct: 0, required: activeSet.has('РК'), disabled: false },
       УЗК: { method: 'УЗК', planPct: 0, required: activeSet.has('УЗК'), disabled: false },
       ПВК: { method: 'ПВК', planPct: 0, required: activeSet.has('ПВК'), disabled: false },
+      МПК: { method: 'МПК', planPct: 0, required: activeSet.has('МПК'), disabled: false },
     };
     return {
       hasLineNorms: false,
@@ -425,6 +433,12 @@ export function resolveLineLabMethodAvailability(
       planPct: pvkPct,
       required: pvkPct > 0 || activeSet.has('ПВК'),
       disabled: pvkPct <= 0 && !activeSet.has('ПВК'),
+    },
+    МПК: {
+      method: 'МПК',
+      planPct: pvkPct,
+      required: activeSet.has('МПК'),
+      disabled: pvkPct <= 0 && !activeSet.has('МПК'),
     },
   };
 
@@ -620,10 +634,10 @@ export function buildMultiMethodLabConclusionPatch(
   };
 
   const vikEntry = normalizedMap['ВИК'];
-  const physEntries = (['РК', 'УЗК', 'ПВК'] as const)
+  const physEntries = (['РК', 'УЗК', 'ПВК', 'МПК'] as const)
     .map((m) => ({ method: m, entry: normalizedMap[m] }))
     .filter(
-      (item): item is { method: 'РК' | 'УЗК' | 'ПВК'; entry: NonNullable<LabConclusionsMap['РК']> } =>
+      (item): item is { method: 'РК' | 'УЗК' | 'ПВК' | 'МПК'; entry: NonNullable<LabConclusionsMap['РК']> } =>
         Boolean(item.entry) &&
         (item.entry!.result !== 'Не проводился' ||
           Boolean(item.entry!.reportNumber) ||

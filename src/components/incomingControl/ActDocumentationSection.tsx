@@ -21,6 +21,11 @@ import {
   inferSupportingDocType,
 } from '../../utils/incomingControlDocMatching';
 
+const LABEL_ROW_CLS = 'flex items-center justify-between gap-2 h-4 mb-1 min-w-0';
+const LABEL_TEXT_CLS = 'text-xs font-semibold text-slate-700 truncate select-none';
+const INPUT_CLS =
+  'w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#1e3799] focus:ring-2 focus:ring-[#1e3799]/20 focus:outline-none';
+
 interface ActDocumentationSectionProps {
   supportingDocs: SupportingDocEntry[];
   onChangeSupportingDocs: (docs: SupportingDocEntry[]) => void;
@@ -175,28 +180,27 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
   );
 
   return (
-    <section className="space-y-3 border-t border-slate-200 pt-4">
+    <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3.5 shadow-2xs">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">
           Документация
         </h4>
         <button
           type="button"
           onClick={handleAddSupportingDoc}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+          className="h-8 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
-          Добавить документ
+          <span>Добавить документ</span>
         </button>
       </div>
 
-      {/* Сопроводительные документы с автоматической проверкой и загрузкой сканов по реквизитам */}
       {supportingDocs.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-3 py-2.5 text-xs text-slate-500">
           Сопроводительные письма, разрешения и дополнительные документы не добавлены.
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {supportingDocs.map((doc) => {
             const inferredType = inferSupportingDocType(doc.title);
             const matches = findMatchingLibraryDocs(libraryDocuments, {
@@ -213,13 +217,13 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
             return (
               <div
                 key={doc.id}
-                className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 space-y-2"
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5"
               >
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                   <div className="md:col-span-6">
-                    <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                      Наименование документа
-                    </label>
+                    <div className={LABEL_ROW_CLS}>
+                      <label className={LABEL_TEXT_CLS}>Наименование документа</label>
+                    </div>
                     <input
                       type="text"
                       value={doc.title}
@@ -227,13 +231,13 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                         handleUpdateSupportingDoc(doc.id, { title: e.target.value })
                       }
                       placeholder="Например: Письмо о согласовании замены материала"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                      className={INPUT_CLS}
                     />
                   </div>
                   <div className="md:col-span-3">
-                    <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                      Номер
-                    </label>
+                    <div className={LABEL_ROW_CLS}>
+                      <label className={LABEL_TEXT_CLS}>Номер</label>
+                    </div>
                     <input
                       type="text"
                       value={doc.number}
@@ -241,27 +245,27 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                         handleUpdateSupportingDoc(doc.id, { number: e.target.value })
                       }
                       placeholder="№ документа"
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+                      className={`${INPUT_CLS} font-mono`}
                     />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                      Дата
-                    </label>
+                    <div className={LABEL_ROW_CLS}>
+                      <label className={LABEL_TEXT_CLS}>Дата</label>
+                    </div>
                     <input
                       type="date"
                       value={doc.date || ''}
                       onChange={(e) =>
                         handleUpdateSupportingDoc(doc.id, { date: e.target.value })
                       }
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-800 tabular-nums"
+                      className={`${INPUT_CLS} px-2 tabular-nums`}
                     />
                   </div>
                   <div className="md:col-span-1 flex justify-end">
                     <button
                       type="button"
                       onClick={() => handleRemoveSupportingDoc(doc.id)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-colors cursor-pointer"
                       title="Удалить документ"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -269,23 +273,23 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200/80 bg-white px-2.5 py-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                     <Paperclip className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     {attachedMatch ? (
                       <>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                           <span>Скан прикреплён</span>
                         </span>
-                        <span className="text-[11px] text-slate-600 truncate max-w-[220px]">
+                        <span className="text-xs text-slate-600 truncate max-w-[220px]">
                           {attachedMatch.title || attachedMatch.originalFilename}
                         </span>
                         {onPreviewDoc && (
                           <button
                             type="button"
                             onClick={() => onPreviewDoc(attachedMatch)}
-                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            className="h-7 inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                           >
                             <Eye className="w-3 h-3" />
                             <span>Открыть</span>
@@ -294,14 +298,14 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                         <button
                           type="button"
                           onClick={() => onDetachDoc(attachedMatch.id)}
-                          className="rounded border border-slate-200 px-2 py-0.5 text-[11px] text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          className="h-7 rounded-md border border-slate-200 px-2.5 text-[11px] font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
                         >
                           Открепить
                         </button>
                       </>
                     ) : unattachedMatch ? (
                       <>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                           <span>Скан есть в библиотеке</span>
                         </span>
@@ -309,7 +313,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                           <button
                             type="button"
                             onClick={() => onPreviewDoc(unattachedMatch)}
-                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700 hover:bg-slate-100 cursor-pointer"
+                            className="h-7 inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                           >
                             <Eye className="w-3 h-3" />
                             <span>Открыть</span>
@@ -318,7 +322,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                         <button
                           type="button"
                           onClick={() => onAttachLibraryDoc(unattachedMatch.id)}
-                          className="rounded bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                          className="h-7 rounded-md bg-emerald-600 px-2.5 text-[11px] font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                         >
                           Прикрепить
                         </button>
@@ -345,7 +349,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                       type="button"
                       disabled={isUploadingRow || !facilityId}
                       onClick={() => rowFileInputRefs.current[doc.id]?.click()}
-                      className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50 cursor-pointer"
+                      className="h-7 inline-flex items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 px-2.5 text-[11px] font-semibold text-[#1e3799] hover:bg-blue-100 disabled:opacity-50 cursor-pointer"
                     >
                       {isUploadingRow ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
@@ -362,10 +366,9 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
         </div>
       )}
 
-      {/* Общая панель прикрепления из библиотеки или быстрой загрузки прочих документов */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+      <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
             <Paperclip className="w-3.5 h-3.5 text-slate-500" />
             <span>Прикреплённые сканы</span>
             <span className="text-slate-400 tabular-nums">· {attachedDocs.length}</span>
@@ -381,7 +384,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                   setSelectedLibraryId('');
                 }
               }}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 max-w-[300px]"
+              className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-700 max-w-[300px] cursor-pointer"
             >
               <option value="">Прикрепить из библиотеки объекта...</option>
               {availableLibraryDocs.map((d) => (
@@ -394,12 +397,15 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
           <div className="sm:col-span-4">
+            <div className={LABEL_ROW_CLS}>
+              <label className={LABEL_TEXT_CLS}>Тип документа</label>
+            </div>
             <select
               value={uploadDocType}
               onChange={(e) => setUploadDocType(e.target.value as IncomingControlDocType)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+              className={`${INPUT_CLS} cursor-pointer`}
             >
               {(Object.keys(IC_DOC_TYPE_LABELS) as IncomingControlDocType[]).map((k) => (
                 <option key={k} value={k}>
@@ -409,6 +415,9 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
             </select>
           </div>
           <div className="sm:col-span-3">
+            <div className={LABEL_ROW_CLS}>
+              <label className={LABEL_TEXT_CLS}>Номер документа</label>
+            </div>
             <input
               type="text"
               value={uploadDocNumber}
@@ -418,19 +427,25 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                   ? `№ ${actNumber.trim()}`
                   : '№ документа'
               }
-              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+              className={`${INPUT_CLS} font-mono`}
             />
           </div>
           <div className="sm:col-span-3">
+            <div className={LABEL_ROW_CLS}>
+              <label className={LABEL_TEXT_CLS}>Наименование файла</label>
+            </div>
             <input
               type="text"
               value={uploadDocTitle}
               onChange={(e) => setUploadDocTitle(e.target.value)}
-              placeholder="Наименование файла"
-              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+              placeholder="Название или примечание"
+              className={INPUT_CLS}
             />
           </div>
-          <div className="sm:col-span-2 flex justify-end">
+          <div className="sm:col-span-2">
+            <div className={`hidden sm:flex ${LABEL_ROW_CLS}`}>
+              <span className={LABEL_TEXT_CLS}>Файл</span>
+            </div>
             <input
               ref={fileInputRef}
               type="file"
@@ -442,7 +457,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
               type="button"
               disabled={uploadingFile || !facilityId}
               onClick={() => fileInputRef.current?.click()}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50 transition-colors cursor-pointer"
+              className="w-full h-9 inline-flex items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-[#1e3799] hover:bg-blue-100 disabled:opacity-50 transition-colors cursor-pointer"
             >
               {uploadingFile ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -455,16 +470,16 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
         </div>
 
         {attachedDocs.length > 0 && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {attachedDocs.map((doc) => (
               <div
                 key={doc.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2"
+                className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2"
               >
                 <div className="min-w-0 flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-blue-600 shrink-0" />
+                  <FileText className="w-4 h-4 text-[#1e3799] shrink-0" />
                   <div className="min-w-0">
-                    <div className="text-xs font-medium text-slate-800 truncate">
+                    <div className="text-xs font-semibold text-slate-800 truncate">
                       {doc.title || doc.originalFilename}
                     </div>
                     <div className="text-[11px] text-slate-500 truncate">
@@ -478,7 +493,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                     <button
                       type="button"
                       onClick={() => onPreviewDoc(doc)}
-                      className="p-1 rounded text-slate-500 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
+                      className="p-1.5 rounded-md text-slate-500 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
                       title="Открыть скан"
                     >
                       <Eye className="w-3.5 h-3.5" />
@@ -487,7 +502,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                   <button
                     type="button"
                     onClick={() => onDetachDoc(doc.id)}
-                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                     title="Открепить скан"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

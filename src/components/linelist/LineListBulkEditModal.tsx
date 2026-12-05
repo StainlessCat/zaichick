@@ -8,7 +8,8 @@ import {
   TestCircuit,
 } from '../../types/welding';
 import { formatDateDDMMYY } from '../../utils/weldingLogic';
-import { getFacilitySvokCodeList } from '../../utils/svokValidation';
+import { getFacilitySvokRdEntries } from '../../utils/svokValidation';
+import { SearchableRdSelect } from '../ui';
 
 interface LineListBulkEditModalProps {
   isOpen: boolean;
@@ -124,10 +125,15 @@ export const LineListBulkEditModal: React.FC<LineListBulkEditModalProps> = ({
     const objNames = Array.from(
       new Set(selectedLines.map((l) => l.objectName).filter(Boolean))
     );
-    if (objNames.length === 1) {
-      return getFacilitySvokCodeList(facilities, objNames[0]);
-    }
-    return getFacilitySvokCodeList(facilities);
+    const entries =
+      objNames.length === 1
+        ? getFacilitySvokRdEntries(facilities, objNames[0])
+        : getFacilitySvokRdEntries(facilities);
+    return entries.map((e) => ({
+      value: e.code,
+      sublabel: e.title || undefined,
+      badge: e.actualRevision || undefined,
+    }));
   }, [facilities, selectedLines]);
 
   const isDirty = Boolean(
@@ -335,19 +341,14 @@ export const LineListBulkEditModal: React.FC<LineListBulkEditModalProps> = ({
                 <span className="text-xs font-bold text-slate-900">Шифр РД</span>
               </label>
               {bulkEnableRd && (
-                <select
+                <SearchableRdSelect
+                  size="sm"
                   value={bulkRdCode}
-                  onChange={(e) => setBulkRdCode(e.target.value)}
-                  aria-label="Шифр РД из СВОК"
-                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono cursor-pointer"
-                >
-                  <option value="">Выберите шифр РД из СВОК...</option>
-                  {svokRdOptions.map((code) => (
-                    <option key={code} value={code}>
-                      {code}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setBulkRdCode}
+                  options={svokRdOptions}
+                  placeholder="Выберите шифр РД из СВОК…"
+                  ariaLabel="Шифр РД из СВОК"
+                />
               )}
             </div>
 

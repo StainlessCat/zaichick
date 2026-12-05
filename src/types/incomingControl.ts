@@ -48,19 +48,23 @@ export interface SupportingDocEntry {
 }
 
 export interface IncomingControlHeaderDefaults {
+  orgMinistry: string;
   orgTrust: string;
   orgSmu: string;
   orgSite: string;
   constructionProject: string;
   constructionObject: string;
+  pipelineBinding: string;
 }
 
 export const EMPTY_IC_HEADER_DEFAULTS: IncomingControlHeaderDefaults = {
+  orgMinistry: '',
   orgTrust: '',
   orgSmu: '',
   orgSite: '',
   constructionProject: '',
   constructionObject: '',
+  pipelineBinding: '',
 };
 
 export interface CommissionMember {
@@ -139,15 +143,17 @@ export interface IncomingControlAct {
   formType: IncomingControlFormType;
   inspectionType: string;
   rdCode?: string;
+  orgMinistry?: string;
   orgTrust?: string;
   orgSmu?: string;
   orgSite?: string;
   constructionProject?: string;
   constructionObject?: string;
+  pipelineBinding?: string;
   supportingDocs: SupportingDocEntry[];
-  /** Legacy nullable fields retained for compatibility with historical rows */
   supplierName?: string;
   contractOrWaybill?: string;
+  /** Legacy nullable fields retained for compatibility with historical rows */
   otkCodes?: string;
   rdSpecRef?: string;
   commissionMembers: CommissionMember[];

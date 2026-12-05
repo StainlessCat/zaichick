@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
 import { NdtLabRequest, WeldJoint } from '../../types/welding';
 import {
+  evaluateJointSiteNdtProfile,
   getJointLabRequestStatus,
   NdtLineDeficitRow,
   NdtRdDeficitGroup,
+  normalizeQualityLevel,
 } from '../../utils/laboratoryLogic';
 import { LabMarkingCell } from './LabMarkingCell';
 
@@ -31,14 +33,13 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-
       {filteredRdGroups.length === 0 ? (
         <div className="p-8 text-center space-y-2">
           <div className="text-sm font-semibold text-slate-700">
             По заданным фильтрам линии с дефицитом НК не найдены
           </div>
           <p className="text-xs text-slate-500">
-            Сбросьте фильтр «Только линии с дефицитом» или выберите другой объект / шифр РД.
+            Сбросьте фильтр «Только с дефицитом» или выберите другой объект / шифр РД.
           </p>
         </div>
       ) : (
@@ -102,7 +103,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                     </span>
                     {group.pvkRequired > 0 && (
                       <span>
-                        ПВК: <strong>{group.pvkCompleted}</strong>/{group.pvkRequired}
+                        ПВК/МПК: <strong>{group.pvkCompleted}</strong>/{group.pvkRequired}
                         {group.pvkDeficit > 0 && (
                           <span className="text-amber-700 font-bold ml-1">
                             · дефицит {group.pvkDeficit}
@@ -126,7 +127,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                           <th className="py-2.5 px-3 text-center border-r border-white/15">ВИК</th>
                           <th className="py-2.5 px-3 text-center border-r border-white/15">РК</th>
                           <th className="py-2.5 px-3 text-center border-r border-white/15">УЗК</th>
-                          <th className="py-2.5 px-3 text-center border-r border-white/15">ПВК</th>
+                          <th className="py-2.5 px-3 text-center border-r border-white/15">ПВК / МПК</th>
                           <th className="py-2.5 px-3 border-r border-white/15">Квота по сварщикам</th>
                           <th className="py-2.5 px-3 text-center border-r border-white/15">Статус квоты</th>
                           <th className="py-2.5 px-3 text-right">Заявка в ЛНК</th>
@@ -135,6 +136,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                       <tbody className="divide-y divide-slate-200">
                         {group.lines.map((line) => {
                           const isLineOpen = Boolean(expandedLines[line.uniqueLineId]);
+                          const normalizedQuality = normalizeQualityLevel(line.qualityLevel);
                           return (
                             <React.Fragment key={line.uniqueLineId}>
                               <tr
@@ -176,7 +178,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                 </td>
 
                                 <td className="py-2.5 px-2.5 text-center font-mono tabular-nums text-slate-700">
-                                  {line.pipelineCategory || '—'} / {line.qualityLevel || '—'}
+                                  {line.pipelineCategory || '—'} / {normalizedQuality}
                                 </td>
 
                                 <td className="py-2.5 px-2.5 text-right font-mono tabular-nums">
@@ -254,7 +256,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                   )}
                                 </td>
 
-                                {/* ПВК */}
+                                {/* ПВК / МПК */}
                                 <td className="py-2.5 px-3 text-center font-mono tabular-nums">
                                   {line.pvkPlanPct === 0 ? (
                                     <span className="text-slate-400">0%</span>
@@ -337,7 +339,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                         ? 'Сформировать дополнительную заявку на дублирующий или повторный контроль'
                                         : undefined
                                     }
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap ${
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0 ${
                                       line.hasDeficit
                                         ? 'bg-[#1e3799] hover:bg-[#15276e] disabled:bg-slate-200 disabled:text-slate-400 text-white'
                                         : 'bg-white hover:bg-slate-100 border border-slate-300 disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 text-slate-700'
@@ -363,7 +365,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                             <th className="py-1.5 px-2.5">№ стыка</th>
                                             <th className="py-1.5 px-2.5">Маркировка стыка</th>
                                             <th className="py-1.5 px-2.5">Типоразмер</th>
-                                            <th className="py-1.5 px-2.5">Сварка</th>
+                                            <th className="py-1.5 px-2.5">Сварка и условия</th>
                                             <th className="py-1.5 px-2.5">ВИК</th>
                                             <th className="py-1.5 px-2.5">НК</th>
                                             <th className="py-1.5 px-2.5">Статус заявки</th>
@@ -372,7 +374,8 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                         <tbody className="divide-y divide-slate-100">
                                           {line.allWeldedJoints.map((j) => {
                                             const reqStatus = getJointLabRequestStatus(j, labRequests);
-                                            const physMethods = (['РК', 'УЗК', 'ПВК'] as const)
+                                            const siteProfile = evaluateJointSiteNdtProfile(j);
+                                            const physMethods = (['РК', 'УЗК', 'ПВК', 'МПК'] as const)
                                               .map((m) => ({ m, e: j.labConclusions?.[m] }))
                                               .filter(
                                                 (x) =>
@@ -385,6 +388,19 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                                     .map((x) => `${x.m}: ${x.e!.result}`)
                                                     .join(' · ')
                                                 : `${j.ndtType}: ${j.ndtResult}`;
+
+                                            const siteNotes: string[] = [];
+                                            if (siteProfile.coldWeather.isColdWeather) {
+                                              siteNotes.push(
+                                                siteProfile.coldWeather.holdSatisfied
+                                                  ? `${siteProfile.coldWeather.ambientC} °C`
+                                                  : `Выдержка ${siteProfile.coldWeather.minHoldHours} ч`
+                                              );
+                                            }
+                                            if (siteProfile.isDirectBranch) siteNotes.push('Врезка');
+                                            if (siteProfile.requiresPostRepairComplex) {
+                                              siteNotes.push('После ремонта');
+                                            }
 
                                             return (
                                               <tr key={j.id} className="hover:bg-slate-50">
@@ -405,11 +421,18 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                                 <td className="py-1.5 px-2.5">
                                                   <LabMarkingCell joint={j} compact />
                                                 </td>
-                                                <td className="py-1.5 px-2.5 font-mono">
+                                                <td className="py-1.5 px-2.5 font-mono tabular-nums">
                                                   {j.diameterMm}×{j.wallThickness} мм
                                                 </td>
                                                 <td className="py-1.5 px-2.5 font-mono">
-                                                  {j.weldingType} · {j.welderStamp}
+                                                  <span>
+                                                    {j.weldingType} · {j.welderStamp}
+                                                  </span>
+                                                  {siteNotes.length > 0 && (
+                                                    <div className="text-[10px] font-sans font-semibold text-amber-800 mt-0.5">
+                                                      {siteNotes.join(' · ')}
+                                                    </div>
+                                                  )}
                                                 </td>
                                                 <td className="py-1.5 px-2.5 font-mono">
                                                   {j.labConclusions?.['ВИК']?.result || j.vikResult}

@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
 import {
   AlertTriangle,
+  Archive,
   BookOpen,
+  BookText,
   CheckCircle2,
   FileCheck2,
   FileSpreadsheet,
@@ -10,11 +12,12 @@ import {
   Radiation,
   RotateCcw,
   Search,
+  Wrench,
   X,
 } from 'lucide-react';
 import { NdtDeficitStatementResult } from '../../utils/laboratoryLogic';
 import { LaboratorySubTab } from './types';
-import { Button, Input, Select } from '../ui';
+import { Button, Input, SearchableRdSelect, type SearchableRdOption } from '../ui';
 
 interface LabHeaderProps {
   selectedRdCode: string;
@@ -36,6 +39,9 @@ interface LabHeaderProps {
   onlyDeficitLines: boolean;
   setOnlyDeficitLines: (val: boolean) => void;
   conclusionsCount: number;
+  journalCount?: number;
+  libraryCount?: number;
+  resourcesAlertCount?: number;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   statusBanner: { type: 'success' | 'error'; message: string } | null;
@@ -59,6 +65,9 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
   onlyDeficitLines,
   setOnlyDeficitLines,
   conclusionsCount,
+  journalCount = 0,
+  libraryCount = 0,
+  resourcesAlertCount = 0,
   searchQuery,
   setSearchQuery,
   statusBanner,
@@ -96,6 +105,17 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
       coveragePct,
     };
   }, [deficitStatement, requestCounts]);
+
+  const rdOptions = useMemo<SearchableRdOption[]>(
+    () =>
+      availableRdCodes.map((r) => ({
+        value: r.code,
+        label: r.code,
+        sublabel: r.title || undefined,
+        badge: r.contours.length > 0 ? `${r.contours.length} конт.` : undefined,
+      })),
+    [availableRdCodes]
+  );
 
   return (
     <>
@@ -187,25 +207,20 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
             <div className="flex items-center gap-1.5">
-              <label
-                htmlFor="lab-rd-filter"
-                className="text-xs font-semibold text-slate-600 whitespace-nowrap"
-              >
+              <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
                 Шифр РД:
-              </label>
-              <Select
-                id="lab-rd-filter"
+              </span>
+              <SearchableRdSelect
                 value={selectedRdCode}
-                onChange={(e) => onSelectRdCode(e.target.value)}
-                className="w-44 sm:w-52 h-8 text-xs font-medium text-slate-800"
-              >
-                <option value="ALL">Все шифры РД</option>
-                {availableRdCodes.map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.code}
-                  </option>
-                ))}
-              </Select>
+                onChange={onSelectRdCode}
+                options={rdOptions}
+                allOptionLabel="Все шифры РД"
+                searchPlaceholder="Поиск по шифру или наименованию..."
+                emptyText="Совпадений по шифру РД нет"
+                ariaLabel="Фильтр шифра РД в Лаборатории НК"
+                size="sm"
+                className="w-48 sm:w-60"
+              />
             </div>
 
             <div className="relative flex-1 min-w-[200px] max-w-sm">
@@ -221,6 +236,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
+                  aria-label="Очистить поиск"
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -288,10 +304,10 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
           </div>
         </div>
 
-        {/* Переключатель 3 рабочих вкладок Лаборатории НК */}
-        <div className="pt-1.5 border-t border-slate-200">
+        {/* Переключатель 6 рабочих вкладок Лаборатории НК */}
+        <div className="pt-1.5 border-t border-slate-200 overflow-x-auto">
           <div
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg"
+            className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-lg min-w-max"
             role="tablist"
             aria-label="Вкладки Лаборатории НК"
           >
@@ -300,14 +316,14 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               role="tab"
               aria-selected={activeTab === 'deficit'}
               onClick={() => setActiveTab('deficit')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'deficit'
                   ? 'bg-[#1e3799] text-white shadow-2xs'
                   : 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Дефицитная ведомость</span>
+              <span>Дефицит НК</span>
               <span
                 className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] ${
                   activeTab === 'deficit'
@@ -324,7 +340,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               role="tab"
               aria-selected={activeTab === 'requests'}
               onClick={() => setActiveTab('requests')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'requests'
                   ? 'bg-[#1e3799] text-white shadow-2xs'
                   : 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
@@ -348,7 +364,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               role="tab"
               aria-selected={activeTab === 'conclusions'}
               onClick={() => setActiveTab('conclusions')}
-              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 activeTab === 'conclusions'
                   ? 'bg-[#1e3799] text-white shadow-2xs'
                   : 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
@@ -365,6 +381,81 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               >
                 {conclusionsCount}
               </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'journal'}
+              onClick={() => setActiveTab('journal')}
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'journal'
+                  ? 'bg-[#1e3799] text-white shadow-2xs'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
+              }`}
+            >
+              <BookText className="w-3.5 h-3.5" />
+              <span>Журнал Д.2</span>
+              <span
+                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] ${
+                  activeTab === 'journal'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-200/80 text-slate-700'
+                }`}
+              >
+                {journalCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'library'}
+              onClick={() => setActiveTab('library')}
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'library'
+                  ? 'bg-[#1e3799] text-white shadow-2xs'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
+              }`}
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>Библиотека ЛНК</span>
+              <span
+                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] ${
+                  activeTab === 'library'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-200/80 text-slate-700'
+                }`}
+              >
+                {libraryCount}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'resources'}
+              onClick={() => setActiveTab('resources')}
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                activeTab === 'resources'
+                  ? 'bg-[#1e3799] text-white shadow-2xs'
+                  : 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
+              }`}
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              <span>Ресурсы ЛНК</span>
+              {resourcesAlertCount > 0 && (
+                <span
+                  title="Имеются просроченные удостоверения, поверки или пропуски"
+                  className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] font-bold ${
+                    activeTab === 'resources'
+                      ? 'bg-amber-300 text-slate-950'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  ! {resourcesAlertCount}
+                </span>
+              )}
             </button>
           </div>
         </div>
@@ -391,6 +482,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
           <button
             type="button"
             onClick={onDismissStatusBanner}
+            aria-label="Закрыть уведомление"
             className="p-1 rounded hover:bg-black/5 text-slate-600 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />

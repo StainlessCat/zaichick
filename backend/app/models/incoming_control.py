@@ -59,11 +59,13 @@ class IncomingControlAct(Base):
         server_default="Сплошной",
     )
     rd_code: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    org_ministry: Mapped[str | None] = mapped_column(String(512), nullable=True)
     org_trust: Mapped[str | None] = mapped_column(String(512), nullable=True)
     org_smu: Mapped[str | None] = mapped_column(String(512), nullable=True)
     org_site: Mapped[str | None] = mapped_column(String(512), nullable=True)
     construction_project: Mapped[str | None] = mapped_column(String(512), nullable=True)
     construction_object: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    pipeline_binding: Mapped[str | None] = mapped_column(String(255), nullable=True)
     supporting_docs: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
     )

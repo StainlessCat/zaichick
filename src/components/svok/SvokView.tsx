@@ -1,18 +1,29 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpenCheck,
   Check,
+  Download,
   Edit2,
+  FileSpreadsheet,
   Lock,
   Plus,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useAppContext, useAuth } from '../../context';
+import { parseSpreadsheetFile } from '../../utils/excelUtils';
 import { canManageSvokSection } from '../../utils/rbac';
+import {
+  exportSvokToExcel,
+  mergeSvokImportItems,
+  parseSvokExcelRows,
+  type SvokImportDuplicateMode,
+} from '../../utils/svokExcelImport';
 import { normalizeRdCodeForCompare } from '../../utils/svokValidation';
+import { SvokImportPanel } from './SvokImportPanel';
 
 export interface SvokSaveItemPayload {
   code: string;
@@ -55,6 +66,22 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
   const [formCode, setFormCode] = useState('');
   const [formTitle, setFormTitle] = useState('');
   const [formRevision, setFormRevision] = useState('');
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importFileName, setImportFileName] = useState('');
+  const [rawImportRows, setRawImportRows] = useState<Record<string, unknown>[] | null>(null);
+  const [importDuplicateMode, setImportDuplicateMode] =
+    useState<SvokImportDuplicateMode>('upsert');
+
+  const parsedImportRows = useMemo(() => {
+    if (!rawImportRows || !activeFacility) return [];
+    const existing = (activeFacility.rdCodes || []).map((rc) => ({
+      code: rc.code || '',
+      title: rc.title || '',
+      actualRevision: rc.actualRevision || '',
+    }));
+    return parseSvokExcelRows(rawImportRows, existing, importDuplicateMode);
+  }, [activeFacility, importDuplicateMode, rawImportRows]);
 
   const svokEntries = useMemo(() => {
     if (!activeFacility) return [];
@@ -280,6 +307,52 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
     await persistSvokList(nextItems, `Шифр РД «${codeToDelete}» удалён из СВОК`);
   };
 
+  const handleExcelFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setFeedbackError(null);
+    setFeedbackSuccess(null);
+    try {
+      const rows = await parseSpreadsheetFile(file);
+      if (!rows || rows.length === 0) {
+        setFeedbackError(`В файле «${file.name}» не найдены строки для импорта.`);
+        return;
+      }
+      setIsAdding(false);
+      setEditingCode(null);
+      setImportFileName(file.name);
+      setRawImportRows(rows);
+    } catch (err) {
+      setFeedbackError(
+        err instanceof Error && err.message
+          ? err.message
+          : `Не удалось прочитать файл «${file.name}».`
+      );
+    }
+  };
+
+  const handleConfirmExcelImport = async () => {
+    if (!rawImportRows || !activeFacility) return;
+    const existing = (activeFacility.rdCodes || []).map((rc) => ({
+      code: rc.code || '',
+      title: rc.title || '',
+      actualRevision: rc.actualRevision || '',
+    }));
+    const merged = mergeSvokImportItems(existing, parsedImportRows, importDuplicateMode);
+    if (merged.addedCount === 0 && merged.updatedCount === 0) {
+      setFeedbackError('Нет новых или обновляемых шифров РД для импорта.');
+      return;
+    }
+    const parts: string[] = [];
+    if (merged.addedCount > 0) parts.push(`добавлено: ${merged.addedCount}`);
+    if (merged.updatedCount > 0) parts.push(`обновлено: ${merged.updatedCount}`);
+    const summary = `Импорт СВОК завершён · ${parts.join(', ')}`;
+    await persistSvokList(merged.nextItems, summary);
+    setRawImportRows(null);
+    setImportFileName('');
+  };
+
   return (
     <div className="space-y-3">
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3">
@@ -307,14 +380,62 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Поиск по шифру или наименованию..."
                 aria-label="Поиск в СВОК"
-                className="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs w-60 focus:outline-none focus:ring-2 focus:ring-[#1e3799]"
+                className="h-9 pl-8 pr-3 bg-slate-50 border border-slate-300 rounded-lg text-xs w-60 focus:outline-none focus:ring-2 focus:ring-[#1e3799]"
               />
             </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={(e) => void handleExcelFileChange(e)}
+              className="hidden"
+              aria-label="Загрузить Excel со списком СВОК"
+            />
+
+            <button
+              type="button"
+              onClick={() => exportSvokToExcel([], activeFacility.name, true)}
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#1e3799]" />
+              <span>Шаблон Excel</span>
+            </button>
+
+            {(activeFacility.rdCodes || []).length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  exportSvokToExcel(
+                    (activeFacility.rdCodes || []).map((rc) => ({
+                      code: rc.code || '',
+                      title: rc.title || '',
+                      actualRevision: rc.actualRevision || '',
+                    })),
+                    activeFacility.name,
+                    false
+                  )
+                }
+                className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-[#1e3799]" />
+                <span>Выгрузить в Excel</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-9 inline-flex items-center gap-1.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#1e3799]" />
+              <span>Импорт Excel</span>
+            </button>
 
             <button
               type="button"
               onClick={handleOpenAdd}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1e3799] hover:bg-[#15276e] text-white text-xs font-semibold shadow-2xs cursor-pointer"
+              className="h-9 inline-flex items-center gap-1.5 px-3.5 rounded-lg bg-[#1e3799] hover:bg-[#15276e] text-white text-xs font-semibold shadow-2xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Добавить шифр РД</span>
@@ -418,6 +539,23 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
           </form>
         )}
       </div>
+
+      {rawImportRows && (
+        <SvokImportPanel
+          fileName={importFileName}
+          parsedRows={parsedImportRows}
+          duplicateMode={importDuplicateMode}
+          isSaving={isSaving}
+          onChangeDuplicateMode={setImportDuplicateMode}
+          onDownloadTemplate={() => exportSvokToExcel([], activeFacility.name, true)}
+          onSelectAnotherFile={() => fileInputRef.current?.click()}
+          onConfirmImport={() => void handleConfirmExcelImport()}
+          onClose={() => {
+            setRawImportRows(null);
+            setImportFileName('');
+          }}
+        />
+      )}
 
       <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto table-scroll-container">

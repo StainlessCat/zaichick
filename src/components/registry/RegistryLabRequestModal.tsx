@@ -23,16 +23,19 @@ const METHOD_FULL_LABELS: Record<LabConclusionMethodKey, string> = {
   РК: 'Радиографический',
   УЗК: 'Ультразвуковой',
   ПВК: 'Капиллярный',
+  МПК: 'Магнитопорошковый',
 };
 
 function derivePrimaryRequestedMethod(methods: LabConclusionMethodKey[]): NdtMethod {
   const hasRk = methods.includes('РК');
   const hasUzk = methods.includes('УЗК');
   const hasPvk = methods.includes('ПВК');
+  const hasMpk = methods.includes('МПК');
   if (hasRk && hasUzk) return 'РК+УЗК';
   if (hasRk) return 'РК';
   if (hasUzk) return 'УЗК';
   if (hasPvk) return 'ПВК';
+  if (hasMpk) return 'МПК';
   return 'Не требуется';
 }
 

@@ -41,6 +41,10 @@ export function mapLabRequestDto(dto: Record<string, unknown>): NdtLabRequest {
     acceptedBy: dto.accepted_by ? String(dto.accepted_by) : undefined,
     completedAt: dto.completed_at ? String(dto.completed_at) : undefined,
     notes: dto.notes ? String(dto.notes) : undefined,
+    metadata:
+      dto.metadata_json && typeof dto.metadata_json === 'object'
+        ? (dto.metadata_json as NdtLabRequest['metadata'])
+        : undefined,
     recordStatus: asRecordStatus(dto.record_status),
     createdById: dto.created_by_id ? String(dto.created_by_id) : null,
     version: typeof dto.version === 'number' ? dto.version : 1,
@@ -72,6 +76,7 @@ export function mapLabRequestToCreatePayload(
     accepted_by: req.acceptedBy || null,
     completed_at: asIsoDate(req.completedAt),
     notes: req.notes || null,
+    metadata_json: req.metadata || {},
   };
 }
 
@@ -96,6 +101,7 @@ export function mapLabRequestToUpdatePayload(
   if (patch.acceptedBy !== undefined) payload.accepted_by = patch.acceptedBy;
   if (patch.completedAt !== undefined) payload.completed_at = asIsoDate(patch.completedAt);
   if (patch.notes !== undefined) payload.notes = patch.notes;
+  if (patch.metadata !== undefined) payload.metadata_json = patch.metadata || {};
   return payload;
 }
 

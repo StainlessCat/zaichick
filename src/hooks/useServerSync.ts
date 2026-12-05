@@ -113,6 +113,12 @@ const DELTA_EVENTS = [
   'lab_request.created',
   'lab_request.updated',
   'lab_request.deleted',
+  'lab_conclusion.updated',
+  'lab_conclusion.deleted',
+  'lab_resource.updated',
+  'lab_resource.deleted',
+  'lab_document.created',
+  'lab_document.deleted',
   'circuit_updated',
   'welder.created',
   'welder.updated',
@@ -555,6 +561,16 @@ export function useServerSync({
           } else {
             const reqs = await zaychickApi.listLabRequests();
             setLabRequests(reqs);
+          }
+        } else if (
+          entityType === 'lab_conclusion' ||
+          entityType === 'lab_resource' ||
+          entityType === 'lab_document'
+        ) {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(
+              new CustomEvent('zaychick:lab-sync', { detail: { entityType, eventName } })
+            );
           }
         } else if (entityType === 'system') {
           await fetchServerDbState(true);

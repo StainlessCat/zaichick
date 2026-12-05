@@ -15,6 +15,7 @@ import {
   resolveEffectiveLrvFields,
 } from './materialControlLogic';
 import { canManageSvokSection } from './rbac';
+import { mergeSvokImportItems, parseSvokExcelRows } from './svokExcelImport';
 import { getFacilitySvokCodeList, isRdCodeInSvok } from './svokValidation';
 
 function makeLrvItem(overrides?: Partial<LRVItem>): LRVItem {
@@ -248,5 +249,47 @@ describe('Поиск сканов в библиотеке по реквизит�
     expect(inferSupportingDocType('Свидетельство НАКС')).toBe('NAKS_CERT');
     expect(inferSupportingDocType('Акт проверки СТС')).toBe('STS_ACT');
     expect(inferSupportingDocType('Паспорт изделия')).toBe('FACTORY_CERT');
+  });
+});
+
+describe('Импорт СВОК из Excel', () => {
+  it('распознаёт столбцы с синонимами, выявляет дубли в файле и пустые шифры, и объединяет в режимах upsert и add_only', () => {
+    const existing = [
+      { code: '1422-ТХ-01', title: 'Старое наименование', actualRevision: 'Изм. 1' },
+    ];
+    const rawRows = [
+      { 'Шифр РД': '1422-ТХ-01', 'Наименование комплекта': 'Трубопроводы УКПГ', 'Ревизия': 'Изм. 2' },
+      { 'Шифр РД': '1422-ТХ-02', 'Наименование': 'Факельное хозяйство', 'Актуальная ревизия': '0' },
+      { 'Шифр РД': '1422-ТХ-02', 'Наименование': 'Дубль в файле', 'Актуальная ревизия': '1' },
+      { 'Шифр РД': '', 'Наименование': 'Без шифра', 'Актуальная ревизия': '0' },
+    ];
+
+    const parsedUpsert = parseSvokExcelRows(rawRows, existing, 'upsert');
+    expect(parsedUpsert.map((r) => r.status)).toEqual([
+      'update',
+      'new',
+      'duplicate_in_file',
+      'invalid',
+    ]);
+
+    const mergedUpsert = mergeSvokImportItems(existing, parsedUpsert, 'upsert');
+    expect(mergedUpsert.addedCount).toBe(1);
+    expect(mergedUpsert.updatedCount).toBe(1);
+    expect(mergedUpsert.skippedCount).toBe(2);
+    expect(mergedUpsert.nextItems).toEqual([
+      { code: '1422-ТХ-01', title: 'Трубопроводы УКПГ', actualRevision: 'Изм. 2' },
+      { code: '1422-ТХ-02', title: 'Факельное хозяйство', actualRevision: '0' },
+    ]);
+
+    const parsedAddOnly = parseSvokExcelRows(rawRows, existing, 'add_only');
+    expect(parsedAddOnly[0].status).toBe('skip');
+    const mergedAddOnly = mergeSvokImportItems(existing, parsedAddOnly, 'add_only');
+    expect(mergedAddOnly.addedCount).toBe(1);
+    expect(mergedAddOnly.updatedCount).toBe(0);
+    expect(mergedAddOnly.nextItems[0]).toEqual({
+      code: '1422-ТХ-01',
+      title: 'Старое наименование',
+      actualRevision: 'Изм. 1',
+    });
   });
 });

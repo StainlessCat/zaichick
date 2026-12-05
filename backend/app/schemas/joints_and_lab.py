@@ -508,6 +508,7 @@ class NdtLabRequestCreate(BaseModel):
     accepted_by: str | None = None
     completed_at: datetime | None = None
     notes: str | None = None
+    metadata_json: dict[str, Any] = Field(default_factory=dict)
 
 
 class NdtLabRequestUpdate(BaseModel):
@@ -528,6 +529,7 @@ class NdtLabRequestUpdate(BaseModel):
     accepted_by: str | None = None
     completed_at: datetime | None = None
     notes: str | None = None
+    metadata_json: dict[str, Any] | None = None
 
 
 class NdtLabRequestOut(BaseModel):
@@ -551,6 +553,7 @@ class NdtLabRequestOut(BaseModel):
     accepted_by: str | None = None
     completed_at: datetime | None = None
     notes: str | None = None
+    metadata_json: dict[str, Any] = Field(default_factory=dict)
     record_status: RecordStatusEnum = RecordStatusEnum.DRAFT
     created_by_id: uuid.UUID | None = None
     version: int

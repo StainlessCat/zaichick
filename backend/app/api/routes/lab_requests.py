@@ -81,6 +81,7 @@ def _build_lab_request(
         accepted_by=None,
         completed_at=None,
         notes=payload.notes.strip() if payload.notes else None,
+        metadata_json=dict(payload.metadata_json or {}),
         record_status=RecordStatusEnum.DRAFT,
         created_by_id=created_by_id,
         version=1,

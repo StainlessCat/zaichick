@@ -1,6 +1,6 @@
 """
 Бизнес-логика пакетных заявок ЛНК и синхронизации раздельных заключений
-по методам (ВИК / РК / УЗК / ПВК) с агрегированными полями сварного стыка.
+по методам (ВИК / РК / УЗК / ПВК / МПК) с агрегированными полями сварного стыка.
 """
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from typing import Any
 
 from app.models.enums import ControlResultEnum, NdtMethodEnum
 
-CANONICAL_LAB_METHODS: tuple[str, ...] = ("ВИК", "РК", "УЗК", "ПВК")
-PHYSICAL_LAB_METHODS: tuple[str, ...] = ("РК", "УЗК", "ПВК")
+CANONICAL_LAB_METHODS: tuple[str, ...] = ("ВИК", "РК", "УЗК", "ПВК", "МПК")
+PHYSICAL_LAB_METHODS: tuple[str, ...] = ("РК", "УЗК", "ПВК", "МПК")
 
 _METHOD_ALIASES: dict[str, str] = {
     "ВИК": "ВИК",
@@ -21,14 +21,18 @@ _METHOD_ALIASES: dict[str, str] = {
     "РК": "РК",
     "RK": "РК",
     "RT": "РК",
+    "РНК": "РК",
+    "RNK": "РК",
     "УЗК": "УЗК",
     "UZK": "УЗК",
     "UT": "УЗК",
     "ПВК": "ПВК",
     "PVK": "ПВК",
     "PT": "ПВК",
-    "МК": "ПВК",
-    "МПК": "ПВК",
+    "МПК": "МПК",
+    "MPK": "МПК",
+    "МК": "МПК",
+    "MT": "МПК",
 }
 
 _RESULT_PRIORITY: dict[str, int] = {
@@ -44,6 +48,7 @@ _NDT_METHOD_MAP: dict[str, NdtMethodEnum] = {
     "РК": NdtMethodEnum.RK,
     "УЗК": NdtMethodEnum.UZK,
     "ПВК": NdtMethodEnum.PVK,
+    "МПК": NdtMethodEnum.MPK,
 }
 
 
@@ -186,6 +191,79 @@ def sync_lab_conclusions_to_joint_patch(patch_data: dict[str, Any]) -> None:
         patch_data["ndt_report_number"] = ""
         patch_data["ndt_date"] = None
         patch_data["ndt_inspector"] = ""
+
+
+def sync_detailed_conclusion_to_joint(joint: Any, conclusion: Any) -> None:
+    """
+    Синхронизирует развёрнутое заключение LabConclusionModel (1 стык x 1 метод)
+    в словарь `joint.lab_conclusions` и плоские поля стыка (первичные / ремонт / дублирующий).
+    """
+    method = normalize_method_token(getattr(conclusion, "method", ""))
+    if method not in CANONICAL_LAB_METHODS:
+        return
+
+    stage = str(getattr(conclusion, "stage", "primary") or "primary").strip().lower()
+    if stage not in ("primary", "repair", "duplicate"):
+        stage = "primary"
+
+    raw_result = str(getattr(conclusion, "result", ControlResultEnum.NOT_CONDUCTED.value)).strip()
+    result_enum = (
+        ControlResultEnum(raw_result)
+        if raw_result in _VALID_RESULTS
+        else ControlResultEnum.NOT_CONDUCTED
+    )
+    rep_num = str(getattr(conclusion, "report_number", "") or "").strip()
+    rep_date = _parse_iso_date(getattr(conclusion, "report_date", None))
+    inspector = str(
+        getattr(conclusion, "issued_by_name", None)
+        or getattr(conclusion, "conducted_by_name", None)
+        or ""
+    ).strip()
+
+    if stage == "primary":
+        current = dict(getattr(joint, "lab_conclusions", None) or {})
+        current[method] = {
+            "reportNumber": rep_num,
+            "date": rep_date.isoformat() if rep_date else None,
+            "result": result_enum.value,
+            "inspector": inspector,
+            "stage": "primary",
+        }
+        patch = {"lab_conclusions": current}
+        sync_lab_conclusions_to_joint_patch(patch)
+        joint.lab_conclusions = patch["lab_conclusions"]
+        for field_key in (
+            "vik_report_number",
+            "vik_date",
+            "vik_result",
+            "vik_inspector",
+            "ndt_type",
+            "ndt_report_number",
+            "ndt_date",
+            "ndt_result",
+            "ndt_inspector",
+        ):
+            if field_key in patch:
+                setattr(joint, field_key, patch[field_key])
+    elif stage == "repair":
+        if method == "ВИК":
+            joint.repair_vik_number = rep_num
+            joint.repair_vik_date = rep_date
+            joint.repair_vik_result = result_enum
+            joint.repair_vik_inspector = inspector
+        elif method in _NDT_METHOD_MAP:
+            joint.repair_ndt_type = _NDT_METHOD_MAP[method]
+            joint.repair_ndt_number = rep_num
+            joint.repair_ndt_date = rep_date
+            joint.repair_ndt_result = result_enum
+            joint.repair_ndt_inspector = inspector
+    elif stage == "duplicate":
+        if method in _NDT_METHOD_MAP:
+            joint.dup_ndt_type = _NDT_METHOD_MAP[method]
+            joint.dup_ndt_report_number = rep_num
+            joint.dup_ndt_date = rep_date
+            joint.dup_ndt_result = result_enum
+            joint.dup_ndt_inspector = inspector
 
 
 def check_joint_methods_completed(joint: Any, methods: list[str]) -> list[str]:

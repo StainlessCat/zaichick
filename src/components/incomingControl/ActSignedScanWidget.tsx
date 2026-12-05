@@ -108,15 +108,17 @@ export const ActSignedScanWidget: React.FC<ActSignedScanWidgetProps> = ({
   };
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <FileCheck2 className="w-4 h-4 text-[#1e3799] shrink-0" />
+    <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3 shadow-2xs">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-lg bg-[#e8f1fc] text-[#1e3799] flex items-center justify-center shrink-0">
+            <FileCheck2 className="w-4 h-4" />
+          </div>
           <div className="min-w-0">
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+            <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">
               Скан подписанного акта ВК
             </h4>
-            <p className="text-[11px] text-slate-500 truncate">
+            <p className="text-[11px] text-slate-500 truncate mt-0.5">
               {actNumber.trim()
                 ? `Реквизиты при загрузке: № ${actNumber.trim()}${actDate ? ` от ${actDate}` : ''}`
                 : 'Укажите номер и дату акта для автозаполнения реквизитов скана'}
@@ -126,7 +128,7 @@ export const ActSignedScanWidget: React.FC<ActSignedScanWidgetProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           {unattachedMatch && (
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800">
+            <div className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-medium text-emerald-800">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>Скан есть в библиотеке</span>
               {onPreviewDoc && (
@@ -160,7 +162,7 @@ export const ActSignedScanWidget: React.FC<ActSignedScanWidgetProps> = ({
             type="button"
             disabled={uploading || !facilityId}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50 transition-colors cursor-pointer"
+            className="h-9 inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 text-xs font-semibold text-[#1e3799] hover:bg-blue-100 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {uploading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -173,16 +175,16 @@ export const ActSignedScanWidget: React.FC<ActSignedScanWidgetProps> = ({
       </div>
 
       {attachedSignedDocs.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {attachedSignedDocs.map((doc) => (
             <div
               key={doc.id}
-              className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-2.5 py-2"
+              className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/40 px-3 py-2"
             >
               <div className="min-w-0 flex items-center gap-2">
                 <Paperclip className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-slate-800 truncate">
+                  <div className="text-xs font-semibold text-slate-800 truncate">
                     {doc.title || doc.originalFilename}
                   </div>
                   <div className="text-[11px] text-slate-500 truncate">
@@ -196,7 +198,7 @@ export const ActSignedScanWidget: React.FC<ActSignedScanWidgetProps> = ({
                   <button
                     type="button"
                     onClick={() => onPreviewDoc(doc)}
-                    className="p-1 rounded text-slate-500 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
+                    className="p-1.5 rounded-md text-slate-500 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
                     title="Открыть скан"
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -205,7 +207,7 @@ export const ActSignedScanWidget: React.FC<ActSignedScanWidgetProps> = ({
                 <button
                   type="button"
                   onClick={() => onDetachDoc(doc.id)}
-                  className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                   title="Открепить скан"
                 >
                   <Trash2 className="w-3.5 h-3.5" />

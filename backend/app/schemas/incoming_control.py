@@ -119,11 +119,13 @@ class IncomingControlActCreate(BaseModel):
     form_type: IncomingControlFormType = "FORM_2_1"
     inspection_type: str = Field(default="Сплошной", max_length=64)
     rd_code: str | None = Field(default=None, max_length=255)
+    org_ministry: str | None = Field(default=None, max_length=512)
     org_trust: str | None = Field(default=None, max_length=512)
     org_smu: str | None = Field(default=None, max_length=512)
     org_site: str | None = Field(default=None, max_length=512)
     construction_project: str | None = Field(default=None, max_length=512)
     construction_object: str | None = Field(default=None, max_length=512)
+    pipeline_binding: str | None = Field(default=None, max_length=255)
     supporting_docs: list[SupportingDocSchema] = Field(default_factory=list)
     supplier_name: str | None = Field(default=None, max_length=255)
     contract_or_waybill: str | None = Field(default=None, max_length=255)
@@ -146,11 +148,13 @@ class IncomingControlActUpdate(BaseModel):
     form_type: IncomingControlFormType | None = None
     inspection_type: str | None = Field(default=None, max_length=64)
     rd_code: str | None = Field(default=None, max_length=255)
+    org_ministry: str | None = Field(default=None, max_length=512)
     org_trust: str | None = Field(default=None, max_length=512)
     org_smu: str | None = Field(default=None, max_length=512)
     org_site: str | None = Field(default=None, max_length=512)
     construction_project: str | None = Field(default=None, max_length=512)
     construction_object: str | None = Field(default=None, max_length=512)
+    pipeline_binding: str | None = Field(default=None, max_length=255)
     supporting_docs: list[SupportingDocSchema] | None = None
     supplier_name: str | None = Field(default=None, max_length=255)
     contract_or_waybill: str | None = Field(default=None, max_length=255)
@@ -173,11 +177,13 @@ class IncomingControlActOut(BaseModel):
     form_type: str
     inspection_type: str
     rd_code: str | None = None
+    org_ministry: str | None = None
     org_trust: str | None = None
     org_smu: str | None = None
     org_site: str | None = None
     construction_project: str | None = None
     construction_object: str | None = None
+    pipeline_binding: str | None = None
     supporting_docs: list[dict] = Field(default_factory=list)
     supplier_name: str | None = None
     contract_or_waybill: str | None = None
@@ -271,8 +277,10 @@ class ResponsiblePersonOut(BaseModel):
 
 class IncomingControlHeaderDefaults(BaseModel):
     model_config = ConfigDict(extra="ignore")
+    org_ministry: str = Field(default="", max_length=512)
     org_trust: str = Field(default="", max_length=512)
     org_smu: str = Field(default="", max_length=512)
     org_site: str = Field(default="", max_length=512)
     construction_project: str = Field(default="", max_length=512)
     construction_object: str = Field(default="", max_length=512)
+    pipeline_binding: str = Field(default="", max_length=255)

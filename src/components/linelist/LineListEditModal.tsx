@@ -15,6 +15,7 @@ import {
   normalizeExecutiveDocStatus,
   parseRangeValue,
 } from '../../utils/weldingLogic';
+import { SearchableRdSelect } from '../ui';
 
 interface LineListEditModalProps {
   isOpen: boolean;
@@ -294,22 +295,15 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
                   В разделе СВОК нет шифров РД для этого объекта
                 </div>
               ) : (
-                <select
-                  required
+                <SearchableRdSelect
+                  size="md"
                   value={editForm.rdCode}
-                  onChange={(e) => onSelectExistingRd(e.target.value)}
-                  aria-label="Шифр РД"
-                  className="w-full h-9 px-3 bg-white border border-slate-300 rounded-md text-xs font-mono font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e3799] cursor-pointer"
-                >
-                  {!rdsForCurrentObject.includes(editForm.rdCode) && (
-                    <option value="">Выберите шифр РД из СВОК...</option>
-                  )}
-                  {rdsForCurrentObject.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </select>
+                  onChange={onSelectExistingRd}
+                  options={rdsForCurrentObject.map((r) => ({ value: r }))}
+                  placeholder="Выберите шифр РД из СВОК…"
+                  ariaLabel="Шифр РД"
+                  buttonClassName="rounded-md"
+                />
               )}
             </div>
 

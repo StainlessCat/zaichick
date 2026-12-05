@@ -5,10 +5,17 @@ import {
   NdtMethod,
   WeldJoint,
 } from '../../types/welding';
+import type { LabRequestMetadata } from '../../types/laboratory';
 import { buildJointLabMarking, buildLabConclusionNumber } from '../../utils/labMarking';
 import { NdtLineDeficitRow } from '../../utils/laboratoryLogic';
 
-export type LaboratorySubTab = 'deficit' | 'requests' | 'conclusions';
+export type LaboratorySubTab =
+  | 'deficit'
+  | 'requests'
+  | 'conclusions'
+  | 'journal'
+  | 'library'
+  | 'resources';
 
 export interface LabMethodDraft {
   reportNumber: string;
@@ -42,9 +49,10 @@ export interface RequestModalState {
   requestedMethods: LabConclusionMethodKey[];
   ptoEngineerName: string;
   notes: string;
+  metadata?: LabRequestMetadata;
 }
 
-export const NDT_METHODS_LIST: NdtMethod[] = ['РК', 'УЗК', 'ПВК', 'МК', 'РК+УЗК'];
+export const NDT_METHODS_LIST: NdtMethod[] = ['РК', 'УЗК', 'ПВК', 'МПК', 'МК', 'РК+УЗК'];
 
 export const CONTROL_STAGES_LIST: NdtLabControlStage[] = [
   'Первичный ВИК и НК',
@@ -70,12 +78,13 @@ export const CONCLUSION_RESULTS_LIST: ControlResult[] = [
 
 function matchesNdtMethod(
   ndtType: NdtMethod | string | undefined,
-  method: 'РК' | 'УЗК' | 'ПВК'
+  method: 'РК' | 'УЗК' | 'ПВК' | 'МПК'
 ): boolean {
   if (!ndtType) return false;
   if (method === 'РК') return ndtType === 'РК' || ndtType === 'РК+УЗК';
   if (method === 'УЗК') return ndtType === 'УЗК' || ndtType === 'РК+УЗК';
-  if (method === 'ПВК') return ndtType === 'ПВК' || ndtType === 'МК';
+  if (method === 'ПВК') return ndtType === 'ПВК';
+  if (method === 'МПК') return ndtType === 'МПК' || ndtType === 'МК';
   return false;
 }
 
@@ -186,6 +195,13 @@ export function createDraftFromJoint(
           matchesNdtMethod(repNdtMethod, 'ПВК') ? repNdtRes : 'Не проводился',
           joint.repairNdtInspector || defaultInspector
         ),
+        МПК: buildMethodDraft(
+          'МПК',
+          matchesNdtMethod(repNdtMethod, 'МПК') ? joint.repairNdtNumber || '' : '',
+          joint.repairNdtDate || safeDate,
+          matchesNdtMethod(repNdtMethod, 'МПК') ? repNdtRes : 'Не проводился',
+          joint.repairNdtInspector || defaultInspector
+        ),
       },
       isDirty: false,
     };
@@ -239,6 +255,13 @@ export function createDraftFromJoint(
           matchesNdtMethod(dupMethod, 'ПВК') ? joint.dupNdtReportNumber || '' : '',
           joint.dupNdtDate || safeDate,
           matchesNdtMethod(dupMethod, 'ПВК') ? dupRes : 'Не проводился',
+          joint.dupNdtInspector || defaultInspector
+        ),
+        МПК: buildMethodDraft(
+          'МПК',
+          matchesNdtMethod(dupMethod, 'МПК') ? joint.dupNdtReportNumber || '' : '',
+          joint.dupNdtDate || safeDate,
+          matchesNdtMethod(dupMethod, 'МПК') ? dupRes : 'Не проводился',
           joint.dupNdtInspector || defaultInspector
         ),
       },
@@ -297,6 +320,13 @@ export function createDraftFromJoint(
         matchesNdtMethod(primaryPhysType, 'ПВК') ? joint.ndtReportNumber || '' : '',
         joint.ndtDate || safeDate,
         matchesNdtMethod(primaryPhysType, 'ПВК') ? primaryPhysRes : 'Не проводился',
+        joint.ndtInspector || defaultInspector
+      ),
+      МПК: buildMethodDraft(
+        'МПК',
+        matchesNdtMethod(primaryPhysType, 'МПК') ? joint.ndtReportNumber || '' : '',
+        joint.ndtDate || safeDate,
+        matchesNdtMethod(primaryPhysType, 'МПК') ? primaryPhysRes : 'Не проводился',
         joint.ndtInspector || defaultInspector
       ),
     },

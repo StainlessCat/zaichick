@@ -4,9 +4,9 @@ import {
   Check,
   FileCheck2,
   Filter,
-  Lock,
   Sparkles,
 } from 'lucide-react';
+import type { LabDetailedConclusion, LabDocumentMeta } from '../../types/laboratory';
 import {
   ControlResult,
   InspectorProfile,
@@ -17,7 +17,7 @@ import {
   WeldJoint,
 } from '../../types/welding';
 import { formatDateDDMMYY } from '../../utils/weldingLogic';
-import { buildJointLabMarking, buildLabConclusionNumber } from '../../utils/labMarking';
+import { buildJointLabMarking } from '../../utils/labMarking';
 import {
   CANONICAL_LAB_METHODS,
   getRequestMethodsList,
@@ -25,6 +25,7 @@ import {
   NdtLineDeficitRow,
   resolveLineLabMethodAvailability,
 } from '../../utils/laboratoryLogic';
+import { buildLabConclusionNumber } from '../../utils/labMarking';
 import {
   CONCLUSION_RESULTS_LIST,
   CONTROL_STAGE_LABELS,
@@ -33,6 +34,7 @@ import {
   LabMethodDraft,
 } from './types';
 import { LabMarkingCell } from './LabMarkingCell';
+import { LabConclusionMethodCell } from './conclusions/LabConclusionMethodCell';
 
 export interface BatchPresetState {
   stage: NdtLabControlStage;
@@ -74,6 +76,10 @@ interface LabConclusionsTabProps {
   inspectors: InspectorProfile[];
   joints: WeldJoint[];
   canProcessNdt?: boolean;
+  detailedConclusions?: LabDetailedConclusion[];
+  onOpenMethodCard?: (joint: WeldJoint, method: LabConclusionMethodKey) => void;
+  onPrintFormG?: (conclusion: LabDetailedConclusion, joint: WeldJoint) => void;
+  onPreviewDoc?: (doc: LabDocumentMeta) => void;
 }
 
 export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
@@ -99,6 +105,10 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
   onOpenJointPassport,
   inspectors,
   canProcessNdt = true,
+  detailedConclusions = [],
+  onOpenMethodCard,
+  onPrintFormG,
+  onPreviewDoc,
 }) => {
   const lineByUniqueId = React.useMemo(() => {
     const map = new Map<string, NdtLineDeficitRow>();
@@ -128,9 +138,10 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
       РК: false,
       УЗК: false,
       ПВК: false,
+      МПК: false,
     };
     if (conclusionTargetJoints.length === 0) return collapsed;
-    for (const m of ['РК', 'УЗК', 'ПВК'] as const) {
+    for (const m of ['РК', 'УЗК', 'ПВК', 'МПК'] as const) {
       collapsed[m] = conclusionTargetJoints.every((joint) => {
         const lineRow = lineByUniqueId.get(joint.uniqueLineId);
         return resolveLineLabMethodAvailability(lineRow, activeReqMethods).methods[m].disabled;
@@ -138,6 +149,17 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
     }
     return collapsed;
   }, [conclusionTargetJoints, lineByUniqueId, activeReqMethods]);
+
+  const detailedLookup = React.useMemo(() => {
+    const map = new Map<string, LabDetailedConclusion>();
+    for (const c of detailedConclusions) {
+      map.set(`${c.jointId}:${c.method}:${c.stage}`, c);
+      if (!map.has(`${c.jointId}:${c.method}`)) {
+        map.set(`${c.jointId}:${c.method}`, c);
+      }
+    }
+    return map;
+  }, [detailedConclusions]);
 
   const toggleBatchMethod = (m: LabConclusionMethodKey) => {
     if (!canProcessNdt) return;
@@ -160,9 +182,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Filter className="w-4 h-4 text-[#1e3799]" />
-            <span className="text-xs font-bold text-slate-800">
-              Выборка ведомости:
-            </span>
+            <span className="text-xs font-bold text-slate-800">Выборка ведомости:</span>
 
             <select
               value={activeRequestIdForConclusions}
@@ -239,7 +259,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
           )}
         </div>
 
-        {/* Панель пакетного заполнения заключений с автонумерацией Метод-Маркировка */}
+        {/* Панель пакетного заполнения заключений */}
         <div className="p-3 rounded-xl bg-[#f4f8fe] border border-sky-200 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-[#1e3799]">
@@ -268,7 +288,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                     stage: e.target.value as NdtLabControlStage,
                   }))
                 }
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-slate-300 text-xs font-semibold disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-slate-300 text-xs font-semibold disabled:bg-slate-100 disabled:text-slate-400"
               >
                 {CONTROL_STAGES_LIST.map((st) => (
                   <option key={st} value={st}>
@@ -291,7 +311,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                       type="button"
                       disabled={!canProcessNdt}
                       onClick={() => toggleBatchMethod(m)}
-                      className={`px-2.5 py-1.5 rounded border text-xs font-mono font-bold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                      className={`px-2 py-1.5 rounded border text-xs font-mono font-bold transition-colors cursor-pointer disabled:opacity-50 ${
                         active
                           ? 'bg-[#1e3799] text-white border-[#1e3799]'
                           : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -315,7 +335,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                 onChange={(e) =>
                   setBatchPreset((p) => ({ ...p, ndtDate: e.target.value }))
                 }
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-slate-300 text-xs font-mono disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-slate-300 text-xs font-mono disabled:bg-slate-100"
               />
             </div>
 
@@ -332,7 +352,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                     ndtResult: e.target.value as ControlResult,
                   }))
                 }
-                className="w-full px-2.5 py-1.5 rounded bg-white border border-slate-300 text-xs font-bold disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="w-full px-2.5 py-1.5 rounded bg-white border border-slate-300 text-xs font-bold disabled:bg-slate-100"
               >
                 {CONCLUSION_RESULTS_LIST.filter((r) => r !== 'Не проводился').map((r) => (
                   <option key={r} value={r}>
@@ -355,7 +375,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                     inspectorName: e.target.value,
                   }))
                 }
-                className="w-full px-2 py-1.5 rounded bg-white border border-slate-300 text-xs font-medium text-slate-900 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
+                className="w-full px-2 py-1.5 rounded bg-white border border-slate-300 text-xs font-medium text-slate-900 disabled:bg-slate-100"
               >
                 {inspectors.map((insp) => (
                   <option key={insp.fullName} value={insp.fullName}>
@@ -370,13 +390,6 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                 type="button"
                 disabled={!canProcessNdt || selectedConclusionJointIds.length === 0}
                 onClick={onApplyBatchConclusions}
-                title={
-                  !canProcessNdt
-                    ? 'Для оформления заключений требуется роль дефектоскописта ЛНК'
-                    : selectedConclusionJointIds.length === 0
-                    ? 'Выберите хотя бы один стык в таблице ниже'
-                    : undefined
-                }
                 className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1e3799] hover:bg-[#15276e] disabled:bg-slate-300 disabled:text-slate-500 text-white text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
@@ -387,7 +400,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
         </div>
       </div>
 
-      {/* Рабочая таблица с раздельным вводом по методам ВИК / РК / УЗК / ПВК */}
+      {/* Рабочая таблица: 5 методов ВИК / РК / УЗК / ПВК / МПК */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="overflow-auto max-h-[calc(100vh-320px)]">
           <table className="w-full text-left border-separate border-spacing-0 text-xs">
@@ -407,13 +420,11 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                       const allIds = conclusionTargetJoints.map((j) => j.id);
                       const allChecked =
                         allIds.length > 0 &&
-                        allIds.every((id) =>
-                          selectedConclusionJointIds.includes(id)
-                        );
+                        allIds.every((id) => selectedConclusionJointIds.includes(id));
                       setSelectedConclusionJointIds(allChecked ? [] : allIds);
                     }}
                     aria-label="Выбрать все стыки ведомости"
-                    className="rounded border-white/40 text-sky-400 focus:ring-sky-300 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="rounded border-white/40 text-sky-400 cursor-pointer disabled:opacity-40"
                   />
                 </th>
                 <th className="sticky left-9 z-30 bg-[#1e3799] py-2.5 px-2.5 border-r border-white/15 min-w-[160px] shadow-[2px_0_4px_-2px_rgba(15,23,42,0.2)]">
@@ -440,7 +451,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
             <tbody className="divide-y divide-slate-200">
               {conclusionTargetJoints.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                  <td colSpan={9} className="py-8 text-center text-slate-500">
                     Нет сваренных стыков для отображения в ведомости по текущему фильтру.
                   </td>
                 </tr>
@@ -495,11 +506,10 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                             )
                           }
                           aria-label={`Выбрать стык ${joint.jointNumber}`}
-                          className="rounded border-slate-300 text-[#1e3799] mt-1 disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="rounded border-slate-300 text-[#1e3799] mt-1 disabled:opacity-40"
                         />
                       </td>
 
-                      {/* Стык и линия */}
                       <td
                         className={`sticky left-9 z-10 ${stickyRowBg} py-2 px-2.5 align-top border-b border-r border-slate-200 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.08)]`}
                       >
@@ -531,16 +541,13 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                         )}
                       </td>
 
-                      {/* Маркировка стыка */}
                       <td className="py-2 px-2.5 align-top border-b border-r border-slate-100">
                         <LabMarkingCell joint={joint} />
                       </td>
 
-                      {/* 4 раздельных блока заключений: ВИК, РК, УЗК, ПВК */}
                       {CANONICAL_LAB_METHODS.map((method) => {
                         const avail = lineEval.methods[method];
                         const mDraft = row.methods[method];
-                        const isMethodDisabled = avail.disabled || !canProcessNdt;
                         const autoNum = markingInfo.isComplete
                           ? buildLabConclusionNumber(
                               method,
@@ -549,151 +556,43 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                               (joint.repairCount ?? 0) + 1
                             )
                           : '';
+                        const detailedConc =
+                          detailedLookup.get(`${joint.id}:${method}:${stageMode}`) ||
+                          detailedLookup.get(`${joint.id}:${method}`);
 
                         return (
-                          <td
+                          <LabConclusionMethodCell
                             key={method}
-                            className={`py-2 px-2 border-b border-r border-slate-100 align-top ${
-                              avail.disabled ? 'bg-slate-50/80 opacity-60' : ''
-                            } ${collapsedMethods[method] ? 'text-center' : ''}`}
-                          >
-                            {avail.disabled ? (
-                              <div
-                                className={`flex items-center ${
-                                  collapsedMethods[method] ? 'justify-center' : ''
-                                } gap-1 text-[11px] text-slate-400 font-mono py-1`}
-                                title="0% по Лайнлисту"
-                              >
-                                <Lock className="w-3 h-3 shrink-0" />
-                                <span>{collapsedMethods[method] ? '0%' : '0% по Лайнлисту'}</span>
-                              </div>
-                            ) : (
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-1">
-                                  <select
-                                    value={mDraft.result}
-                                    disabled={isMethodDisabled}
-                                    onChange={(e) => {
-                                      const nextRes = e.target.value as ControlResult;
-                                      const shouldAutoFill =
-                                        nextRes !== 'Не проводился' &&
-                                        !mDraft.reportNumber.trim() &&
-                                        Boolean(autoNum);
-                                      updateMethodDraft(joint, method, {
-                                        result: nextRes,
-                                        ...(shouldAutoFill ? { reportNumber: autoNum } : {}),
-                                      });
-                                    }}
-                                    aria-label={`Результат ${method} для стыка ${joint.jointNumber}`}
-                                    className={`w-full px-1.5 py-1 rounded border text-[11px] font-bold ${
-                                      mDraft.result === 'Годен'
-                                        ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                                        : mDraft.result === 'Ремонт' || mDraft.result === 'Вырезать'
-                                        ? 'bg-rose-50 border-rose-300 text-rose-800'
-                                        : mDraft.result === 'В работе'
-                                        ? 'bg-amber-50 border-amber-300 text-amber-800'
-                                        : 'bg-white border-slate-300 text-slate-600'
-                                    }`}
-                                  >
-                                    {CONCLUSION_RESULTS_LIST.map((r) => (
-                                      <option key={r} value={r}>
-                                        {r}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-
-                                <div className="flex items-center gap-1">
-                                  <input
-                                    type="text"
-                                    value={mDraft.reportNumber}
-                                    disabled={isMethodDisabled}
-                                    onChange={(e) =>
-                                      updateMethodDraft(joint, method, {
-                                        reportNumber: e.target.value,
-                                      })
-                                    }
-                                    placeholder={autoNum || `${method}-...`}
-                                    title={mDraft.reportNumber || undefined}
-                                    aria-label={`Номер заключения ${method} для стыка ${joint.jointNumber}`}
-                                    className="w-full min-w-0 px-1.5 py-1 rounded bg-white border border-slate-300 text-[11px] font-mono text-slate-900 focus:border-[#1e3799] focus:outline-none"
-                                  />
-                                  {autoNum && (
-                                    <button
-                                      type="button"
-                                      disabled={isMethodDisabled}
-                                      onClick={() =>
-                                        updateMethodDraft(joint, method, {
-                                          reportNumber: autoNum,
-                                        })
-                                      }
-                                      title={`Подставить ${autoNum}`}
-                                      className="p-1 rounded bg-slate-100 hover:bg-slate-200 text-[#1e3799] cursor-pointer shrink-0 disabled:opacity-40"
-                                    >
-                                      <Sparkles className="w-3 h-3" />
-                                    </button>
-                                  )}
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-1">
-                                  <input
-                                    type="date"
-                                    value={mDraft.date}
-                                    min={joint.weldingDate || undefined}
-                                    disabled={isMethodDisabled}
-                                    onChange={(e) =>
-                                      updateMethodDraft(joint, method, {
-                                        date: e.target.value,
-                                      })
-                                    }
-                                    aria-label={`Дата ${method} для стыка ${joint.jointNumber}`}
-                                    className="w-full px-1 py-0.5 rounded bg-white border border-slate-300 text-[10px] font-mono text-slate-800"
-                                  />
-                                  <select
-                                    value={mDraft.inspector}
-                                    disabled={isMethodDisabled}
-                                    onChange={(e) =>
-                                      updateMethodDraft(joint, method, {
-                                        inspector: e.target.value,
-                                      })
-                                    }
-                                    aria-label={`Дефектоскопист ${method} для стыка ${joint.jointNumber}`}
-                                    className="w-full px-1 py-0.5 rounded bg-white border border-slate-300 text-[10px] text-slate-800 truncate"
-                                  >
-                                    {inspectors.map((insp) => (
-                                      <option key={insp.fullName} value={insp.fullName}>
-                                        {insp.fullName}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-                              </div>
-                            )}
-                          </td>
+                            joint={joint}
+                            method={method}
+                            disabledByLine={avail.disabled}
+                            isCollapsed={collapsedMethods[method]}
+                            canProcessNdt={canProcessNdt}
+                            mDraft={mDraft}
+                            autoNum={autoNum}
+                            inspectors={inspectors}
+                            detailedConclusion={detailedConc}
+                            onUpdateDraft={(patch) => updateMethodDraft(joint, method, patch)}
+                            onOpenCard={onOpenMethodCard}
+                            onPrintFormG={onPrintFormG}
+                            onPreviewDoc={onPreviewDoc}
+                          />
                         );
                       })}
 
-                      {/* Действие */}
                       <td className="py-2 px-3 text-right align-top border-b border-slate-100">
                         <button
                           type="button"
                           disabled={!canProcessNdt}
                           onClick={() => onCommitSingleJointConclusion(joint)}
-                          title={
-                            !canProcessNdt
-                              ? 'Для оформления заключения требуется роль дефектоскописта ЛНК'
-                              : undefined
-                          }
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 whitespace-nowrap ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 whitespace-nowrap ${
                             isCompleted && !row.isDirty
                               ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-900'
                               : 'bg-[#1e3799] hover:bg-[#15276e] text-white'
                           }`}
                         >
                           <Check className="w-3.5 h-3.5" />
-                          <span>
-                            {isCompleted && !row.isDirty ? 'Обновить' : 'Сохранить'}
-                          </span>
+                          <span>{isCompleted && !row.isDirty ? 'Обновить' : 'Сохранить'}</span>
                         </button>
                       </td>
                     </tr>

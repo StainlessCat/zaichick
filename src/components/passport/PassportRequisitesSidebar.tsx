@@ -14,6 +14,7 @@ import {
   mmToInchDiameter,
   suggestNextJointNumber,
 } from '../../utils/weldingLogic';
+import { SearchableRdSelect } from '../ui';
 
 export interface PassportRequisitesSidebarProps {
   mode: 'create' | 'edit';
@@ -335,18 +336,18 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
               Шифр РД
             </label>
             {currentFacility.rdCodes.length > 0 && facilities.length > 0 ? (
-              <select
+              <SearchableRdSelect
+                size="sm"
                 value={form.rdCode}
-                onChange={(e) => handleRdCodeChangeInCreate(e.target.value)}
-                aria-label="Шифр РД"
-                className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-[11px] font-mono"
-              >
-                {currentFacility.rdCodes.map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.code}
-                  </option>
-                ))}
-              </select>
+                onChange={handleRdCodeChangeInCreate}
+                options={currentFacility.rdCodes.map((r) => ({
+                  value: r.code,
+                  sublabel: r.title || undefined,
+                  badge: r.actualRevision || undefined,
+                }))}
+                ariaLabel="Шифр РД"
+                buttonClassName="rounded text-[11px]"
+              />
             ) : (
               <div className="px-2.5 py-1.5 bg-amber-50 border border-amber-300 rounded text-[11px] font-semibold text-amber-900">
                 Добавьте шифры РД в разделе СВОК

@@ -434,6 +434,7 @@ async def create_incoming_control_act(
         form_type=payload.form_type,
         inspection_type=payload.inspection_type.strip(),
         rd_code=payload.rd_code.strip() if payload.rd_code else None,
+        org_ministry=payload.org_ministry.strip() if payload.org_ministry else None,
         org_trust=payload.org_trust.strip() if payload.org_trust else None,
         org_smu=payload.org_smu.strip() if payload.org_smu else None,
         org_site=payload.org_site.strip() if payload.org_site else None,
@@ -443,6 +444,7 @@ async def create_incoming_control_act(
         construction_object=payload.construction_object.strip()
         if payload.construction_object
         else None,
+        pipeline_binding=payload.pipeline_binding.strip() if payload.pipeline_binding else None,
         supporting_docs=[d.model_dump(mode="json") for d in payload.supporting_docs],
         supplier_name=payload.supplier_name.strip() if payload.supplier_name else None,
         contract_or_waybill=payload.contract_or_waybill.strip() if payload.contract_or_waybill else None,
@@ -580,6 +582,8 @@ async def update_incoming_control_act(
         act.inspection_type = payload.inspection_type.strip()
     if "rd_code" in patch_data:
         act.rd_code = payload.rd_code.strip() if payload.rd_code else None
+    if "org_ministry" in patch_data:
+        act.org_ministry = payload.org_ministry.strip() if payload.org_ministry else None
     if "org_trust" in patch_data:
         act.org_trust = payload.org_trust.strip() if payload.org_trust else None
     if "org_smu" in patch_data:
@@ -593,6 +597,10 @@ async def update_incoming_control_act(
     if "construction_object" in patch_data:
         act.construction_object = (
             payload.construction_object.strip() if payload.construction_object else None
+        )
+    if "pipeline_binding" in patch_data:
+        act.pipeline_binding = (
+            payload.pipeline_binding.strip() if payload.pipeline_binding else None
         )
     if payload.supporting_docs is not None:
         act.supporting_docs = [d.model_dump(mode="json") for d in payload.supporting_docs]

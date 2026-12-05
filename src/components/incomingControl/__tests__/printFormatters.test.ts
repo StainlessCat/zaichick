@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+import type { CommissionMember, IncomingControlActItem } from '../../../types/incomingControl';
+import {
+  collectUniqueNtdList,
+  formatDateLongRu,
+  formatDateShortRu,
+  formatItemIdentParts,
+  mapCommissionToSp392Slots,
+  summarizeActQuantities,
+} from '../print/printFormatters';
+
+describe('printFormatters', () => {
+  it('always returns all 4 standard SP 392 signatory slots even when commission is empty', () => {
+    const slots = mapCommissionToSp392Slots([]);
+    expect(slots).toHaveLength(4);
+    expect(slots.map((s) => s.roleKey)).toEqual([
+      'subcontractor',
+      'contractor_sk',
+      'developer_sk',
+      'developer',
+    ]);
+    expect(slots.every((s) => s.member === null)).toBe(true);
+  });
+
+  it('maps explicit SP 392 roleLabel values strictly to matching slots and leaves unfilled slots null', () => {
+    const members: CommissionMember[] = [
+      {
+        roleLabel: 'СК застройщика / тех. заказчика',
+        organization: 'ООО «ТехНадзор»',
+        position: 'Инженер СК',
+        fullName: 'Петров П.П.',
+      },
+      {
+        roleLabel: 'Представитель субподрядчика',
+        organization: 'ООО «МонтажСтрой»',
+        position: 'Производитель работ',
+        fullName: 'Иванов И.И.',
+      },
+    ];
+
+    const slots = mapCommissionToSp392Slots(members);
+    expect(slots[0].member?.fullName).toBe('Иванов И.И.');
+    expect(slots[1].member).toBeNull();
+    expect(slots[2].member?.fullName).toBe('Петров П.П.');
+    expect(slots[3].member).toBeNull();
+  });
+
+  it('infers roles from position/organization when roleLabel is omitted', () => {
+    const members: CommissionMember[] = [
+      {
+        roleLabel: '',
+        organization: 'АО «Заказчик»',
+        position: 'Ведущий инженер строительного контроля заказчика',
+        fullName: 'Сидоров С.С.',
+      },
+      {
+        roleLabel: '',
+        organization: 'ООО «Генподрядчик»',
+        position: 'Инженер СК',
+        fullName: 'Кузнецов К.К.',
+      },
+    ];
+
+    const slots = mapCommissionToSp392Slots(members);
+    expect(slots[1].member?.fullName).toBe('Кузнецов К.К.');
+    expect(slots[2].member?.fullName).toBe('Сидоров С.С.');
+    expect(slots[0].member).toBeNull();
+    expect(slots[3].member).toBeNull();
+  });
+
+  it('formats long and short Russian dates cleanly', () => {
+    expect(formatDateLongRu('2026-12-05')).toBe('«05» декабря 2026 г.');
+    expect(formatDateLongRu('')).toBe('«___» ____________ 20__ г.');
+    expect(formatDateShortRu('2026-12-05')).toBe('05.12.2026');
+  });
+
+  it('aggregates quantities, unique NTDs, and identification strings without LRV codes', () => {
+    const items: IncomingControlActItem[] = [
+      {
+        id: '1',
+        lrvCode: 'Т-10',
+        rdCode: '123-ТХ',
+        productName: 'Труба 219×18',
+        quantity: 48,
+        unit: 'м',
+        secondaryQtyNote: '4 шт',
+        certificateNumber: '101',
+        manufacturingNtd: 'ГОСТ 8732-78',
+        manufacturingNtd2: 'ТУ 14-3Р-55-2001',
+        serialNumbers: ['01', '02'],
+        batchNumber: 'П-7',
+        heatNumber: '88412',
+        verdict: 'accepted',
+        sortOrder: 0,
+      },
+      {
+        id: '2',
+        lrvCode: 'Т-10',
+        rdCode: '123-ТХ',
+        productName: 'Труба 219×18',
+        quantity: 12,
+        unit: 'м',
+        certificateNumber: '102',
+        manufacturingNtd: 'ГОСТ 8732-78',
+        serialNumbers: [],
+        verdict: 'accepted',
+        sortOrder: 1,
+      },
+    ];
+
+    expect(summarizeActQuantities(items)).toBe('60 м (4 шт)');
+    expect(collectUniqueNtdList(items)).toBe('ГОСТ 8732-78; ТУ 14-3Р-55-2001; ГОСТ 8732-78');
+    expect(formatItemIdentParts(items[0])).toBe('Зав. № 01, 02; партия/пакет П-7; плавка 88412');
+    expect(formatItemIdentParts(items[1])).toBe('');
+  });
+});

@@ -132,7 +132,8 @@ export interface AppMainContentProps {
   onAcceptLabRequest: (
     requestId: string,
     defectoscopistName: string,
-    jointUpdates: Array<{ jointId: string; patch: Partial<WeldJoint> }>
+    jointUpdates: Array<{ jointId: string; patch: Partial<WeldJoint> }>,
+    metadata?: import('../../types/laboratory').LabRequestMetadata
   ) => Promise<boolean> | void;
   onSaveLabConclusions: (
     jointUpdates: Array<{ jointId: string; patch: Partial<WeldJoint> }>,

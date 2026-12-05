@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { usePersistentState } from '../../hooks/usePersistentState';
+import type { LabRequestMetadata } from '../../types/laboratory';
 import {
   FacilityObject,
   InspectorProfile,
   LabConclusionMethodKey,
   LabConclusionsMap,
-  NdtLabControlStage,
   NdtLabRequest,
   NdtLabRequestStatus,
   ProjectLineItem,
@@ -20,10 +20,8 @@ import {
   CANONICAL_LAB_METHODS,
   derivePrimaryNdtMethod,
   getRequestMethodsList,
-  resolveLineLabMethodAvailability,
-  calculateLaboratoryDeficitStatement,
-  isJointConclusionCompletedForRequest,
   NdtLineDeficitRow,
+  resolveLineLabMethodAvailability,
   suggestNextLabRequestNumber,
 } from '../../utils/laboratoryLogic';
 import {
@@ -34,6 +32,7 @@ import {
   RequestModalState,
 } from './types';
 import type { BatchPresetState } from './LabConclusionsTab';
+import { useLabWorkspaceFilters } from './hooks/useLabWorkspaceFilters';
 
 export interface UseLaboratoryWorkspaceParams {
   joints: WeldJoint[];
@@ -51,7 +50,8 @@ export interface UseLaboratoryWorkspaceParams {
   onAcceptLabRequest: (
     requestId: string,
     inspectorName: string,
-    jointUpdates: { jointId: string; patch: Partial<WeldJoint> }[]
+    jointUpdates: { jointId: string; patch: Partial<WeldJoint> }[],
+    metadata?: LabRequestMetadata
   ) => Promise<boolean> | boolean | void;
   onSaveLabConclusions: (
     jointUpdates: { jointId: string; patch: Partial<WeldJoint> }[],
@@ -108,7 +108,6 @@ export function useLaboratoryWorkspace({
   const [pendingDeleteRequest, setPendingDeleteRequest] =
     useState<NdtLabRequest | null>(null);
 
-  // Состояние модального конструктора новой заявки на НК от инженера ПТО
   const [requestModalState, setRequestModalState] = useState<RequestModalState>({
     isOpen: false,
     lineRow: null,
@@ -118,9 +117,9 @@ export function useLaboratoryWorkspace({
     requestedMethods: ['ВИК', 'РК'],
     ptoEngineerName: currentUser.fullName || 'Инженер ПТО',
     notes: '',
+    metadata: {},
   });
 
-  // Выбранный дефектоскопист по умолчанию
   const defaultInspectorName = useMemo(() => {
     const shortCurrent = formatInspectorShortName(currentUser.fullName);
     if (
@@ -151,7 +150,6 @@ export function useLaboratoryWorkspace({
     setSelectedInspectorForAccept(defaultInspectorName);
   }, [defaultInspectorName]);
 
-  // Уведомление об успешной операции внутри раздела Лаборатории
   const [statusBanner, setStatusBanner] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -164,20 +162,47 @@ export function useLaboratoryWorkspace({
     }, 6000);
   };
 
-  // Расчёт дефицитной ведомости по шифрам РД и линиям
-  const deficitStatement = useMemo(
-    () =>
-      calculateLaboratoryDeficitStatement(
-        joints,
-        lineList,
-        selectedObjectName,
-        selectedRdCode,
-        labRequests
-      ),
-    [joints, lineList, selectedObjectName, selectedRdCode, labRequests]
-  );
+  const [draftRows, setDraftRows] = useState<Record<string, LabJointDraftRow>>({});
+  const [selectedConclusionJointIds, setSelectedConclusionJointIds] = useState<string[]>([]);
 
-  // По умолчанию раскрываем все группы шифров РД
+  const [batchPreset, setBatchPreset] = useState<BatchPresetState>({
+    stage: 'Первичный ВИК и НК',
+    ndtMethod: 'РК',
+    selectedMethods: ['ВИК', 'РК'],
+    baseReportNumber: '',
+    autoIncrementNumber: true,
+    ndtDate: new Date().toISOString().slice(0, 10),
+    ndtResult: 'Годен',
+    inspectorName: defaultInspectorName,
+  });
+
+  const {
+    deficitStatement,
+    jointsById,
+    filteredRdGroups,
+    scopedRequests,
+    filteredRequests,
+    requestCounts,
+    activeRequestObj,
+    effectiveConclusionStage,
+    conclusionTargetJoints,
+    availableRdCodes,
+  } = useLabWorkspaceFilters({
+    joints,
+    lineList,
+    facilities,
+    selectedObjectName,
+    selectedRdCode,
+    labRequests,
+    searchQuery,
+    onlyDeficitLines,
+    requestStatusFilter,
+    activeRequestIdForConclusions,
+    conclusionLineFilter,
+    conclusionStateFilter,
+    batchStage: batchPreset.stage,
+  });
+
   useEffect(() => {
     setExpandedRdCodes((prev) => {
       const next = { ...prev };
@@ -188,118 +213,37 @@ export function useLaboratoryWorkspace({
       }
       return next;
     });
-  }, [deficitStatement.rdGroups]);
+  }, [deficitStatement.rdGroups, setExpandedRdCodes]);
 
-  const jointsById = useMemo(() => {
-    const m = new Map<string, WeldJoint>();
-    for (const j of joints) m.set(j.id, j);
-    return m;
-  }, [joints]);
+  useEffect(() => {
+    if (activeRequestObj) {
+      setBatchPreset((prev) => ({
+        ...prev,
+        stage: activeRequestObj.controlStage,
+        ndtMethod: activeRequestObj.requestedMethod,
+        selectedMethods: getRequestMethodsList(activeRequestObj),
+        inspectorName: activeRequestObj.acceptedBy || defaultInspectorName,
+      }));
+    }
+  }, [activeRequestObj, defaultInspectorName]);
 
-  // Отфильтрованные группы дефицитной ведомости с пересчётом итогов по видимым линиям
-  const filteredRdGroups = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return deficitStatement.rdGroups
-      .map((group) => {
-        const filteredLines = group.lines.filter((line) => {
-          if (onlyDeficitLines && !line.hasDeficit) return false;
-          if (!q) return true;
-          return (
-            line.rdCode.toLowerCase().includes(q) ||
-            line.lineNumber.toLowerCase().includes(q) ||
-            line.uniqueLineId.toLowerCase().includes(q) ||
-            line.contour.toLowerCase().includes(q) ||
-            line.lineName.toLowerCase().includes(q) ||
-            line.allWeldedJoints.some(
-              (j) =>
-                j.jointNumber.toLowerCase().includes(q) ||
-                buildJointLabMarking(j).marking.toLowerCase().includes(q)
-            )
-          );
-        });
-        return {
-          ...group,
-          lines: filteredLines,
-          totalLines: filteredLines.length,
-          deficitLinesCount: filteredLines.filter((l) => l.hasDeficit).length,
-          totalJoints: filteredLines.reduce((acc, l) => acc + l.totalJoints, 0),
-          weldedCount: filteredLines.reduce((acc, l) => acc + l.weldedCount, 0),
-          vikRequired: filteredLines.reduce((acc, l) => acc + l.vikRequired, 0),
-          vikCompleted: filteredLines.reduce((acc, l) => acc + l.vikCompleted, 0),
-          vikDeficit: filteredLines.reduce((acc, l) => acc + l.vikDeficit, 0),
-          rkRequired: filteredLines.reduce((acc, l) => acc + l.rkRequired, 0),
-          rkCompleted: filteredLines.reduce((acc, l) => acc + l.rkCompleted, 0),
-          rkDeficit: filteredLines.reduce((acc, l) => acc + l.rkDeficit, 0),
-          uzkRequired: filteredLines.reduce((acc, l) => acc + l.uzkRequired, 0),
-          uzkCompleted: filteredLines.reduce((acc, l) => acc + l.uzkCompleted, 0),
-          uzkDeficit: filteredLines.reduce((acc, l) => acc + l.uzkDeficit, 0),
-          pvkRequired: filteredLines.reduce((acc, l) => acc + l.pvkRequired, 0),
-          pvkCompleted: filteredLines.reduce((acc, l) => acc + l.pvkCompleted, 0),
-          pvkDeficit: filteredLines.reduce((acc, l) => acc + l.pvkDeficit, 0),
-          totalPhysicalDeficit: filteredLines.reduce(
-            (acc, l) => acc + l.totalPhysicalDeficit,
-            0
-          ),
-        };
-      })
-      .filter((g) => g.lines.length > 0);
-  }, [deficitStatement.rdGroups, onlyDeficitLines, searchQuery]);
-
-  // Заявки в пределах выбранного объекта и шифра РД
-  const scopedRequests = useMemo(
-    () =>
-      labRequests.filter((r) => {
-        if (selectedObjectName !== 'ALL' && r.objectName !== selectedObjectName) {
-          return false;
-        }
-        if (selectedRdCode !== 'ALL' && r.rdCode !== selectedRdCode) {
-          return false;
-        }
-        return true;
-      }),
-    [labRequests, selectedObjectName, selectedRdCode]
-  );
-
-  // Отфильтрованные заявки на НК
-  const filteredRequests = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return scopedRequests.filter((req) => {
-      if (requestStatusFilter !== 'ALL' && req.status !== requestStatusFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        req.requestNumber.toLowerCase().includes(q) ||
-        req.rdCode.toLowerCase().includes(q) ||
-        req.lineNumber.toLowerCase().includes(q) ||
-        req.uniqueLineId.toLowerCase().includes(q) ||
-        req.createdBy.toLowerCase().includes(q) ||
-        (req.acceptedBy || '').toLowerCase().includes(q) ||
-        req.jointIds.some((id) => {
-          const j = jointsById.get(id);
-          if (!j) return false;
-          if (j.jointNumber.toLowerCase().includes(q)) return true;
-          if (buildJointLabMarking(j).marking.toLowerCase().includes(q)) return true;
-          return Object.values(j.labConclusions || {}).some((c) =>
-            (c?.reportNumber || '').toLowerCase().includes(q)
-          );
-        })
-      );
+  useEffect(() => {
+    const visibleIds = new Set(conclusionTargetJoints.map((j) => j.id));
+    setSelectedConclusionJointIds((prev) => {
+      const next = prev.filter((id) => visibleIds.has(id));
+      return next.length === prev.length ? prev : next;
     });
-  }, [scopedRequests, requestStatusFilter, searchQuery, jointsById]);
+  }, [conclusionTargetJoints]);
 
-  // Счётчики заявок по статусам
-  const requestCounts = useMemo(
-    () => ({
-      total: scopedRequests.length,
-      submitted: scopedRequests.filter((r) => r.status === 'Подана ПТО').length,
-      inWork: scopedRequests.filter((r) => r.status === 'В работе ЛНК').length,
-      completed: scopedRequests.filter((r) => r.status === 'Выполнена').length,
-    }),
-    [scopedRequests]
-  );
+  useEffect(() => {
+    if (
+      activeRequestIdForConclusions !== 'ALL' &&
+      !scopedRequests.some((r) => r.id === activeRequestIdForConclusions)
+    ) {
+      setActiveRequestIdForConclusions('ALL');
+    }
+  }, [activeRequestIdForConclusions, scopedRequests, setActiveRequestIdForConclusions]);
 
-  // Открытие конструктора заявки от инженера ПТО по конкретной линии дефицитной ведомости
   const handleOpenCreateRequestModal = (lineRow?: NdtLineDeficitRow) => {
     const targetRow =
       lineRow ||
@@ -347,10 +291,12 @@ export function useLaboratoryWorkspace({
       requestedMethods: initialMethods,
       ptoEngineerName: currentUser.fullName?.trim() || 'Инженер ПТО',
       notes: `Контроль сваренных стыков линии ${targetRow.lineNumber} · РК ${targetRow.rkPlanPct}%, УЗК ${targetRow.uzkPlanPct}%, ПВК ${targetRow.pvkPlanPct}%`,
+      metadata: {
+        qualityLevel: targetRow.qualityLevel || 'А',
+      },
     });
   };
 
-  // Отправка заявки от инженера ПТО в Лабораторию НК
   const handleSubmitNewRequest = async () => {
     const {
       lineRow,
@@ -359,6 +305,7 @@ export function useLaboratoryWorkspace({
       requestedMethods,
       ptoEngineerName,
       notes,
+      metadata,
     } = requestModalState;
 
     if (!lineRow || selectedJointIds.length === 0) {
@@ -397,6 +344,7 @@ export function useLaboratoryWorkspace({
       jointIds: selectedJointIds,
       status: 'Подана ПТО',
       notes: notes.trim(),
+      metadata,
     };
 
     try {
@@ -422,8 +370,7 @@ export function useLaboratoryWorkspace({
     }
   };
 
-  // Приёмка заявки дефектоскопистом в работу
-  const handleAcceptRequestClick = async (req: NdtLabRequest) => {
+  const handleAcceptRequestClick = async (req: NdtLabRequest, readiness?: LabRequestMetadata) => {
     const inspector = selectedInspectorForAccept.trim() || defaultInspectorName;
     const updates: { jointId: string; patch: Partial<WeldJoint> }[] = [];
 
@@ -435,7 +382,7 @@ export function useLaboratoryWorkspace({
     }
 
     try {
-      const ok = await Promise.resolve(onAcceptLabRequest(req.id, inspector, updates));
+      const ok = await Promise.resolve(onAcceptLabRequest(req.id, inspector, updates, readiness));
       if (ok !== false) {
         showBanner(
           'success',
@@ -455,134 +402,12 @@ export function useLaboratoryWorkspace({
     }
   };
 
-  // Переход из заявки к оформлению заключений
   const handleOpenRequestInConclusions = (req: NdtLabRequest) => {
     setActiveRequestIdForConclusions(req.id);
     setConclusionLineFilter('ALL');
     setConclusionStateFilter('ALL');
     setActiveTab('conclusions');
   };
-
-  // Список стыков для вкладки «Ведомость контроля и оформление заключений»
-  const activeRequestObj = useMemo(
-    () =>
-      activeRequestIdForConclusions === 'ALL'
-        ? null
-        : scopedRequests.find((r) => r.id === activeRequestIdForConclusions) || null,
-    [activeRequestIdForConclusions, scopedRequests]
-  );
-
-  // Локальные черновики строк ведомости заключений
-  const [draftRows, setDraftRows] = useState<Record<string, LabJointDraftRow>>({});
-  const [selectedConclusionJointIds, setSelectedConclusionJointIds] = useState<string[]>([]);
-
-  // Пакетные параметры для быстрого заполнения выбранных стыков ведомости
-  const [batchPreset, setBatchPreset] = useState<BatchPresetState>({
-    stage: 'Первичный ВИК и НК',
-    ndtMethod: 'РК',
-    selectedMethods: ['ВИК', 'РК'],
-    baseReportNumber: '',
-    autoIncrementNumber: true,
-    ndtDate: new Date().toISOString().slice(0, 10),
-    ndtResult: 'Годен',
-    inspectorName: defaultInspectorName,
-  });
-
-  useEffect(() => {
-    if (activeRequestObj) {
-      setBatchPreset((prev) => ({
-        ...prev,
-        stage: activeRequestObj.controlStage,
-        ndtMethod: activeRequestObj.requestedMethod,
-        selectedMethods: getRequestMethodsList(activeRequestObj),
-        inspectorName: activeRequestObj.acceptedBy || defaultInspectorName,
-      }));
-    }
-  }, [activeRequestObj, defaultInspectorName]);
-
-  const effectiveConclusionStage: NdtLabControlStage =
-    activeRequestObj?.controlStage || batchPreset.stage;
-
-  const conclusionTargetJoints = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-
-    let baseList: WeldJoint[];
-    if (activeRequestObj) {
-      const idSet = new Set(activeRequestObj.jointIds);
-      baseList = joints.filter((j) => idSet.has(j.id));
-    } else {
-      baseList = joints.filter((j) => {
-        if (!j.weldingDate || !j.weldingDate.trim()) return false;
-        if (selectedObjectName !== 'ALL' && j.objectName !== selectedObjectName) {
-          return false;
-        }
-        if (selectedRdCode !== 'ALL' && j.rdCode !== selectedRdCode) {
-          return false;
-        }
-        if (
-          conclusionLineFilter !== 'ALL' &&
-          j.uniqueLineId !== conclusionLineFilter
-        ) {
-          return false;
-        }
-        return true;
-      });
-    }
-
-    const reqMethods = activeRequestObj ? getRequestMethodsList(activeRequestObj) : undefined;
-    return baseList.filter((j) => {
-      const isCompleted = isJointConclusionCompletedForRequest(
-        j,
-        effectiveConclusionStage,
-        reqMethods
-      );
-      if (conclusionStateFilter === 'PENDING' && isCompleted) return false;
-      if (conclusionStateFilter === 'COMPLETED' && !isCompleted) return false;
-      if (!q) return true;
-      const marking = buildJointLabMarking(j).marking.toLowerCase();
-      const hasConclusionMatch = Object.values(j.labConclusions || {}).some((c) =>
-        (c?.reportNumber || '').toLowerCase().includes(q)
-      );
-      return (
-        j.jointNumber.toLowerCase().includes(q) ||
-        j.lineNumber.toLowerCase().includes(q) ||
-        j.rdCode.toLowerCase().includes(q) ||
-        j.welderStamp.toLowerCase().includes(q) ||
-        marking.includes(q) ||
-        hasConclusionMatch ||
-        (j.ndtReportNumber || '').toLowerCase().includes(q) ||
-        (j.vikReportNumber || '').toLowerCase().includes(q)
-      );
-    });
-  }, [
-    activeRequestObj,
-    conclusionLineFilter,
-    conclusionStateFilter,
-    effectiveConclusionStage,
-    joints,
-    searchQuery,
-    selectedObjectName,
-    selectedRdCode,
-  ]);
-
-  // Автоматически очищаем из выделения стыки, скрытые текущими фильтрами
-  useEffect(() => {
-    const visibleIds = new Set(conclusionTargetJoints.map((j) => j.id));
-    setSelectedConclusionJointIds((prev) => {
-      const next = prev.filter((id) => visibleIds.has(id));
-      return next.length === prev.length ? prev : next;
-    });
-  }, [conclusionTargetJoints]);
-
-  // Сбрасываем выбранную заявку ведомости, если она вышла за пределы фильтра объекта / шифра РД
-  useEffect(() => {
-    if (
-      activeRequestIdForConclusions !== 'ALL' &&
-      !scopedRequests.some((r) => r.id === activeRequestIdForConclusions)
-    ) {
-      setActiveRequestIdForConclusions('ALL');
-    }
-  }, [activeRequestIdForConclusions, scopedRequests]);
 
   const getRowDraft = (joint: WeldJoint): LabJointDraftRow => {
     const existing = draftRows[joint.id];
@@ -598,19 +423,12 @@ export function useLaboratoryWorkspace({
     return created;
   };
 
-  const updateRowDraft = (
-    joint: WeldJoint,
-    patch: Partial<LabJointDraftRow>
-  ) => {
+  const updateRowDraft = (joint: WeldJoint, patch: Partial<LabJointDraftRow>) => {
     setDraftRows((prev) => {
       const current = prev[joint.id] || getRowDraft(joint);
       return {
         ...prev,
-        [joint.id]: {
-          ...current,
-          ...patch,
-          isDirty: true,
-        },
+        [joint.id]: { ...current, ...patch, isDirty: true },
       };
     });
   };
@@ -628,10 +446,7 @@ export function useLaboratoryWorkspace({
           ...current,
           methods: {
             ...current.methods,
-            [method]: {
-              ...current.methods[method],
-              ...patch,
-            },
+            [method]: { ...current.methods[method], ...patch },
           },
           isDirty: true,
         },
@@ -639,7 +454,6 @@ export function useLaboratoryWorkspace({
     });
   };
 
-  // Оформление раздельных заключений по одному стыку в ведомости
   const handleCommitSingleJointConclusion = (joint: WeldJoint) => {
     const row = getRowDraft(joint);
     const conclusionsPayload: LabConclusionsMap = {};
@@ -681,21 +495,14 @@ export function useLaboratoryWorkspace({
             `Заключения по стыку № ${joint.jointNumber} сохранены и синхронизированы.`
           );
         } else {
-          showBanner(
-            'error',
-            `Сервер отклонил сохранение заключений по стыку № ${joint.jointNumber}.`
-          );
+          showBanner('error', `Сервер отклонил сохранение заключений по стыку № ${joint.jointNumber}.`);
         }
       })
       .catch(() => {
-        showBanner(
-          'error',
-          `Сетевая ошибка при отправке заключений по стыку № ${joint.jointNumber}.`
-        );
+        showBanner('error', `Сетевая ошибка при отправке заключений по стыку № ${joint.jointNumber}.`);
       });
   };
 
-  // Пакетное применение заключений с автонумерацией Метод-Маркировка (только для явно выбранных стыков)
   const handleApplyBatchConclusions = () => {
     if (selectedConclusionJointIds.length === 0) {
       showBanner('error', 'Отметьте в таблице стыки, для которых нужно заполнить заключения.');
@@ -774,31 +581,21 @@ export function useLaboratoryWorkspace({
             `Оформлено ${updates.length} заключений ЛНК · ${methodsLabel} — «${batchPreset.ndtResult}».`
           );
         } else {
-          showBanner(
-            'error',
-            'Сервер отклонил сохранение пакета заключений.'
-          );
+          showBanner('error', 'Сервер отклонил сохранение пакета заключений.');
         }
       })
       .catch(() => {
-        showBanner(
-          'error',
-          'Сетевая ошибка при передаче пакета заключений на сервер.'
-        );
+        showBanner('error', 'Сетевая ошибка при передаче пакета заключений на сервер.');
       });
   };
 
-  // Сохранение всех строк, отредактированных вручную в таблице ведомости
   const dirtyJointsCount = useMemo(
-    () =>
-      conclusionTargetJoints.filter((j) => draftRows[j.id]?.isDirty).length,
+    () => conclusionTargetJoints.filter((j) => draftRows[j.id]?.isDirty).length,
     [conclusionTargetJoints, draftRows]
   );
 
   const handleSaveAllDirtyRows = () => {
-    const dirtyJoints = conclusionTargetJoints.filter(
-      (j) => draftRows[j.id]?.isDirty
-    );
+    const dirtyJoints = conclusionTargetJoints.filter((j) => draftRows[j.id]?.isDirty);
     if (dirtyJoints.length === 0) return;
 
     const updates: { jointId: string; patch: Partial<WeldJoint> }[] = [];
@@ -840,37 +637,13 @@ export function useLaboratoryWorkspace({
             `Сохранено ${updates.length} заключений в ведомости Лаборатории НК. Результаты синхронизированы со всеми разделами.`
           );
         } else {
-          showBanner(
-            'error',
-            'Сервер отклонил сохранение отредактированных строк ведомости. Проверьте соединение.'
-          );
+          showBanner('error', 'Сервер отклонил сохранение отредактированных строк ведомости.');
         }
       })
       .catch(() => {
-        showBanner(
-          'error',
-          'Сетевая ошибка при отправке отредактированных строк на сервер.'
-        );
+        showBanner('error', 'Сетевая ошибка при отправке отредактированных строк на сервер.');
       });
   };
-
-  const currentFacility = facilities.find((f) => f.name === selectedObjectName);
-  const availableRdCodes = useMemo(() => {
-    if (selectedObjectName !== 'ALL' && currentFacility) {
-      return currentFacility.rdCodes;
-    }
-    const seen = new Set<string>();
-    const list: { code: string; title: string; contours: string[] }[] = [];
-    for (const fac of facilities) {
-      for (const rd of fac.rdCodes) {
-        if (!seen.has(rd.code)) {
-          seen.add(rd.code);
-          list.push(rd);
-        }
-      }
-    }
-    return list;
-  }, [currentFacility, facilities, selectedObjectName]);
 
   const hasActiveFilters = Boolean(
     searchQuery.trim() ||
@@ -908,7 +681,6 @@ export function useLaboratoryWorkspace({
         showBanner('error', `Сетевая ошибка при удалении заявки № ${req.requestNumber}.`);
       });
   };
-
 
   return {
     activeTab,

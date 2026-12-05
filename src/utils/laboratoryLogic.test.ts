@@ -4,15 +4,21 @@ import {
   buildLabConclusionPatch,
   buildMultiMethodLabConclusionPatch,
   calculateLaboratoryDeficitStatement,
+  buildJournalD2Rows,
   derivePrimaryNdtMethod,
+  evaluateColdWeatherNdtRule,
+  evaluateJointSiteNdtProfile,
+  findMatchingLabDocs,
   getActiveLabRequestForJoint,
   getJointLabRequestStatus,
   getRequestMethodsList,
   isJointConclusionCompletedForRequest,
   isJointInWorkByMethod,
   isJointPassedByMethod,
+  matchesPhysicalMethod,
   resolveLineLabMethodAvailability,
 } from './laboratoryLogic';
+import type { LabDetailedConclusion, LabDocumentMeta } from '../types/laboratory';
 import { createDraftFromJoint } from '../components/laboratory/types';
 import type { NdtLabRequest, ProjectLineItem, WeldJoint } from '../types/welding';
 import { INITIAL_JOINTS } from '../data/seedData';
@@ -471,5 +477,160 @@ describe('Laboratory Logic — Stage 3 Enhancements', () => {
     // Первичная запись ВИК не стёрта при сохранении только РК после ремонта
     expect(repairBuilt.patch.labConclusions?.['ВИК']?.reportNumber).toBe('ВИК-050');
     expect(repairBuilt.patch.labConclusions?.['РК']?.stage).toBe('repair');
+  });
+});
+
+describe('Laboratory Site NTD Rules, Docs Matching, Journal D.2 & МПК Separation', () => {
+  it('evaluateColdWeatherNdtRule enforces 48h and 72h hold when ambient temp <= -30 °C', () => {
+    const warmJoint = makeTestJoint('j-warm', '010', { ambientTemp: '-18 °C', weldingDate: '2026-11-10' });
+    const warmEval = evaluateColdWeatherNdtRule(warmJoint, '2026-11-10');
+    expect(warmEval.isColdWeather).toBe(false);
+    expect(warmEval.holdSatisfied).toBe(true);
+
+    const coldStandard = makeTestJoint('j-cold-std', '020', {
+      ambientTemp: '-32 °C',
+      weldingDate: '2026-11-10',
+      elem1Material: '09Г2С',
+      elem2Material: '09Г2С',
+    });
+    expect(evaluateColdWeatherNdtRule(coldStandard, '2026-11-11').holdSatisfied).toBe(false);
+    expect(evaluateColdWeatherNdtRule(coldStandard, '2026-11-11').minHoldHours).toBe(48);
+    expect(evaluateColdWeatherNdtRule(coldStandard, '2026-11-12').holdSatisfied).toBe(true);
+
+    const coldK60 = makeTestJoint('j-cold-k60', '030', {
+      ambientTemp: '-35 °C',
+      weldingDate: '2026-11-10',
+      elem1Material: 'К60',
+      elem2Material: 'К60',
+    });
+    expect(evaluateColdWeatherNdtRule(coldK60, '2026-11-12').holdSatisfied).toBe(false);
+    expect(evaluateColdWeatherNdtRule(coldK60, '2026-11-12').minHoldHours).toBe(72);
+    expect(evaluateColdWeatherNdtRule(coldK60, '2026-11-13').holdSatisfied).toBe(true);
+  });
+
+  it('evaluateJointSiteNdtProfile detects branch joints, Dn >= 1000 3h start, prior VIK, and re-repair prohibition', () => {
+    const branchJoint = makeTestJoint('j-br', '011', {
+      diameterMm: 1020,
+      wallThickness: 12,
+      jointKind: 'Угловое',
+      elem1Name: 'Врезка',
+      repairCount: 1,
+      ndtResult: 'Ремонт',
+      vikResult: 'Не проводился',
+    });
+
+    const profile = evaluateJointSiteNdtProfile(branchJoint, makeTestLine(), '2026-11-15');
+    expect(profile.isDirectBranch).toBe(true);
+    expect(profile.recommendedZeroMark).toBe('3h');
+    expect(profile.reRepairProhibited).toBe(true);
+    expect(profile.hasPriorVikPassed).toBe(false);
+    expect(profile.warnings.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('findMatchingLabDocs ranks exact number + method + date highest', () => {
+    const docs: LabDocumentMeta[] = [
+      {
+        id: 'd1',
+        facilityId: 'f1',
+        scope: 'LIBRARY',
+        docType: 'CONCLUSION_SCAN',
+        docNumber: 'РК-010/26',
+        docDate: '2026-11-15',
+        method: 'РК',
+        originalFilename: 'rk-010.pdf',
+        mimeType: 'application/pdf',
+        fileSizeBytes: 1024,
+        sha256Hash: 'a',
+        linkedConclusionsCount: 0,
+      },
+      {
+        id: 'd2',
+        facilityId: 'f1',
+        scope: 'LIBRARY',
+        docType: 'CONCLUSION_SCAN',
+        docNumber: 'РК-010',
+        docDate: '2026-11-14',
+        method: 'УЗК',
+        originalFilename: 'rk-010-partial.pdf',
+        mimeType: 'application/pdf',
+        fileSizeBytes: 1024,
+        sha256Hash: 'b',
+        linkedConclusionsCount: 0,
+      },
+    ];
+
+    const matches = findMatchingLabDocs(docs, {
+      docNumber: 'рк-010/26',
+      docDate: '2026-11-15',
+      method: 'РК',
+      docType: 'CONCLUSION_SCAN',
+    });
+    expect(matches).toHaveLength(2);
+    expect(matches[0].doc.id).toBe('d1');
+    expect(matches[0].exactNumberMatch).toBe(true);
+    expect(matches[0].score).toBe(140);
+  });
+
+  it('buildJournalD2Rows formats 21-column entries and filters by RD and method', () => {
+    const j = makeTestJoint('j-1', '010');
+    const conc: LabDetailedConclusion = {
+      id: 'c1',
+      facilityId: 'f1',
+      jointId: 'j-1',
+      method: 'МПК',
+      stage: 'primary',
+      repairSeq: 0,
+      reportNumber: 'МПК-010',
+      reportDate: '2026-11-15',
+      result: 'Годен',
+      isDno: false,
+      qualityLevel: 'В',
+      controlVolumePct: 100,
+      otkCode: 'ОТК-МПК-1',
+      conductedByName: 'Петров П.П.',
+      conductedByLevel: 'II',
+      conductedByCert: '1234',
+      issuedByName: 'Иванов И.И.',
+      issuedByLevel: 'III',
+      issuedByCert: '5678',
+      equipmentSnapshot: { magnetizerSpec: 'МД-6' },
+      methodParams: {},
+      defects: [],
+      sketchData: { zeroMarkMode: '12h', flowDirection: 'right', perimeterMm: 688, markers: [], photoDocIds: [] },
+      recordStatus: 'DRAFT',
+      version: 1,
+      documents: [],
+      docLinks: [{ id: 'l1', documentId: 'doc-1', role: 'SIGNED_SCAN', sortOrder: 0 }],
+    };
+
+    const rows = buildJournalD2Rows({
+      conclusions: [conc],
+      joints: [j],
+      lineList: [makeTestLine()],
+      rdCodeFilter: 'РД-01',
+      methodFilter: 'МПК',
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].seqNo).toBe(1);
+    expect(rows[0].jointNumber).toBe('010');
+    expect(rows[0].method).toBe('МПК');
+    expect(rows[0].hasSignedScan).toBe(true);
+
+    expect(
+      buildJournalD2Rows({
+        conclusions: [conc],
+        joints: [j],
+        lineList: [makeTestLine()],
+        methodFilter: 'ПВК',
+      })
+    ).toHaveLength(0);
+  });
+
+  it('cleanly separates МПК from ПВК while honoring legacy МК mapping', () => {
+    expect(matchesPhysicalMethod('МПК', 'МПК')).toBe(true);
+    expect(matchesPhysicalMethod('МК', 'МПК')).toBe(true);
+    expect(matchesPhysicalMethod('ПВК', 'МПК')).toBe(false);
+    expect(matchesPhysicalMethod('МПК', 'ПВК')).toBe(false);
+    expect(matchesPhysicalMethod('ПВК', 'ПВК')).toBe(true);
   });
 });

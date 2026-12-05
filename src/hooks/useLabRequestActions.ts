@@ -6,6 +6,7 @@ import type {
   UserAccount,
   WeldJoint,
 } from '../types/welding';
+import type { LabRequestMetadata } from '../types/laboratory';
 import {
   getRequestMethodsList,
   isJointConclusionCompletedForRequest,
@@ -79,7 +80,7 @@ export function useLabRequestActions({
           `${newReq.jointIds.length} ст.`,
           'Заявка на НК',
           '—',
-          `${fresh.requestNumber} (${fresh.requestedMethod}, ${fresh.controlStage}) — ${fresh.createdBy}`,
+          `${fresh.requestNumber} · ${fresh.requestedMethod} · ${fresh.controlStage} — ${fresh.createdBy}`,
           fresh.jointIds[0] || 'lab-req',
           'bulk_edit'
         );
@@ -109,7 +110,8 @@ export function useLabRequestActions({
     async (
       requestId: string,
       defectoscopistName: string,
-      jointUpdates: Array<{ jointId: string; patch: Partial<WeldJoint> }>
+      jointUpdates: Array<{ jointId: string; patch: Partial<WeldJoint> }>,
+      metadata?: LabRequestMetadata
     ): Promise<boolean> => {
       if (!isAuthenticated) {
         const msg =
@@ -119,6 +121,10 @@ export function useLabRequestActions({
       }
       const targetReq = labRequests.find((r) => r.id === requestId);
       const acceptedAtIso = new Date().toISOString();
+      const mergedMetadata =
+        metadata || targetReq?.metadata
+          ? { ...(targetReq?.metadata || {}), ...(metadata || {}) }
+          : undefined;
 
       try {
         const fresh = await zaychickApi.updateLabRequest(
@@ -127,6 +133,7 @@ export function useLabRequestActions({
             status: 'В работе ЛНК',
             acceptedBy: defectoscopistName,
             acceptedAt: acceptedAtIso,
+            ...(mergedMetadata ? { metadata: mergedMetadata } : {}),
           },
           targetReq?.version
         );

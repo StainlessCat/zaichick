@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
+import type { LabDetailedConclusion, LabDocumentMeta, LabRequestMetadata } from '../types/laboratory';
 import {
   FacilityObject,
   InspectorProfile,
+  LabConclusionMethodKey,
   NdtLabRequest,
   ProjectLineItem,
   UserAccount,
@@ -12,14 +14,23 @@ import { RolePermissions } from '../utils/rbac';
 import { exportLaboratoryFilteredToXlsx } from '../utils/excelUtils';
 import {
   LabCodeReferenceModal,
+  LabConclusionDrawer,
+  LabConclusionPrintModal,
   LabConclusionsTab,
   LabDeficitTab,
+  LabDocPreviewModal,
   LabHeader,
   LabJointDraftRow,
+  LabJournalTab,
+  LabLibraryTab,
   LaboratorySubTab,
   LabRequestModal,
   LabRequestsTab,
+  LabResourcesTab,
+  useLabConclusionsState,
+  useLabDocumentsState,
   useLaboratoryWorkspace,
+  useLabResourcesState,
 } from './laboratory';
 import { useAuth, useAppContext } from '../context';
 
@@ -41,7 +52,8 @@ interface LaboratoryViewProps {
   onAcceptLabRequest: (
     requestId: string,
     inspectorName: string,
-    jointUpdates: { jointId: string; patch: Partial<WeldJoint> }[]
+    jointUpdates: { jointId: string; patch: Partial<WeldJoint> }[],
+    metadata?: LabRequestMetadata
   ) => Promise<boolean> | boolean | void;
   onSaveLabConclusions: (
     jointUpdates: { jointId: string; patch: Partial<WeldJoint> }[],
@@ -74,6 +86,17 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
     onDeleteLabRequest,
     onOpenJointPassport,
   } = props;
+
+  const activeFacility = useMemo(
+    () =>
+      (selectedObjectName !== 'ALL'
+        ? facilities.find((f) => f.name === selectedObjectName)
+        : facilities[0]) || facilities[0],
+    [facilities, selectedObjectName]
+  );
+  const activeFacilityId = activeFacility?.id || 'default-facility';
+  const activeFacilityName =
+    selectedObjectName !== 'ALL' ? selectedObjectName : activeFacility?.name || '';
 
   const {
     activeTab,
@@ -149,9 +172,99 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
     onDeleteLabRequest,
   });
 
+  // Состояние полного цикла ЛНК: ресурсы, библиотека документов, карточки заключений
+  const {
+    profile,
+    personnel,
+    equipment,
+    otkCards,
+    resourcesAlertCount,
+    reloadResources,
+    saveProfile,
+    savePersonnelMember,
+    removePersonnelMember,
+    saveEquipmentItem,
+    removeEquipmentItem,
+    saveOtkCard,
+    removeOtkCard,
+  } = useLabResourcesState({
+    facilityId: activeFacilityId,
+    facilityName: activeFacilityName,
+    isAuthenticated: auth.isAuthenticated,
+  });
+
+  const {
+    documents: libraryDocs,
+    loadingDocs,
+    reloadDocuments,
+    uploadDocument,
+    deleteDocument,
+  } = useLabDocumentsState({
+    facilityId: activeFacilityId,
+    isAuthenticated: auth.isAuthenticated,
+  });
+
+  const {
+    conclusions: detailedConclusions,
+    reloadConclusions,
+    saveConclusion: saveDetailedConclusion,
+    findConclusionForJointMethod,
+  } = useLabConclusionsState({
+    facilityId: activeFacilityId,
+    isAuthenticated: auth.isAuthenticated,
+    joints,
+    onSaveLabConclusions,
+  });
+
+  // Живая синхронизация новых разделов ЛНК по SSE-событиям
+  useEffect(() => {
+    const onLabSync = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ entityType?: string }>).detail;
+      if (!detail?.entityType) return;
+      if (detail.entityType === 'lab_resource') void reloadResources();
+      if (detail.entityType === 'lab_document') void reloadDocuments();
+      if (detail.entityType === 'lab_conclusion') void reloadConclusions();
+    };
+    window.addEventListener('zaychick:lab-sync', onLabSync);
+    return () => window.removeEventListener('zaychick:lab-sync', onLabSync);
+  }, [reloadConclusions, reloadDocuments, reloadResources]);
+
+  const [drawerState, setDrawerState] = useState<{
+    isOpen: boolean;
+    joint: WeldJoint | null;
+    method: LabConclusionMethodKey;
+  }>({ isOpen: false, joint: null, method: 'РК' });
+
+  const [printState, setPrintState] = useState<{
+    conclusion: LabDetailedConclusion | null;
+    joint: WeldJoint | null;
+  }>({ conclusion: null, joint: null });
+
+  const [previewDoc, setPreviewDoc] = useState<LabDocumentMeta | null>(null);
+
+  const activeDrawerLineItem = useMemo(() => {
+    if (!drawerState.joint) return null;
+    return lineList.find((l) => l.uniqueLineId === drawerState.joint?.uniqueLineId) || null;
+  }, [drawerState.joint, lineList]);
+
+  const activePrintLineItem = useMemo(() => {
+    if (!printState.joint) return null;
+    return lineList.find((l) => l.uniqueLineId === printState.joint?.uniqueLineId) || null;
+  }, [lineList, printState.joint]);
+
+  const activeDrawerConclusion = useMemo(() => {
+    if (!drawerState.joint) return null;
+    const stage: 'primary' | 'repair' | 'duplicate' =
+      (drawerState.joint.repairCount ?? 0) > 0 ? 'repair' : 'primary';
+    return (
+      findConclusionForJointMethod(drawerState.joint.id, drawerState.method, stage) ||
+      findConclusionForJointMethod(drawerState.joint.id, drawerState.method, 'primary') ||
+      null
+    );
+  }, [drawerState.joint, drawerState.method, findConclusionForJointMethod]);
+
   return (
     <div className="space-y-4">
-      {/* Шапка раздела и сводная статистика */}
       <LabHeader
         selectedRdCode={selectedRdCode}
         onSelectRdCode={onSelectRdCode}
@@ -191,6 +304,9 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
         onlyDeficitLines={onlyDeficitLines}
         setOnlyDeficitLines={setOnlyDeficitLines}
         conclusionsCount={conclusionTargetJoints.length}
+        journalCount={detailedConclusions.length}
+        libraryCount={libraryDocs.length}
+        resourcesAlertCount={resourcesAlertCount}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
         statusBanner={statusBanner}
@@ -199,7 +315,6 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
         onResetAllFilters={handleResetAllFilters}
       />
 
-      {/* Вкладка 1: Дефицитная ведомость */}
       {activeTab === 'deficit' && (
         <LabDeficitTab
           filteredRdGroups={filteredRdGroups}
@@ -212,7 +327,6 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
         />
       )}
 
-      {/* Вкладка 2: Реестр заявок от инженера ПТО */}
       {activeTab === 'requests' && (
         <LabRequestsTab
           filteredRequests={filteredRequests}
@@ -241,7 +355,6 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
         />
       )}
 
-      {/* Вкладка 3: Оформление и выдача заключений НК */}
       {activeTab === 'conclusions' && (
         <LabConclusionsTab
           activeRequestIdForConclusions={activeRequestIdForConclusions}
@@ -268,10 +381,105 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
           inspectors={inspectors}
           joints={joints}
           canProcessNdt={canProcessNdt}
+          detailedConclusions={detailedConclusions}
+          onOpenMethodCard={(joint, method) => setDrawerState({ isOpen: true, joint, method })}
+          onPrintFormG={(conclusion, joint) => setPrintState({ conclusion, joint })}
+          onPreviewDoc={(doc) => setPreviewDoc(doc)}
         />
       )}
 
-      {/* Модальное окно создания заявки от ПТО */}
+      {activeTab === 'journal' && (
+        <LabJournalTab
+          facilityId={activeFacilityId}
+          facilityName={activeFacilityName}
+          conclusions={detailedConclusions}
+          joints={joints}
+          lineList={lineList}
+          profile={profile}
+          selectedRdCode={selectedRdCode}
+          libraryDocs={libraryDocs}
+          canEdit={canProcessNdt}
+          onOpenConclusion={(jointId, method) => {
+            const j = jointsById.get(jointId);
+            if (j) setDrawerState({ isOpen: true, joint: j, method });
+          }}
+          onUploadDoc={uploadDocument}
+          onPreviewDoc={(doc) => setPreviewDoc(doc)}
+        />
+      )}
+
+      {activeTab === 'library' && (
+        <LabLibraryTab
+          facilityId={activeFacilityId}
+          documents={libraryDocs}
+          loadingDocs={loadingDocs}
+          availableRdCodes={availableRdCodes}
+          canEdit={canProcessNdt || canCreateRequest}
+          onUploadDocument={uploadDocument}
+          onDeleteDocument={deleteDocument}
+          onBanner={showBanner}
+        />
+      )}
+
+      {activeTab === 'resources' && (
+        <LabResourcesTab
+          facilityId={activeFacilityId}
+          profile={profile}
+          personnel={personnel}
+          equipment={equipment}
+          otkCards={otkCards}
+          canEdit={canProcessNdt || userPermissions.category === 'admin'}
+          onSaveProfile={saveProfile}
+          onSavePersonnel={savePersonnelMember}
+          onDeletePersonnel={removePersonnelMember}
+          onSaveEquipment={saveEquipmentItem}
+          onDeleteEquipment={removeEquipmentItem}
+          onSaveOtkCard={saveOtkCard}
+          onDeleteOtkCard={removeOtkCard}
+          onBanner={showBanner}
+        />
+      )}
+
+      <LabConclusionDrawer
+        isOpen={drawerState.isOpen}
+        facilityId={activeFacilityId}
+        joint={drawerState.joint}
+        lineItem={activeDrawerLineItem}
+        method={drawerState.method}
+        existingConclusion={activeDrawerConclusion}
+        requestId={
+          activeRequestIdForConclusions !== 'ALL' ? activeRequestIdForConclusions : null
+        }
+        personnel={personnel}
+        inspectors={inspectors}
+        equipment={equipment}
+        otkCards={otkCards}
+        libraryDocs={libraryDocs}
+        canEdit={canProcessNdt}
+        onSaveConclusion={saveDetailedConclusion}
+        onUploadDoc={uploadDocument}
+        onPreviewDoc={(doc) => setPreviewDoc(doc)}
+        onOpenPrintFormG={(conc) => {
+          if (drawerState.joint) setPrintState({ conclusion: conc, joint: drawerState.joint });
+        }}
+        onClose={() => setDrawerState((p) => ({ ...p, isOpen: false }))}
+      />
+
+      <LabConclusionPrintModal
+        conclusion={printState.conclusion}
+        joint={printState.joint}
+        lineItem={activePrintLineItem}
+        profile={profile}
+        onClose={() => setPrintState({ conclusion: null, joint: null })}
+      />
+
+      <LabDocPreviewModal
+        isOpen={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        documents={previewDoc ? [previewDoc] : libraryDocs}
+        initialDocId={previewDoc?.id}
+      />
+
       <LabRequestModal
         isOpen={requestModalState.isOpen}
         requestModalState={requestModalState}
@@ -283,13 +491,11 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
         onClose={() => setRequestModalState((prev) => ({ ...prev, isOpen: false }))}
       />
 
-      {/* Справочник кодов маркировки */}
       <LabCodeReferenceModal
         isOpen={isCodeRefOpen}
         onClose={() => setIsCodeRefOpen(false)}
       />
 
-      {/* Встроенное подтверждение удаления заявки в ЛНК */}
       {pendingDeleteRequest && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]"

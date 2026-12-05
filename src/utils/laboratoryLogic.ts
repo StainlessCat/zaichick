@@ -5,6 +5,7 @@ export {
   type NdtDeficitStatementResult,
   type LabConclusionFormInput,
   derivePrimaryNdtMethod,
+  matchesPhysicalMethod,
   isJointPassedByMethod,
   isJointInWorkByMethod,
   getActiveLabRequestForJoint,
@@ -13,3 +14,4 @@ export {
 
 export * from './laboratory/labConclusions';
 export * from './laboratory/labRequests';
+export * from './laboratory/labNtdRules';

@@ -47,6 +47,7 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Per-facility prefilled act header defaults state
+  const [orgMinistry, setOrgMinistry] = useState(headerDefaults.orgMinistry);
   const [orgTrust, setOrgTrust] = useState(headerDefaults.orgTrust);
   const [orgSmu, setOrgSmu] = useState(headerDefaults.orgSmu);
   const [orgSite, setOrgSite] = useState(headerDefaults.orgSite);
@@ -56,15 +57,18 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
   const [constructionObject, setConstructionObject] = useState(
     headerDefaults.constructionObject || activeFacility?.name || ''
   );
+  const [pipelineBinding, setPipelineBinding] = useState(headerDefaults.pipelineBinding);
   const [savingDefaults, setSavingDefaults] = useState(false);
   const [defaultsSaved, setDefaultsSaved] = useState(false);
 
   useEffect(() => {
+    setOrgMinistry(headerDefaults.orgMinistry);
     setOrgTrust(headerDefaults.orgTrust);
     setOrgSmu(headerDefaults.orgSmu);
     setOrgSite(headerDefaults.orgSite);
     setConstructionProject(headerDefaults.constructionProject);
     setConstructionObject(headerDefaults.constructionObject || activeFacility?.name || '');
+    setPipelineBinding(headerDefaults.pipelineBinding);
   }, [activeFacility?.name, headerDefaults]);
 
   const resetPersonForm = () => {
@@ -118,11 +122,13 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
     setDefaultsSaved(false);
     try {
       await onSaveHeaderDefaults(activeFacility.id, {
+        orgMinistry: orgMinistry.trim(),
         orgTrust: orgTrust.trim(),
         orgSmu: orgSmu.trim(),
         orgSite: orgSite.trim(),
         constructionProject: constructionProject.trim(),
         constructionObject: constructionObject.trim(),
+        pipelineBinding: pipelineBinding.trim(),
       });
       setDefaultsSaved(true);
       window.setTimeout(() => setDefaultsSaved(false), 2500);
@@ -161,7 +167,20 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              Министерство
+            </label>
+            <input
+              type="text"
+              value={orgMinistry}
+              onChange={(e) => setOrgMinistry(e.target.value)}
+              disabled={!canWrite}
+              placeholder="Ведомство или министерство"
+              className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-800 disabled:bg-slate-50"
+            />
+          </div>
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
               Объединение, трест
@@ -203,7 +222,7 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
               Строительство
@@ -227,6 +246,19 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
               onChange={(e) => setConstructionObject(e.target.value)}
               disabled={!canWrite}
               placeholder="Наименование объекта строительства"
+              className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-800 disabled:bg-slate-50"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">
+              Привязка, км / ПК
+            </label>
+            <input
+              type="text"
+              value={pipelineBinding}
+              onChange={(e) => setPipelineBinding(e.target.value)}
+              disabled={!canWrite}
+              placeholder="Участок трубопровода, км / ПК"
               className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-800 disabled:bg-slate-50"
             />
           </div>

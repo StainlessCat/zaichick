@@ -30,6 +30,15 @@ from app.models.incoming_control import (
     IncomingControlResponsiblePerson,
 )
 from app.models.joint import WeldJoint
+from app.models.lab_cycle import (
+    LabConclusionDocLinkModel,
+    LabConclusionModel,
+    LabDocumentModel,
+    LabEquipmentItemModel,
+    LabOtkCardModel,
+    LabPersonnelModel,
+    LabProfileModel,
+)
 from app.models.rate_limit import LoginRateLimit
 from app.models.lab_request import NdtLabRequestModel
 from app.models.line import ProjectLine
@@ -71,6 +80,13 @@ __all__ = [
     "Inspector",
     "JointKindEnum",
     "JointTypeEnum",
+    "LabConclusionDocLinkModel",
+    "LabConclusionModel",
+    "LabDocumentModel",
+    "LabEquipmentItemModel",
+    "LabOtkCardModel",
+    "LabPersonnelModel",
+    "LabProfileModel",
     "LoginRateLimit",
     "LrvElementCategoryEnum",
     "LrvItem",

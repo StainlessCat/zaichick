@@ -23,7 +23,10 @@ from app.api.routes.incoming_control import router as incoming_control_router
 from app.api.routes.incoming_control_catalog import router as incoming_control_catalog_router
 from app.api.routes.incoming_control_docs import router as incoming_control_docs_router
 from app.api.routes.joints import router as joints_router
+from app.api.routes.lab_conclusions import router as lab_conclusions_router
+from app.api.routes.lab_documents import router as lab_documents_router
 from app.api.routes.lab_requests import router as lab_requests_router
+from app.api.routes.lab_resources import router as lab_resources_router
 from app.api.routes.lines import router as lines_router
 from app.api.routes.lrv import router as lrv_router
 from app.api.routes.naks import router as naks_router
@@ -144,6 +147,9 @@ app.include_router(joints_router)
 app.include_router(test_circuits_router)
 app.include_router(executive_docs_router)
 app.include_router(lab_requests_router)
+app.include_router(lab_resources_router)
+app.include_router(lab_documents_router)
+app.include_router(lab_conclusions_router)
 app.include_router(welding_journals_router)
 app.include_router(reports_router)
 app.include_router(templates_router)

@@ -20,6 +20,7 @@ import {
   detectLrvColumnPreset,
 } from './lrvColumns';
 import { useUiStyle } from '../../hooks/useUiStyle';
+import { SearchableRdSelect } from '../ui';
 
 export type LrvStatusFilter =
   | 'all'
@@ -286,19 +287,19 @@ export const LrvToolbar: React.FC<LrvToolbarProps> = ({
             )}
           </div>
 
-          <select
-            aria-label="Фильтр по шифру РД"
+          <SearchableRdSelect
+            size="sm"
             value={rdFilter}
-            onChange={(e) => onRdFilterChange(e.target.value)}
-            className="px-3 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white text-slate-800 max-w-[300px] truncate focus:border-[#1e3799] focus:ring-2 focus:ring-[#1e3799]/20 outline-none"
-          >
-            <option value="ALL">Все шифры РД</option>
-            {allRds.map((r) => (
-              <option key={r.code} value={r.code}>
-                {r.code}
-              </option>
-            ))}
-          </select>
+            onChange={onRdFilterChange}
+            allOptionLabel="Все шифры РД"
+            options={allRds.map((r) => ({
+              value: r.code,
+              sublabel: r.title || undefined,
+            }))}
+            ariaLabel="Фильтр по шифру РД"
+            className="w-60 sm:w-72"
+            buttonClassName="rounded-lg"
+          />
 
           {/* Переключатель режима колонок */}
           <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-lg border border-slate-200 shrink-0">

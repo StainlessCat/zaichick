@@ -48,6 +48,7 @@ import {
   CircuitFormModal,
   CircuitFormSubmitPayload,
 } from './testCircuits/CircuitFormModal';
+import { SearchableRdSelect } from './ui';
 import { CircuitAssignModal } from './testCircuits/CircuitAssignModal';
 import { CircuitDetailDrawer } from './testCircuits/CircuitDetailDrawer';
 import { TestCircuitsTable } from './testCircuits/TestCircuitsTable';
@@ -549,18 +550,16 @@ export const TestCircuitsView: React.FC<TestCircuitsViewProps> = ({
               <span className="text-xs font-medium text-slate-600 whitespace-nowrap">
                 Шифр РД:
               </span>
-              <select
+              <SearchableRdSelect
+                size="sm"
                 value={effectiveRdFilter}
-                onChange={(e) => setFilterRdCode(e.target.value)}
-                className="h-8 px-2.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:border-[#1e3799] max-w-[240px]"
-              >
-                <option value="ALL">Все шифры РД</option>
-                {rdCodeOptions.map((rd) => (
-                  <option key={rd} value={rd}>
-                    {rd}
-                  </option>
-                ))}
-              </select>
+                onChange={setFilterRdCode}
+                allOptionLabel="Все шифры РД"
+                options={rdCodeOptions.map((rd) => ({ value: rd }))}
+                ariaLabel="Фильтр по шифру РД"
+                className="w-56"
+                buttonClassName="rounded-lg"
+              />
             </div>
           )}
 

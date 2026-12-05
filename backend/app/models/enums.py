@@ -119,6 +119,7 @@ class NdtMethodEnum(str, enum.Enum):
     UZK = "УЗК"
     PVK = "ПВК"
     MK = "МК"
+    MPK = "МПК"
     RK_UZK = "РК+УЗК"
     NOT_REQUIRED = "Не требуется"
 

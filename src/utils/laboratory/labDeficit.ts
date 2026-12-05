@@ -135,31 +135,34 @@ export function derivePrimaryNdtMethod(methods: LabConclusionMethodKey[]): NdtMe
   const hasRk = methods.includes('РК');
   const hasUzk = methods.includes('УЗК');
   const hasPvk = methods.includes('ПВК');
+  const hasMpk = methods.includes('МПК');
   if (hasRk && hasUzk) return 'РК+УЗК';
   if (hasRk) return 'РК';
   if (hasUzk) return 'УЗК';
   if (hasPvk) return 'ПВК';
+  if (hasMpk) return 'МПК';
   return 'Не требуется';
 }
 
 export function matchesPhysicalMethod(
   methodValue: NdtMethod | string | undefined,
-  targetMethod: 'РК' | 'УЗК' | 'ПВК'
+  targetMethod: 'РК' | 'УЗК' | 'ПВК' | 'МПК'
 ): boolean {
   if (!methodValue) return false;
   if (targetMethod === 'РК') return methodValue === 'РК' || methodValue === 'РК+УЗК';
   if (targetMethod === 'УЗК') return methodValue === 'УЗК' || methodValue === 'РК+УЗК';
-  if (targetMethod === 'ПВК') return methodValue === 'ПВК' || methodValue === 'МК';
+  if (targetMethod === 'ПВК') return methodValue === 'ПВК';
+  if (targetMethod === 'МПК') return methodValue === 'МПК' || methodValue === 'МК';
   return false;
 }
 
 /**
- * Проверяет, засчитан ли стык по методу РК / УЗК / ПВК
+ * Проверяет, засчитан ли стык по методу РК / УЗК / ПВК / МПК
  * (с учётом раздельной карты labConclusions и плоских полей первичного/дублирующего/ремонтного контроля).
  */
 export function isJointPassedByMethod(
   joint: WeldJoint,
-  targetMethod: 'РК' | 'УЗК' | 'ПВК'
+  targetMethod: 'РК' | 'УЗК' | 'ПВК' | 'МПК'
 ): boolean {
   const lcEntry = joint.labConclusions?.[targetMethod];
 
@@ -187,7 +190,7 @@ export function isJointPassedByMethod(
  */
 export function isJointInWorkByMethod(
   joint: WeldJoint,
-  targetMethod: 'РК' | 'УЗК' | 'ПВК'
+  targetMethod: 'РК' | 'УЗК' | 'ПВК' | 'МПК'
 ): boolean {
   const lcEntry = joint.labConclusions?.[targetMethod];
   return (
@@ -355,10 +358,14 @@ export function calculateLaboratoryDeficitStatement(
     const uzkActualPct =
       weldedCount > 0 ? Math.min(100, Math.round((uzkCompleted / weldedCount) * 100)) : 0;
 
-    // 4. ПВК / МК
+    // 4. ПВК / МПК
     const pvkRequired = Math.ceil(weldedCount * (pvkPlanPct / 100));
-    const pvkCompleted = allWeldedJoints.filter((j) => isJointPassedByMethod(j, 'ПВК')).length;
-    const pvkInWork = allWeldedJoints.filter((j) => isJointInWorkByMethod(j, 'ПВК')).length;
+    const pvkCompleted = allWeldedJoints.filter(
+      (j) => isJointPassedByMethod(j, 'ПВК') || isJointPassedByMethod(j, 'МПК')
+    ).length;
+    const pvkInWork = allWeldedJoints.filter(
+      (j) => isJointInWorkByMethod(j, 'ПВК') || isJointInWorkByMethod(j, 'МПК')
+    ).length;
     const pvkDeficit = Math.max(0, pvkRequired - pvkCompleted);
     const pvkActualPct =
       weldedCount > 0 ? Math.min(100, Math.round((pvkCompleted / weldedCount) * 100)) : 0;
@@ -369,7 +376,8 @@ export function calculateLaboratoryDeficitStatement(
         isVikInWork(j) ||
         isJointInWorkByMethod(j, 'РК') ||
         isJointInWorkByMethod(j, 'УЗК') ||
-        isJointInWorkByMethod(j, 'ПВК')
+        isJointInWorkByMethod(j, 'ПВК') ||
+        isJointInWorkByMethod(j, 'МПК')
     ).length;
 
     // 5. Анализ квот по каждому сварщику на линии раздельно по каждому требуемому физическому методу НК
@@ -392,7 +400,7 @@ export function calculateLaboratoryDeficitStatement(
       }
       const passedRk = isJointPassedByMethod(j, 'РК');
       const passedUzk = isJointPassedByMethod(j, 'УЗК');
-      const passedPvk = isJointPassedByMethod(j, 'ПВК');
+      const passedPvk = isJointPassedByMethod(j, 'ПВК') || isJointPassedByMethod(j, 'МПК');
       stamps.forEach((stamp) => {
         const cur = welderStats.get(stamp) || { welded: 0, rk: 0, uzk: 0, pvk: 0 };
         cur.welded += 1;
@@ -472,7 +480,7 @@ export function calculateLaboratoryDeficitStatement(
       if (!isVikPassed(j)) return true;
       if (rkPlanPct > 0 && !isJointPassedByMethod(j, 'РК')) return true;
       if (uzkPlanPct > 0 && !isJointPassedByMethod(j, 'УЗК')) return true;
-      if (pvkPlanPct > 0 && !isJointPassedByMethod(j, 'ПВК')) return true;
+      if (pvkPlanPct > 0 && !isJointPassedByMethod(j, 'ПВК') && !isJointPassedByMethod(j, 'МПК')) return true;
       if (
         requiredPhysicalSpecs.length === 0 &&
         (!j.ndtResult ||

@@ -10,6 +10,7 @@ import {
   LrvUnit,
 } from '../../types/welding';
 import { detectLrvElementType, isDualDimensionElement } from '../../utils/pipeCalc';
+import { SearchableRdSelect } from '../ui';
 
 export interface LrvItemFormModalProps {
   isOpen: boolean;
@@ -263,19 +264,20 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 Шифр РД
               </label>
-              <select
+              <SearchableRdSelect
+                size="md"
                 value={rdCode}
-                onChange={(e) => setRdCode(e.target.value)}
-                required
-                className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs font-mono bg-white focus:ring-2 focus:ring-[#1e3799]/25 focus:border-[#1e3799] outline-none"
-              >
-                {allRds.length === 0 && <option value="">Нет доступных шифров РД</option>}
-                {allRds.map((r) => (
-                  <option key={r.code} value={r.code}>
-                    {r.code}
-                  </option>
-                ))}
-              </select>
+                onChange={setRdCode}
+                options={allRds.map((r) => ({
+                  value: r.code,
+                  sublabel: r.title || undefined,
+                }))}
+                placeholder={
+                  allRds.length === 0 ? 'Нет доступных шифров РД' : 'Выберите шифр РД из СВОК…'
+                }
+                disabled={allRds.length === 0}
+                ariaLabel="Шифр РД"
+              />
             </div>
 
             <div className="sm:col-span-2">

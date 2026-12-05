@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { LineListColumnKey } from '../../types/welding';
 import { LINELIST_COLUMNS } from '../../utils/weldingLogic';
-import { Button, FormField, Select } from '../ui';
+import { Button, FormField, SearchableRdSelect } from '../ui';
 
 export interface LineListToolbarProps {
   canEdit: boolean;
@@ -167,19 +167,15 @@ export const LineListToolbar: React.FC<LineListToolbarProps> = ({
         {/* Левая группа: Шифр РД и быстрый поиск */}
         <div className="flex flex-wrap items-end gap-2">
           {availableRdCodes && onSelectRdCode && (
-            <FormField label="Шифр РД" className="w-48 sm:w-56">
-              <Select
+            <FormField label="Шифр РД" className="w-56 sm:w-64">
+              <SearchableRdSelect
+                size="sm"
                 value={selectedRdCode || 'ALL'}
-                onChange={(e) => onSelectRdCode(e.target.value)}
-                className="w-full truncate font-medium text-slate-800"
-              >
-                <option value="ALL">Все шифры РД</option>
-                {availableRdCodes.map((rd) => (
-                  <option key={rd} value={rd}>
-                    {rd}
-                  </option>
-                ))}
-              </Select>
+                onChange={onSelectRdCode}
+                allOptionLabel="Все шифры РД"
+                options={availableRdCodes.map((rd) => ({ value: rd }))}
+                ariaLabel="Фильтр по шифру РД"
+              />
             </FormField>
           )}
 

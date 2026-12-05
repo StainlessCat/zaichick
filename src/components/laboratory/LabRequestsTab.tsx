@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Check,
   ClipboardCheck,
   ExternalLink,
   FilePlus2,
   Play,
+  ShieldCheck,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   ControlResult,
@@ -15,8 +18,10 @@ import {
   NdtMethod,
   WeldJoint,
 } from '../../types/welding';
+import type { LabRequestMetadata } from '../../types/laboratory';
 import { formatDateDDMMYY } from '../../utils/weldingLogic';
 import {
+  evaluateJointSiteNdtProfile,
   getRequestMethodsList,
   isJointConclusionCompletedForRequest,
 } from '../../utils/laboratoryLogic';
@@ -25,12 +30,13 @@ import { LabMarkingCell } from './LabMarkingCell';
 
 function matchesPhysNdtType(
   ndtType: NdtMethod | string | undefined,
-  method: 'РК' | 'УЗК' | 'ПВК'
+  method: 'РК' | 'УЗК' | 'ПВК' | 'МПК'
 ): boolean {
   if (!ndtType) return false;
   if (method === 'РК') return ndtType === 'РК' || ndtType === 'РК+УЗК';
   if (method === 'УЗК') return ndtType === 'УЗК' || ndtType === 'РК+УЗК';
-  if (method === 'ПВК') return ndtType === 'ПВК' || ndtType === 'МК';
+  if (method === 'ПВК') return ndtType === 'ПВК';
+  if (method === 'МПК') return ndtType === 'МПК' || ndtType === 'МК';
   return false;
 }
 
@@ -97,7 +103,7 @@ interface LabRequestsTabProps {
   selectedInspectorForAccept?: string;
   setSelectedInspectorForAccept?: (val: string) => void;
   onOpenCreateRequestModal: () => void;
-  onAcceptRequestClick: (req: NdtLabRequest) => void;
+  onAcceptRequestClick: (req: NdtLabRequest, readiness?: LabRequestMetadata) => void;
   onDeleteRequestClick?: (req: NdtLabRequest) => void;
   onOpenRequestInConclusions: (req: NdtLabRequest) => void;
   onOpenJointPassport: (joint: WeldJoint) => void;
@@ -121,6 +127,41 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
   onOpenRequestInConclusions,
   onOpenJointPassport,
 }) => {
+  const [acceptingReqId, setAcceptingReqId] = useState<string | null>(null);
+  const [readinessForm, setReadinessForm] = useState<{
+    scaffoldingReady: boolean;
+    surfaceCleaned: boolean;
+    xraySafetyZoneReady: boolean;
+    siteReadinessNotes: string;
+  }>({
+    scaffoldingReady: true,
+    surfaceCleaned: true,
+    xraySafetyZoneReady: true,
+    siteReadinessNotes: '',
+  });
+
+  const openAcceptChecklist = (req: NdtLabRequest) => {
+    setAcceptingReqId(req.id);
+    setReadinessForm({
+      scaffoldingReady: req.metadata?.scaffoldingReady ?? true,
+      surfaceCleaned: req.metadata?.surfaceCleaned ?? true,
+      xraySafetyZoneReady: req.metadata?.xraySafetyZoneReady ?? true,
+      siteReadinessNotes: req.metadata?.siteReadinessNotes || '',
+    });
+  };
+
+  const confirmAccept = (req: NdtLabRequest) => {
+    onAcceptRequestClick(req, {
+      ...(req.metadata || {}),
+      siteReadinessConfirmed: true,
+      scaffoldingReady: readinessForm.scaffoldingReady,
+      surfaceCleaned: readinessForm.surfaceCleaned,
+      xraySafetyZoneReady: readinessForm.xraySafetyZoneReady,
+      siteReadinessNotes: readinessForm.siteReadinessNotes.trim() || undefined,
+    });
+    setAcceptingReqId(null);
+  };
+
   return (
     <div className="space-y-3">
       {/* Панель фильтрации заявок */}
@@ -138,7 +179,7 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setRequestStatusFilter(tab.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 requestStatusFilter === tab.id
                   ? 'bg-[#1e3799] text-white'
                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -146,7 +187,7 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
             >
               <span>{tab.label}</span>
               <span
-                className={`px-1.5 py-0.2 rounded font-mono text-[10px] ${
+                className={`px-1.5 py-0.2 rounded font-mono tabular-nums text-[10px] ${
                   requestStatusFilter === tab.id ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
                 }`}
               >
@@ -207,6 +248,7 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
             const completedCount = reqJoints.filter((j) =>
               isJointConclusionCompletedForRequest(j, req.controlStage, reqMethods)
             ).length;
+            const isAcceptPanelOpen = acceptingReqId === req.id;
 
             return (
               <div
@@ -225,31 +267,50 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                         {req.status}
                       </span>
                       <span className="text-slate-400">·</span>
-                      <div className="inline-flex flex-wrap items-center gap-1">
-                        {reqMethods.map((m) => (
-                          <span
-                            key={m}
-                            className="px-1.5 py-0.5 rounded bg-blue-50 border border-sky-200 font-mono text-[10px] font-bold text-[#1e3799]"
-                          >
-                            {m}
-                          </span>
-                        ))}
-                      </div>
-                      <span className="text-slate-500 text-[11px]">
+                      <span className="font-mono font-bold text-[#1e3799]">
+                        {reqMethods.join(' + ')}
+                      </span>
+                      <span className="text-slate-400">·</span>
+                      <span className="text-slate-600 text-[11px]">
                         {CONTROL_STAGE_LABELS[req.controlStage] || req.controlStage}
                       </span>
                       <span className="text-slate-400">·</span>
                       <span className="font-mono text-slate-700">
                         {req.rdCode} / {req.lineNumber}
                       </span>
+                      {req.metadata?.qualityLevel && (
+                        <>
+                          <span className="text-slate-400">·</span>
+                          <span className="font-mono text-slate-700">
+                            Ур. {req.metadata.qualityLevel}
+                          </span>
+                        </>
+                      )}
+                      {req.metadata?.otkCode && (
+                        <>
+                          <span className="text-slate-400">·</span>
+                          <span className="font-mono text-slate-700">
+                            {req.metadata.otkCode}
+                          </span>
+                        </>
+                      )}
                     </div>
                     <div className="text-[11px] text-slate-500">
                       Подал: <strong>{req.createdBy}</strong> · {req.createdAt}
+                      {req.metadata?.objectBuildingName && (
+                        <> · Сооружение: {req.metadata.objectBuildingName}</>
+                      )}
                       {req.acceptedBy && (
                         <>
                           {' '}
                           · Принял: <strong>{req.acceptedBy}</strong> · {req.acceptedAt}
                         </>
+                      )}
+                      {req.metadata?.siteReadinessConfirmed && (
+                        <span className="text-emerald-700 font-semibold">
+                          {' '}
+                          · Готовность места НК подтверждена
+                        </span>
                       )}
                       {req.notes && <> · {req.notes}</>}
                     </div>
@@ -267,13 +328,13 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                       <button
                         type="button"
                         disabled={!canAcceptRequest}
-                        onClick={() => onAcceptRequestClick(req)}
+                        onClick={() => openAcceptChecklist(req)}
                         title={
                           !canAcceptRequest
                             ? 'Для приёмки заявки в работу требуется роль дефектоскописта ЛНК'
                             : undefined
                         }
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 disabled:bg-slate-200 disabled:text-slate-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
                       >
                         <Play className="w-3.5 h-3.5" />
                         <span>Принять в работу</span>
@@ -283,7 +344,7 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenRequestInConclusions(req)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1e3799] hover:bg-[#15276e] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1e3799] hover:bg-[#15276e] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <ClipboardCheck className="w-3.5 h-3.5" />
                       <span>
@@ -306,6 +367,83 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                   </div>
                 </div>
 
+                {/* Чек-лист готовности места НК при приёмке в работу */}
+                {isAcceptPanelOpen && req.status === 'Подана ПТО' && (
+                  <div className="px-4 py-3 bg-[#f4f8fe] border-b border-sky-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-4">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-[#1e3799]">
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>Проверка готовности места контроля:</span>
+                      </span>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={readinessForm.scaffoldingReady}
+                          onChange={(e) =>
+                            setReadinessForm((p) => ({ ...p, scaffoldingReady: e.target.checked }))
+                          }
+                          className="rounded border-slate-300 text-[#1e3799]"
+                        />
+                        <span>Подмости и доступ</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-800">
+                        <input
+                          type="checkbox"
+                          checked={readinessForm.surfaceCleaned}
+                          onChange={(e) =>
+                            setReadinessForm((p) => ({ ...p, surfaceCleaned: e.target.checked }))
+                          }
+                          className="rounded border-slate-300 text-[#1e3799]"
+                        />
+                        <span>Зачистка околошовной зоны</span>
+                      </label>
+                      {reqMethods.includes('РК') && (
+                        <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-800">
+                          <input
+                            type="checkbox"
+                            checked={readinessForm.xraySafetyZoneReady}
+                            onChange={(e) =>
+                              setReadinessForm((p) => ({
+                                ...p,
+                                xraySafetyZoneReady: e.target.checked,
+                              }))
+                            }
+                            className="rounded border-slate-300 text-[#1e3799]"
+                          />
+                          <span>Зона РНК согласована</span>
+                        </label>
+                      )}
+                      <input
+                        type="text"
+                        value={readinessForm.siteReadinessNotes}
+                        onChange={(e) =>
+                          setReadinessForm((p) => ({ ...p, siteReadinessNotes: e.target.value }))
+                        }
+                        placeholder="Примечание к допуску..."
+                        className="px-2.5 py-1 rounded bg-white border border-slate-300 text-xs w-52"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => confirmAccept(req)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Подтвердить приёмку</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAcceptingReqId(null)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Отмена</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Таблица стыков внутри пакетной заявки */}
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
@@ -316,7 +454,7 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                         <th className="py-2 px-3 border-r border-white/15">Линия</th>
                         <th className="py-2 px-3 border-r border-white/15">Типоразмер</th>
                         <th className="py-2 px-3 border-r border-white/15">Дата сварки</th>
-                        <th className="py-2 px-3 border-r border-white/15">Клеймо</th>
+                        <th className="py-2 px-3 border-r border-white/15">Клеймо и условия</th>
                         <th className="py-2 px-3 border-r border-white/15">Заключения по методам</th>
                         <th className="py-2 px-3 border-r border-white/15">Дефектоскопист</th>
                         <th className="py-2 px-3 text-right">Паспорт</th>
@@ -324,6 +462,7 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {reqJoints.map((j) => {
+                        const siteProfile = evaluateJointSiteNdtProfile(j);
                         return (
                           <tr key={j.id} className="hover:bg-slate-50">
                             <td className="py-2 px-3 font-mono font-bold text-[#1e3799]">
@@ -342,24 +481,30 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                               {formatDateDDMMYY(j.weldingDate)}
                             </td>
                             <td className="py-2 px-3 font-mono text-slate-800">
-                              {j.welderStamp}
+                              <div>{j.welderStamp}</div>
+                              {siteProfile.coldWeather.isColdWeather && (
+                                <div className="text-[10px] font-sans font-semibold text-amber-800">
+                                  {siteProfile.coldWeather.ambientC} °C · выдержка{' '}
+                                  {siteProfile.coldWeather.minHoldHours} ч
+                                </div>
+                              )}
                             </td>
                             <td className="py-2 px-3">
                               <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
                                 {reqMethods.map((m) => {
                                   const { res, num } = getStageMethodResult(j, req, m);
-                                  const badgeColor =
+                                  const textStyle =
                                     res === 'Годен'
-                                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                      ? 'text-emerald-800 font-semibold'
                                       : res === 'Ремонт' || res === 'Вырезать'
-                                      ? 'bg-rose-50 border-rose-200 text-rose-800'
+                                      ? 'text-rose-800 font-bold'
                                       : res === 'В работе'
-                                      ? 'bg-amber-50 border-amber-200 text-amber-800'
-                                      : 'bg-slate-50 border-slate-200 text-slate-500';
+                                      ? 'text-amber-800 font-semibold'
+                                      : 'text-slate-500';
                                   return (
                                     <span
                                       key={m}
-                                      className={`px-1.5 py-0.5 rounded border ${badgeColor}`}
+                                      className={`border border-slate-200 rounded px-1.5 py-0.5 bg-slate-50/70 ${textStyle}`}
                                       title={num ? `№ ${num}` : undefined}
                                     >
                                       {m}: {res}

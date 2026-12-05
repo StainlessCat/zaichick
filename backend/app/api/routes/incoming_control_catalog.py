@@ -175,11 +175,13 @@ async def save_header_defaults(
 ) -> IncomingControlHeaderDefaults:
     key = _header_defaults_key(facility_id)
     cleaned = IncomingControlHeaderDefaults(
+        org_ministry=payload.org_ministry.strip(),
         org_trust=payload.org_trust.strip(),
         org_smu=payload.org_smu.strip(),
         org_site=payload.org_site.strip(),
         construction_project=payload.construction_project.strip(),
         construction_object=payload.construction_object.strip(),
+        pipeline_binding=payload.pipeline_binding.strip(),
     )
     now = datetime.now(timezone.utc)
     existing = (
