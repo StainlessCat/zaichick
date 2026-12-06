@@ -3,9 +3,11 @@ import type { CommissionMember, IncomingControlActItem } from '../../../types/in
 import {
   collectUniqueNtdList,
   formatDateLongRu,
+  formatDateLongRuPlain,
   formatDateShortRu,
   formatItemIdentParts,
   mapCommissionToSp392Slots,
+  mapCommissionToVsn012Slots,
   summarizeActQuantities,
 } from '../print/printFormatters';
 
@@ -68,8 +70,49 @@ describe('printFormatters', () => {
     expect(slots[3].member).toBeNull();
   });
 
+  it('maps commission members onto the 3 standard VSN 012-88 Form 3.3 roles and preserves extra members', () => {
+    const empty = mapCommissionToVsn012Slots([]);
+    expect(empty.slots).toHaveLength(3);
+    expect(empty.slots.every((s) => s.member === null)).toBe(true);
+    expect(empty.extraMembers).toHaveLength(0);
+
+    const mapped = mapCommissionToVsn012Slots([
+      {
+        roleLabel: 'Представитель субподрядчика',
+        organization: 'ООО «Строй»',
+        position: 'Начальник участка',
+        fullName: 'Иванов А.С.',
+      },
+      {
+        roleLabel: 'СК подрядчика',
+        organization: 'ООО «Строй»',
+        position: 'Инженер ОМТС',
+        fullName: 'Карпов Д.В.',
+      },
+      {
+        roleLabel: 'Застройщик / тех. заказчик',
+        organization: 'ООО «Заказчик»',
+        position: 'Главный специалист по СК',
+        fullName: 'Кононов М.А.',
+      },
+      {
+        roleLabel: 'СК застройщика / тех. заказчик',
+        organization: 'ООО «СК Заказчика»',
+        position: 'Инженер СК',
+        fullName: 'Смирнов В.В.',
+      },
+    ]);
+
+    expect(mapped.slots[0].member?.fullName).toBe('Иванов А.С.');
+    expect(mapped.slots[1].member?.fullName).toBe('Карпов Д.В.');
+    expect(mapped.slots[2].member?.fullName).toBe('Кононов М.А.');
+    expect(mapped.extraMembers).toHaveLength(1);
+    expect(mapped.extraMembers[0].fullName).toBe('Смирнов В.В.');
+  });
+
   it('formats long and short Russian dates cleanly', () => {
     expect(formatDateLongRu('2026-12-05')).toBe('«05» декабря 2026 г.');
+    expect(formatDateLongRuPlain('2023-07-20')).toBe('20 июля 2023 г.');
     expect(formatDateLongRu('')).toBe('«___» ____________ 20__ г.');
     expect(formatDateShortRu('2026-12-05')).toBe('05.12.2026');
   });

@@ -57,12 +57,63 @@ export function formatDateLongRu(iso?: string): string {
   return `«${m[3]}» ${months[monthIdx]} ${m[1]} г.`;
 }
 
+export function formatDateLongRuPlain(iso?: string): string {
+  if (!iso) return '____ ____________ 20__ г.';
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return iso;
+  const months = [
+    'января',
+    'февраля',
+    'марта',
+    'апреля',
+    'мая',
+    'июня',
+    'июля',
+    'августа',
+    'сентября',
+    'октября',
+    'ноября',
+    'декабря',
+  ];
+  const monthIdx = Math.max(0, Math.min(11, parseInt(m[2], 10) - 1));
+  return `${parseInt(m[3], 10)} ${months[monthIdx]} ${m[1]} г.`;
+}
+
 export function formatDateShortRu(iso?: string): string {
   if (!iso) return '';
   const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!m) return iso;
   return `${m[3]}.${m[2]}.${m[1]}`;
 }
+
+export interface Vsn012SignatorySlot {
+  roleKey: 'builder' | 'quality_control' | 'customer';
+  roleTitleInline: string;
+  roleTitleSignature: string;
+  member: CommissionMember | null;
+}
+
+export const VSN_012_STANDARD_ROLES: ReadonlyArray<{
+  roleKey: Vsn012SignatorySlot['roleKey'];
+  roleTitleInline: string;
+  roleTitleSignature: string;
+}> = [
+  {
+    roleKey: 'builder',
+    roleTitleInline: 'строительной организации',
+    roleTitleSignature: 'Представитель\nстроительной организации',
+  },
+  {
+    roleKey: 'quality_control',
+    roleTitleInline: 'службы контроля качества',
+    roleTitleSignature: 'Представитель службы\nконтроля качества',
+  },
+  {
+    roleKey: 'customer',
+    roleTitleInline: 'заказчика',
+    roleTitleSignature: 'Представитель\nзаказчика',
+  },
+];
 
 function resolveRoleKeyByLabel(
   roleLabel?: string
@@ -203,4 +254,65 @@ export function formatItemIdentParts(item: IncomingControlActItem): string {
   if (batchLabel) parts.push(`партия/пакет ${batchLabel}`);
   if (item.heatNumber?.trim()) parts.push(`плавка ${item.heatNumber.trim()}`);
   return parts.join('; ');
+}
+
+export interface Vsn012CommissionMapping {
+  slots: Vsn012SignatorySlot[];
+  extraMembers: CommissionMember[];
+}
+
+export function mapCommissionToVsn012Slots(
+  members: CommissionMember[] = []
+): Vsn012CommissionMapping {
+  const slots: Record<Vsn012SignatorySlot['roleKey'], CommissionMember | null> = {
+    builder: null,
+    quality_control: null,
+    customer: null,
+  };
+
+  const unassigned: CommissionMember[] = [];
+
+  for (const m of members) {
+    const spKey =
+      resolveRoleKeyByLabel(m.roleLabel) || inferRoleKeyFromMember(m);
+    let targetKey: Vsn012SignatorySlot['roleKey'] = 'builder';
+    if (spKey === 'contractor_sk') {
+      targetKey = 'quality_control';
+    } else if (spKey === 'developer_sk') {
+      targetKey = !slots.quality_control ? 'quality_control' : 'customer';
+    } else if (spKey === 'developer') {
+      targetKey = 'customer';
+    }
+
+    if (!slots[targetKey]) {
+      slots[targetKey] = m;
+    } else {
+      unassigned.push(m);
+    }
+  }
+
+  const order: Vsn012SignatorySlot['roleKey'][] = [
+    'builder',
+    'quality_control',
+    'customer',
+  ];
+  const extraMembers: CommissionMember[] = [];
+  for (const m of unassigned) {
+    const emptyKey = order.find((k) => !slots[k]);
+    if (emptyKey) {
+      slots[emptyKey] = m;
+    } else {
+      extraMembers.push(m);
+    }
+  }
+
+  return {
+    slots: VSN_012_STANDARD_ROLES.map((r) => ({
+      roleKey: r.roleKey,
+      roleTitleInline: r.roleTitleInline,
+      roleTitleSignature: r.roleTitleSignature,
+      member: slots[r.roleKey],
+    })),
+    extraMembers,
+  };
 }

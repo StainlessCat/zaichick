@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Printer, X } from 'lucide-react';
 import type { LabProfile } from '../../../types/laboratory';
 import type { JournalD2Row } from '../../../utils/laboratoryLogic';
-import { formatDateDDMMYY } from '../../../utils/weldingLogic';
+import { formatDateDDMMYYYY } from '../../../utils/weldingLogic';
 
 interface FormDJournalPrintModalProps {
   isOpen: boolean;
@@ -72,7 +72,7 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-6 print:overflow-visible print:p-0 print:space-y-0">
-        <div className="lab-journal-print-root mx-auto w-full max-w-[297mm] space-y-6 print:max-w-none print:space-y-0">
+        <div className="lab-journal-print-root ntd-times-font mx-auto w-full max-w-[297mm] space-y-6 print:max-w-none print:space-y-0">
           {/* Обложка Д.1 */}
           <div className="bg-white p-[14mm] shadow-md print:shadow-none min-h-[190mm] flex flex-col justify-between border border-slate-200 print:border-0 break-after-page">
             <div className="flex justify-between text-[11px] text-black">
@@ -133,30 +133,30 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
               <div>Всего записей: {rows.length}</div>
             </div>
 
-            <table className="w-full border-collapse border border-black text-[8px] leading-tight">
+            <table className="w-full border-collapse border border-black text-[8pt] leading-[1.15]">
               <thead>
-                <tr className="bg-slate-100 text-center font-bold">
-                  <th className="border border-black px-1 py-1">1. №</th>
-                  <th className="border border-black px-1 py-1">2. Объект и линия</th>
-                  <th className="border border-black px-1 py-1">3. Шифр РД</th>
-                  <th className="border border-black px-1 py-1">4. Стык</th>
-                  <th className="border border-black px-1 py-1">5. Дн×S, мм</th>
-                  <th className="border border-black px-1 py-1">6. Сварка</th>
-                  <th className="border border-black px-1 py-1">7. Клеймо</th>
-                  <th className="border border-black px-1 py-1">8. Дата сварки</th>
-                  <th className="border border-black px-1 py-1">9. Метод</th>
-                  <th className="border border-black px-1 py-1">10. Этап</th>
-                  <th className="border border-black px-1 py-1">11. № закл.</th>
-                  <th className="border border-black px-1 py-1">12. Дата закл.</th>
-                  <th className="border border-black px-1 py-1">13. ОТК</th>
-                  <th className="border border-black px-1 py-1">14. Ур.</th>
-                  <th className="border border-black px-1 py-1">15. Объём</th>
-                  <th className="border border-black px-1 py-1">16. Приборы и НО</th>
-                  <th className="border border-black px-1 py-1">17. Дефекты</th>
-                  <th className="border border-black px-1 py-1">18. Оценка</th>
-                  <th className="border border-black px-1 py-1">19. Контроль провёл</th>
-                  <th className="border border-black px-1 py-1">20. Заключение выдал</th>
-                  <th className="border border-black px-1 py-1">21. Примечание</th>
+                <tr className="bg-white text-center font-normal">
+                  <th className="border border-black px-1 py-1 font-normal">1. №</th>
+                  <th className="border border-black px-1 py-1 font-normal">2. Объект и линия</th>
+                  <th className="border border-black px-1 py-1 font-normal">3. Шифр РД</th>
+                  <th className="border border-black px-1 py-1 font-normal">4. Стык</th>
+                  <th className="border border-black px-1 py-1 font-normal">5. Дн×S, мм</th>
+                  <th className="border border-black px-1 py-1 font-normal">6. Сварка</th>
+                  <th className="border border-black px-1 py-1 font-normal">7. Клеймо</th>
+                  <th className="border border-black px-1 py-1 font-normal">8. Дата сварки</th>
+                  <th className="border border-black px-1 py-1 font-normal">9. Метод</th>
+                  <th className="border border-black px-1 py-1 font-normal">10. Этап</th>
+                  <th className="border border-black px-1 py-1 font-normal">11. № закл.</th>
+                  <th className="border border-black px-1 py-1 font-normal">12. Дата закл.</th>
+                  <th className="border border-black px-1 py-1 font-normal">13. ОТК</th>
+                  <th className="border border-black px-1 py-1 font-normal">14. Ур.</th>
+                  <th className="border border-black px-1 py-1 font-normal">15. Объём</th>
+                  <th className="border border-black px-1 py-1 font-normal">16. Приборы и НО</th>
+                  <th className="border border-black px-1 py-1 font-normal">17. Дефекты</th>
+                  <th className="border border-black px-1 py-1 font-normal">18. Оценка</th>
+                  <th className="border border-black px-1 py-1 font-normal">19. Контроль провёл</th>
+                  <th className="border border-black px-1 py-1 font-normal">20. Заключение выдал</th>
+                  <th className="border border-black px-1 py-1 font-normal">21. Примечание</th>
                 </tr>
               </thead>
               <tbody>
@@ -169,36 +169,36 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
                 ) : (
                   rows.map((r) => (
                     <tr key={`${r.seqNo}-${r.reportNumber}`}>
-                      <td className="border border-black px-1 py-1 text-center font-mono">{r.seqNo}</td>
+                      <td className="border border-black px-1 py-1 text-center">{r.seqNo}</td>
                       <td className="border border-black px-1 py-1">{r.objectAndLine}</td>
-                      <td className="border border-black px-1 py-1 font-mono">{r.rdCode}</td>
-                      <td className="border border-black px-1 py-1 font-mono font-bold text-center">
+                      <td className="border border-black px-1 py-1">{r.rdCode}</td>
+                      <td className="border border-black px-1 py-1 text-center">
                         {r.jointNumber}
                       </td>
-                      <td className="border border-black px-1 py-1 font-mono">{r.diameterWall}</td>
+                      <td className="border border-black px-1 py-1">{r.diameterWall}</td>
                       <td className="border border-black px-1 py-1">{r.weldingType}</td>
-                      <td className="border border-black px-1 py-1 font-mono">{r.welderStamp}</td>
-                      <td className="border border-black px-1 py-1 font-mono">
-                        {r.weldingDate !== '—' ? formatDateDDMMYY(r.weldingDate) : '—'}
+                      <td className="border border-black px-1 py-1">{r.welderStamp}</td>
+                      <td className="border border-black px-1 py-1 text-center whitespace-nowrap">
+                        {r.weldingDate !== '—' ? formatDateDDMMYYYY(r.weldingDate) : ''}
                       </td>
-                      <td className="border border-black px-1 py-1 font-mono font-bold text-center">
+                      <td className="border border-black px-1 py-1 text-center">
                         {r.method}
                       </td>
                       <td className="border border-black px-1 py-1">{r.stageLabel}</td>
-                      <td className="border border-black px-1 py-1 font-mono">{r.reportNumber}</td>
-                      <td className="border border-black px-1 py-1 font-mono">
-                        {r.reportDate ? formatDateDDMMYY(r.reportDate) : '—'}
+                      <td className="border border-black px-1 py-1">{r.reportNumber}</td>
+                      <td className="border border-black px-1 py-1 text-center whitespace-nowrap">
+                        {r.reportDate ? formatDateDDMMYYYY(r.reportDate) : ''}
                       </td>
-                      <td className="border border-black px-1 py-1 font-mono">{r.otkCode}</td>
-                      <td className="border border-black px-1 py-1 text-center font-bold">
+                      <td className="border border-black px-1 py-1">{r.otkCode}</td>
+                      <td className="border border-black px-1 py-1 text-center">
                         {r.qualityLevel}
                       </td>
-                      <td className="border border-black px-1 py-1 font-mono text-center">
+                      <td className="border border-black px-1 py-1 text-center">
                         {r.controlVolumePct}
                       </td>
                       <td className="border border-black px-1 py-1">{r.equipmentAndBlocks}</td>
                       <td className="border border-black px-1 py-1">{r.defectsSummary}</td>
-                      <td className="border border-black px-1 py-1 font-bold">{r.result}</td>
+                      <td className="border border-black px-1 py-1">{r.result}</td>
                       <td className="border border-black px-1 py-1">{r.conductedBy}</td>
                       <td className="border border-black px-1 py-1">{r.issuedBy}</td>
                       <td className="border border-black px-1 py-1">
@@ -214,10 +214,14 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
       </div>
 
       <style>{`
+        .ntd-times-font,
+        .ntd-times-font * {
+          font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
+        }
         @media print {
           @page {
             size: A4 landscape;
-            margin: 6mm;
+            margin: 8mm;
           }
           body * {
             visibility: hidden !important;
@@ -225,12 +229,12 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
           .lab-journal-print-root,
           .lab-journal-print-root * {
             visibility: visible !important;
+            font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
           }
           .lab-journal-print-root {
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
+            position: static !important;
             width: 100% !important;
+            max-width: none !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #ffffff !important;

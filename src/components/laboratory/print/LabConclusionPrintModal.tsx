@@ -96,6 +96,10 @@ export const LabConclusionPrintModal: React.FC<LabConclusionPrintModalProps> = (
       </div>
 
       <style>{`
+        .ntd-times-font,
+        .ntd-times-font * {
+          font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
+        }
         @media print {
           @page {
             size: A4 portrait;
@@ -107,6 +111,7 @@ export const LabConclusionPrintModal: React.FC<LabConclusionPrintModalProps> = (
           .lab-print-sheet,
           .lab-print-sheet * {
             visibility: visible !important;
+            font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
           }
           .lab-print-sheet {
             position: static !important;

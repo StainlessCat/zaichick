@@ -360,6 +360,52 @@ export function useLabConclusionDrawerForm(params: {
     }
   };
 
+  const buildPreviewConclusion = (): LabDetailedConclusion | null => {
+    if (!joint) return null;
+    return {
+      id: existingConclusion?.id || `preview-${joint.id}-${method}`,
+      facilityId,
+      jointId: joint.id,
+      requestId: requestId || existingConclusion?.requestId || null,
+      method,
+      stage,
+      repairSeq: stage === 'repair' ? Math.max(1, repairSeq) : 0,
+      reportNumber: reportNumber.trim() || `${method}-${joint.jointNumber}`,
+      reportDate: reportDate || new Date().toISOString().slice(0, 10),
+      result,
+      isDno,
+      qualityLevel,
+      controlVolumePct,
+      otkCardId: otkCardId || null,
+      otkCode: otkCode.trim() || null,
+      priorVikNumber: priorVikNumber.trim() || null,
+      priorVikDate: priorVikDate || null,
+      conductedById: conductedById || null,
+      conductedByName: conductedByName.trim(),
+      conductedByLevel: conductedByLevel.trim(),
+      conductedByCert: conductedByCert.trim(),
+      issuedById: issuedById || null,
+      issuedByName: issuedByName.trim(),
+      issuedByLevel: issuedByLevel.trim(),
+      issuedByCert: issuedByCert.trim(),
+      equipmentSnapshot,
+      methodParams,
+      defects,
+      sketchData,
+      notes: notes.trim() || null,
+      recordStatus: existingConclusion?.recordStatus || 'DRAFT',
+      version: existingConclusion?.version || 1,
+      documents: attachedDocs.map((a) => a.doc),
+      docLinks: attachedDocs.map((a, idx) => ({
+        id: `preview-link-${idx}`,
+        documentId: a.doc.id,
+        role: a.role,
+        sortOrder: idx,
+        document: a.doc,
+      })),
+    };
+  };
+
   return {
     stage,
     setStage,
@@ -427,5 +473,6 @@ export function useLabConclusionDrawerForm(params: {
     handleSelectConductor,
     handleSelectIssuer,
     handleSave,
+    buildPreviewConclusion,
   };
 }

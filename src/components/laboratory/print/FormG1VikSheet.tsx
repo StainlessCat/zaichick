@@ -21,9 +21,9 @@ interface SheetProps {
 export const FormG1VikSheet: React.FC<SheetProps> = ({ conclusion, joint, lineItem, profile }) => {
   const eq = conclusion.equipmentSnapshot;
   const vikToolsText = [
-    eq.vikKit || eq.deviceName || '—',
+    eq.vikKit || eq.deviceName || '',
     eq.deviceSerial ? `зав. № ${eq.deviceSerial}` : '',
-    eq.luxLevel ? `Люксметр ${eq.luxLevel}` : '',
+    eq.luxLevel ? `Люксметр № ${eq.luxLevel}` : '',
   ]
     .filter(Boolean)
     .join('; ');
@@ -42,7 +42,7 @@ export const FormG1VikSheet: React.FC<SheetProps> = ({ conclusion, joint, lineIt
     : 'Дефекты не обнаружены';
 
   return (
-    <div className="lab-print-sheet bg-white mx-auto w-full max-w-[210mm] min-h-[275mm] p-[10mm] shadow-md print:shadow-none space-y-2.5 text-black font-serif">
+    <div className="lab-print-sheet ntd-times-font bg-white mx-auto w-full max-w-[210mm] min-h-[275mm] p-[10mm] shadow-md print:shadow-none space-y-2.5 text-black">
       <FormGCommonHeader
         appendixCode="Приложение Г.1"
         methodSubtitle="визуальным и измерительным методом (ВИК, АВИК)"
@@ -55,43 +55,43 @@ export const FormG1VikSheet: React.FC<SheetProps> = ({ conclusion, joint, lineIt
         equipmentRows={[{ content: vikToolsText }]}
       />
 
-      <table className="w-full border-collapse border border-black text-[9px] leading-[1.22]">
+      <table className="w-full border-collapse border border-black text-[9pt] leading-[1.2]">
         <thead>
           <tr className="text-center font-normal">
-            <th className="border border-black px-1.5 py-1 font-normal w-[16%]">
+            <th className="border border-black px-1.5 py-1.5 font-normal w-[16%]">
               Номер сварного соединения по журналу сварки
             </th>
-            <th className="border border-black px-1.5 py-1 font-normal w-[14%]">
+            <th className="border border-black px-1.5 py-1.5 font-normal w-[14%]">
               Диаметр и толщина стенки трубы, мм
             </th>
-            <th className="border border-black px-1.5 py-1 font-normal w-[15%]">
+            <th className="border border-black px-1.5 py-1.5 font-normal w-[15%]">
               Координаты выявленных дефектов по периметру сварного шва, мм
             </th>
-            <th className="border border-black px-1.5 py-1 font-normal w-[17%]">
+            <th className="border border-black px-1.5 py-1.5 font-normal w-[17%]">
               Описание выявленных дефектов
             </th>
-            <th className="border border-black px-1.5 py-1 font-normal w-[11%]">
+            <th className="border border-black px-1.5 py-1.5 font-normal w-[11%]">
               Заключение (годен, ремонт, вырезать)
             </th>
-            <th className="border border-black px-1.5 py-1 font-normal w-[14%]">
+            <th className="border border-black px-1.5 py-1.5 font-normal w-[14%]">
               Схема проконтролированного сварного соединения
             </th>
-            <th className="border border-black px-1.5 py-1 font-normal w-[13%]">Примечания</th>
+            <th className="border border-black px-1.5 py-1.5 font-normal w-[13%]">Примечания</th>
           </tr>
         </thead>
         <tbody>
-          <tr className="text-center align-middle">
-            <td className="border border-black px-1.5 py-2 font-semibold">{jointCode}</td>
-            <td className="border border-black px-1.5 py-2">{jointSize}</td>
-            <td className="border border-black px-1.5 py-2">{coordsText}</td>
-            <td className="border border-black px-1.5 py-2">{descText}</td>
-            <td className="border border-black px-1.5 py-2">
+          <tr className="text-center align-middle text-[9.5pt] font-normal">
+            <td className="border border-black px-1.5 py-5 h-[22mm]">{jointCode}</td>
+            <td className="border border-black px-1.5 py-5">{jointSize}</td>
+            <td className="border border-black px-1.5 py-5">{coordsText}</td>
+            <td className="border border-black px-1.5 py-5">{descText}</td>
+            <td className="border border-black px-1.5 py-5">
               {formatRuVerdictLower(conclusion.result)}
             </td>
-            <td className="border border-black px-1.5 py-1.5">
+            <td className="border border-black px-1 py-2">
               <JointCrosshairSchemeSvg sketchData={conclusion.sketchData} />
             </td>
-            <td className="border border-black px-1.5 py-2">{conclusion.notes || ''}</td>
+            <td className="border border-black px-1.5 py-5">{conclusion.notes || ''}</td>
           </tr>
         </tbody>
       </table>

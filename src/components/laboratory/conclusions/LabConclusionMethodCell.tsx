@@ -9,6 +9,7 @@ import {
 import type { LabDetailedConclusion, LabDocumentMeta } from '../../../types/laboratory';
 import type { ControlResult, InspectorProfile, LabConclusionMethodKey, WeldJoint } from '../../../types/welding';
 import { CONCLUSION_RESULTS_LIST, LabMethodDraft } from '../types';
+import { buildPreviewConclusionFromJointDraft } from './previewConclusionBuilder';
 
 interface LabConclusionMethodCellProps {
   joint: WeldJoint;
@@ -20,6 +21,8 @@ interface LabConclusionMethodCellProps {
   autoNum: string;
   inspectors: InspectorProfile[];
   detailedConclusion?: LabDetailedConclusion;
+  facilityId?: string;
+  lineItem?: import('../../../types/welding').ProjectLineItem | null;
   onUpdateDraft: (patch: Partial<LabMethodDraft>) => void;
   onOpenCard?: (joint: WeldJoint, method: LabConclusionMethodKey) => void;
   onPrintFormG?: (conclusion: LabDetailedConclusion, joint: WeldJoint) => void;
@@ -36,6 +39,8 @@ export const LabConclusionMethodCell: React.FC<LabConclusionMethodCellProps> = (
   autoNum,
   inspectors,
   detailedConclusion,
+  facilityId = 'default-facility',
+  lineItem,
   onUpdateDraft,
   onOpenCard,
   onPrintFormG,
@@ -160,12 +165,24 @@ export const LabConclusionMethodCell: React.FC<LabConclusionMethodCellProps> = (
                 <span>Карточка</span>
               </button>
             )}
-            {detailedConclusion && onPrintFormG && (
+            {onPrintFormG && (
               <button
                 type="button"
-                onClick={() => onPrintFormG(detailedConclusion, joint)}
+                onClick={() => {
+                  const conc =
+                    detailedConclusion ||
+                    buildPreviewConclusionFromJointDraft({
+                      facilityId,
+                      joint,
+                      lineItem,
+                      method,
+                      draft: mDraft,
+                      autoReportNumber: autoNum,
+                    });
+                  onPrintFormG(conc, joint);
+                }}
                 className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
-                title="Печать бланка Приложения Г"
+                title="Открыть бланк Приложения Г для просмотра и печати"
               >
                 <Printer className="w-2.5 h-2.5" />
                 <span>Печать Г</span>

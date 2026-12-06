@@ -68,22 +68,53 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
       </div>
 
       <style>{`
+        .ntd-times-font,
+        .ntd-times-font * {
+          font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
+        }
+        .ntd-ruled-lines {
+          line-height: 15.5pt;
+          background-image: linear-gradient(
+            to bottom,
+            transparent calc(15.5pt - 0.75px),
+            #000000 calc(15.5pt - 0.75px),
+            #000000 15.5pt
+          );
+          background-size: 100% 15.5pt;
+          background-repeat: repeat-y;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .ntd-ruled-label {
+          background: #ffffff;
+          padding-right: 6px;
+          position: relative;
+          z-index: 1;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         @media print {
+          @page {
+            size: A4 portrait;
+            margin: 10mm 10mm 10mm 14mm;
+          }
           body * {
             visibility: hidden !important;
           }
           .ic-print-sheet,
           .ic-print-sheet * {
             visibility: visible !important;
+            font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
           }
           .ic-print-sheet {
-            position: fixed !important;
-            left: 0 !important;
-            top: 0 !important;
+            position: static !important;
             width: 100% !important;
+            max-width: none !important;
+            min-height: 0 !important;
             margin: 0 !important;
-            padding: 10mm !important;
+            padding: 0 !important;
             background: #ffffff !important;
+            box-shadow: none !important;
           }
         }
       `}</style>

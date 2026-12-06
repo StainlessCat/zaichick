@@ -403,6 +403,7 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
             const j = jointsById.get(jointId);
             if (j) setDrawerState({ isOpen: true, joint: j, method });
           }}
+          onPrintFormG={(conc, j) => setPrintState({ conclusion: conc, joint: j })}
           onUploadDoc={uploadDocument}
           onPreviewDoc={(doc) => setPreviewDoc(doc)}
         />

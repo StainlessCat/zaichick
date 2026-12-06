@@ -24,7 +24,7 @@ export const FormG2RnkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineIt
   const perimeter = Math.max(100, Math.round(Math.PI * (joint.diameterMm || 159)));
 
   const sourceLine = [
-    eq.radiationSource || eq.deviceName || '—',
+    eq.radiationSource || eq.deviceName || '',
     eq.deviceSerial ? `№ ${eq.deviceSerial}` : '',
     eq.exposureParams || '',
   ]
@@ -44,14 +44,17 @@ export const FormG2RnkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineIt
             dimensionsMm: '',
             coordinatesMm: '',
             sensitivityMm: eq.sensitivityLevel || '0,5',
-            verdict: conclusion.result === 'Ремонт' || conclusion.result === 'Вырезать' ? conclusion.result : ('Годен' as const),
+            verdict:
+              conclusion.result === 'Ремонт' || conclusion.result === 'Вырезать'
+                ? conclusion.result
+                : ('Годен' as const),
           },
         ];
 
   const defaultSensitivity = eq.sensitivityLevel || '0,5';
 
   return (
-    <div className="lab-print-sheet bg-white mx-auto w-full max-w-[210mm] min-h-[275mm] p-[10mm] shadow-md print:shadow-none space-y-2 text-black font-serif">
+    <div className="lab-print-sheet ntd-times-font bg-white mx-auto w-full max-w-[210mm] min-h-[275mm] p-[10mm] shadow-md print:shadow-none space-y-2 text-black">
       <FormGCommonHeader
         appendixCode="Приложение Г.2"
         methodSubtitle="радиационным неразрушающим методом (РК, ЦР, КР)"
@@ -64,23 +67,23 @@ export const FormG2RnkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineIt
         equipmentRows={[
           {
             content: (
-              <div className="space-y-0.5 text-[8.5px] leading-[1.2]">
+              <div className="space-y-[1px] text-[8.5pt] leading-[1.15]">
                 <div>
                   Источник ионизирующего излучения (тип/марка, диапазон напряжений, размер
                   фокусного пятна)
                 </div>
-                <div className="font-semibold">{sourceLine}</div>
-                <div>Тип детектора / плёнка: {eq.filmType || '—'}</div>
-                <div>Тип защитного экрана: {eq.protectiveScreens || '-'}</div>
-                <div>Тип усиливающего экрана: {eq.screens || '-'}</div>
-                {eq.iqBlock ? <div>Эталон чувствительности: {eq.iqBlock}</div> : null}
+                <div>{sourceLine}</div>
+                <div>Тип детектора {eq.filmType || ''}</div>
+                <div>Тип защитного экрана {eq.protectiveScreens || '-'}</div>
+                <div>Тип усиливающего экрана {eq.screens || '-'}</div>
+                {eq.iqBlock ? <div>Эталон чувствительности {eq.iqBlock}</div> : null}
               </div>
             ),
           },
         ]}
       />
 
-      <table className="w-full border-collapse border border-black text-[8.5px] leading-[1.18]">
+      <table className="w-full border-collapse border border-black text-[8.5pt] leading-[1.15]">
         <thead>
           <tr className="text-center font-normal">
             <th className="border border-black px-1 py-1 font-normal w-[13%]">
@@ -121,12 +124,12 @@ export const FormG2RnkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineIt
               : 'Дефекты не обнаружены';
 
             return (
-              <tr key={row.id || `rk-row-${idx}`} className="text-center align-middle">
+              <tr
+                key={row.id || `rk-row-${idx}`}
+                className="text-center align-middle font-normal"
+              >
                 {idx === 0 && (
-                  <td
-                    className="border border-black px-1 py-1 font-semibold"
-                    rowSpan={rkRows.length}
-                  >
+                  <td className="border border-black px-1 py-1" rowSpan={rkRows.length}>
                     {jointCode}
                   </td>
                 )}
@@ -135,13 +138,15 @@ export const FormG2RnkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineIt
                     {jointSize}
                   </td>
                 )}
-                <td className="border border-black px-1 py-0.5">{row.sectionCode || `${idx + 1}`}</td>
-                <td className="border border-black px-1 py-0.5">
+                <td className="border border-black px-1 py-[1.5px]">
+                  {row.sectionCode || `${idx + 1}`}
+                </td>
+                <td className="border border-black px-1 py-[1.5px]">
                   {row.sensitivityMm || defaultSensitivity}
                 </td>
-                <td className="border border-black px-1 py-0.5">{rowCoords}</td>
-                <td className="border border-black px-1 py-0.5">{rowDesc}</td>
-                <td className="border border-black px-1 py-0.5">
+                <td className="border border-black px-1 py-[1.5px]">{rowCoords}</td>
+                <td className="border border-black px-1 py-[1.5px]">{rowDesc}</td>
+                <td className="border border-black px-1 py-[1.5px]">
                   {formatRuVerdictLower(row.verdict)}
                 </td>
                 {idx === 0 && (

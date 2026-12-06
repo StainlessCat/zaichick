@@ -35,6 +35,7 @@ interface LabJournalTabProps {
   libraryDocs: LabDocumentMeta[];
   canEdit: boolean;
   onOpenConclusion: (jointId: string, method: LabConclusionMethodKey) => void;
+  onPrintFormG?: (conclusion: LabDetailedConclusion, joint: WeldJoint) => void;
   onUploadDoc: (params: UploadLabDocParams) => Promise<LabDocumentMeta>;
   onPreviewDoc: (doc: LabDocumentMeta) => void;
 }
@@ -50,6 +51,7 @@ export const LabJournalTab: React.FC<LabJournalTabProps> = ({
   libraryDocs,
   canEdit,
   onOpenConclusion,
+  onPrintFormG,
   onUploadDoc,
   onPreviewDoc,
 }) => {
@@ -289,7 +291,7 @@ export const LabJournalTab: React.FC<LabJournalTabProps> = ({
                   <th className="py-2.5 px-3">Дефекты</th>
                   <th className="py-2.5 px-3">Оценка</th>
                   <th className="py-2.5 px-3">Специалисты</th>
-                  <th className="py-2.5 px-3 text-right">Скан</th>
+                  <th className="py-2.5 px-3 text-right">Документ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -335,15 +337,31 @@ export const LabJournalTab: React.FC<LabJournalTabProps> = ({
                         <div>Выдал: {r.issuedBy}</div>
                       </td>
                       <td className="py-2.5 px-3 text-right">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${
-                            r.hasSignedScan
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-slate-100 text-slate-500'
-                          }`}
-                        >
-                          {r.hasSignedScan ? 'Есть' : 'Нет'}
-                        </span>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {conc && onPrintFormG && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const joint = joints.find((j) => j.id === conc.jointId);
+                                if (joint) onPrintFormG(conc, joint);
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>Печать Г</span>
+                            </button>
+                          )}
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold ${
+                              r.hasSignedScan
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
+                            {r.hasSignedScan ? 'Скан есть' : 'Нет скана'}
+                          </span>
+                        </div>
                       </td>
                     </tr>
                   );

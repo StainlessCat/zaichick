@@ -661,16 +661,17 @@ export const LabConclusionDrawer: React.FC<LabConclusionDrawerProps> = (props) =
               Закрыть
             </button>
 
-            {existingConclusion && (
-              <button
-                type="button"
-                onClick={() => onOpenPrintFormG(existingConclusion)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 text-xs font-semibold text-[#1e3799] hover:bg-blue-100 cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Печать формы Г</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                const previewConc = form.buildPreviewConclusion() || existingConclusion;
+                if (previewConc) onOpenPrintFormG(previewConc);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 text-xs font-semibold text-[#1e3799] hover:bg-blue-100 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Печать формы Г</span>
+            </button>
 
             {canEdit && (
               <>
