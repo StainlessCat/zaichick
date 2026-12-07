@@ -20,7 +20,8 @@ coverage/
 /data/
 !src/data/
 
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 .idea/
 .antigravity/
 .aistudio/
@@ -28,3 +29,6 @@ coverage/
 # Prevent accidental auto-merging of dev overrides in production
 docker-compose.override.yml
 docker-compose.override.yaml
+
+# Локальные артефакты запуска (start.sh)
+.run/

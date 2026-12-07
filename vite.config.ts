@@ -53,6 +53,18 @@ export default defineConfig(() => {
         '/api': {
           target: process.env.VITE_API_TARGET || 'http://127.0.0.1:8000',
           changeOrigin: true,
+          // Бэкенд проверяет Origin/Referer для cookie-запросов (CSRF).
+          // changeOrigin переписывает Host на 127.0.0.1:8000, поэтому пробрасываем
+          // исходный Host в X-Forwarded-Host — иначе запросы с http://<LAN-IP>:3000
+          // получают 403 «недоверенный источник Origin».
+          configure: (proxy) => {
+            proxy.on('proxyReq', (proxyReq, req) => {
+              const originalHost = req.headers.host;
+              if (originalHost) {
+                proxyReq.setHeader('X-Forwarded-Host', originalHost);
+              }
+            });
+          },
         },
       },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
