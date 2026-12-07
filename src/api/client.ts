@@ -105,6 +105,12 @@ export function parseRetryAfterHeader(value: string | null): number | undefined 
   return undefined;
 }
 
+import {
+  translateHttpStatusMessage,
+  translateRawErrorText,
+  translateValidationItem,
+} from '../utils/apiErrorTranslator';
+
 function parseErrorPayload(raw: unknown, status: number): {
   message: string;
   code?: string;
@@ -113,8 +119,11 @@ function parseErrorPayload(raw: unknown, status: number): {
   conflict?: OptimisticConflictDto;
 } {
   if (!raw || typeof raw !== 'object') {
+    const rawStr = typeof raw === 'string' ? raw : '';
     return {
-      message: `Ошибка сервера HTTP ${status}`,
+      message: rawStr
+        ? translateRawErrorText(rawStr, status, translateHttpStatusMessage(status))
+        : translateHttpStatusMessage(status),
       detail: raw,
     };
   }
@@ -123,25 +132,18 @@ function parseErrorPayload(raw: unknown, status: number): {
 
   if (typeof detail === 'string') {
     return {
-      message: detail,
+      message: translateRawErrorText(detail, status, translateHttpStatusMessage(status)),
       code: typeof obj.code === 'string' ? obj.code : undefined,
       detail,
     };
   }
 
   if (Array.isArray(detail)) {
-    const msgs = detail
-      .map((item) => {
-        if (item && typeof item === 'object') {
-          const rec = item as Record<string, unknown>;
-          const loc = Array.isArray(rec.loc) ? rec.loc.join('.') : '';
-          return loc ? `${loc}: ${String(rec.msg || '')}` : String(rec.msg || JSON.stringify(rec));
-        }
-        return String(item);
-      })
-      .join('; ');
+    const msgs = Array.from(new Set(detail.map(translateValidationItem)))
+      .filter(Boolean)
+      .join(' ');
     return {
-      message: msgs || `Ошибка валидации запроса (HTTP ${status})`,
+      message: msgs || translateHttpStatusMessage(status),
       code: 'VALIDATION_ERROR',
       detail,
     };
@@ -150,10 +152,13 @@ function parseErrorPayload(raw: unknown, status: number): {
   if (detail && typeof detail === 'object') {
     const detObj = detail as Record<string, unknown>;
     const code = typeof detObj.code === 'string' ? detObj.code : undefined;
-    const msg =
+    const rawMsg =
       (typeof detObj.message === 'string' && detObj.message) ||
       (typeof obj.message === 'string' && obj.message) ||
-      `Ошибка сервера HTTP ${status}`;
+      '';
+    const msg = rawMsg
+      ? translateRawErrorText(rawMsg, status, translateHttpStatusMessage(status))
+      : translateHttpStatusMessage(status);
     const errors = Array.isArray(detObj.errors)
       ? (detObj.errors as ValidationIssueDto[])
       : undefined;
@@ -171,7 +176,7 @@ function parseErrorPayload(raw: unknown, status: number): {
   }
 
   return {
-    message: `Ошибка сервера HTTP ${status}`,
+    message: translateHttpStatusMessage(status),
     detail: raw,
   };
 }

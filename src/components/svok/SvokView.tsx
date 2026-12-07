@@ -47,13 +47,16 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
 
   const selectedObjectName = app.selectedObjectName;
   const facilities = app.derivedFacilities;
-  const activeFacility = useMemo(
-    () =>
-      selectedObjectName && selectedObjectName !== 'ALL'
-        ? facilities.find((f) => f.name.trim() === selectedObjectName.trim())
-        : undefined,
-    [facilities, selectedObjectName]
-  );
+  const activeFacility = useMemo(() => {
+    if (!selectedObjectName || selectedObjectName === 'ALL') return undefined;
+    const clean = selectedObjectName.trim().toLowerCase();
+    return (
+      facilities.find((f) => f.name.trim().toLowerCase() === clean) ||
+      facilities.find(
+        (f) => Boolean(f.shortName) && f.shortName.trim().toLowerCase() === clean
+      )
+    );
+  }, [facilities, selectedObjectName]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isAdding, setIsAdding] = useState(false);
@@ -105,19 +108,25 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
     const map = new Map<string, number>();
     if (!activeFacility) return map;
     const objNorm = activeFacility.name.trim().toLowerCase();
+    const shortNorm = activeFacility.shortName?.trim().toLowerCase() || '';
+    const matchesFacility = (objName?: string | null, rowFacilityId?: string | null) => {
+      if (rowFacilityId && rowFacilityId === activeFacility.id) return true;
+      const norm = (objName || '').trim().toLowerCase();
+      return Boolean(norm) && (norm === objNorm || (Boolean(shortNorm) && norm === shortNorm));
+    };
     const bump = (rd: string) => {
       const k = normalizeRdCodeForCompare(rd);
       if (!k) return;
       map.set(k, (map.get(k) || 0) + 1);
     };
     for (const l of app.projectLineList) {
-      if ((l.objectName || '').trim().toLowerCase() === objNorm) bump(l.rdCode);
+      if (matchesFacility(l.objectName, l.facilityId)) bump(l.rdCode);
     }
     for (const item of app.lrvCatalog) {
-      if ((item.objectName || '').trim().toLowerCase() === objNorm) bump(item.rdCode);
+      if (matchesFacility(item.objectName, item.facilityId)) bump(item.rdCode);
     }
     for (const j of app.joints) {
-      if ((j.objectName || '').trim().toLowerCase() === objNorm) bump(j.rdCode);
+      if (matchesFacility(j.objectName, j.facilityId)) bump(j.rdCode);
     }
     return map;
   }, [activeFacility, app.projectLineList, app.lrvCatalog, app.joints]);

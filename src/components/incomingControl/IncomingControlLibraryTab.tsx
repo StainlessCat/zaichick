@@ -6,6 +6,7 @@ import {
   type IncomingControlDocumentMeta,
 } from '../../types/incomingControl';
 import type { FacilityObject } from '../../types/welding';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 
 interface IncomingControlLibraryTabProps {
   documents: IncomingControlDocumentMeta[];
@@ -111,7 +112,7 @@ export const IncomingControlLibraryTab: React.FC<IncomingControlLibraryTabProps>
       if (fileInputRef.current) fileInputRef.current.value = '';
       setShowUploadForm(false);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Ошибка загрузки документа');
+      setFormError(formatApiErrorForUser(err, 'Не удалось загрузить документ.'));
     } finally {
       setSubmitting(false);
     }

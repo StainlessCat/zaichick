@@ -7,6 +7,7 @@ import {
   type IncomingControlDocumentMeta,
   type LrvLinkedIncomingControlSummary,
 } from '../../types/incomingControl';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 
 interface IncomingControlDocPreviewModalProps {
   isOpen: boolean;
@@ -139,7 +140,7 @@ export const IncomingControlDocPreviewModal: React.FC<IncomingControlDocPreviewM
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Не удалось загрузить список документов');
+        setError(formatApiErrorForUser(err, 'Не удалось загрузить список документов.'));
       })
       .finally(() => {
         if (!cancelled) setLoadingList(false);
@@ -177,7 +178,7 @@ export const IncomingControlDocPreviewModal: React.FC<IncomingControlDocPreviewM
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : 'Не удалось открыть файл');
+        setError(formatApiErrorForUser(err, 'Не удалось открыть файл.'));
       })
       .finally(() => {
         if (!cancelled) setLoadingBlob(false);
@@ -206,7 +207,7 @@ export const IncomingControlDocPreviewModal: React.FC<IncomingControlDocPreviewM
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось скачать документ');
+      setError(formatApiErrorForUser(err, 'Не удалось скачать документ.'));
     }
   };
 

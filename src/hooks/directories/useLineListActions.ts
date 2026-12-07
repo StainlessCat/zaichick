@@ -17,6 +17,7 @@ import type {
   LineBatchImportSummary,
   LineImportDuplicateMode,
 } from '../../utils/linelistImportValidation';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 import { UUID_RE } from './common';
 
 const EXECUTIVE_DOCS_CACHE_KEY = 'zaychick_executive_docs_v1';
@@ -717,7 +718,12 @@ export function useLineListActions(params: UseLineListActionsParams) {
         return;
       }
       handleSaveFacilityLocationLocal(facilityName, loc);
-      const serverFac = serverFacilities.find((f) => f.name === facilityName);
+      const facLower = facilityName.trim().toLowerCase();
+      const serverFac = serverFacilities.find(
+        (f) =>
+          f.name.trim().toLowerCase() === facLower ||
+          (Boolean(f.shortName) && f.shortName.trim().toLowerCase() === facLower)
+      );
       if (serverFac && UUID_RE.test(serverFac.id)) {
         try {
           const updated = await zaychickApi.updateFacility(serverFac.id, {
@@ -828,14 +834,25 @@ export function useLineListActions(params: UseLineListActionsParams) {
         return { ok: false, error: msg };
       }
       const cleanName = facilityName.trim();
+      const cleanLower = cleanName.toLowerCase();
       try {
         setIsDbSyncing(true);
-        const serverFac = serverFacilities.find(
-          (f) => f.name.trim() === cleanName
+        let serverFac = serverFacilities.find(
+          (f) =>
+            f.name.trim().toLowerCase() === cleanLower ||
+            (Boolean(f.shortName) && f.shortName.trim().toLowerCase() === cleanLower)
         );
-        const facId = serverFac?.id && UUID_RE.test(serverFac.id)
-          ? serverFac.id
-          : await ensureFacilityId(cleanName, serverFac?.id);
+        const facId =
+          serverFac?.id && UUID_RE.test(serverFac.id)
+            ? serverFac.id
+            : await ensureFacilityId(cleanName, serverFac?.id);
+
+        if (!serverFac || serverFac.version === undefined) {
+          const freshList = await zaychickApi.listFacilities();
+          setServerFacilities(freshList);
+          serverFac = freshList.find((f) => f.id === facId) || serverFac;
+        }
+
         const version = serverFac?.version ?? 1;
         const updatedFac = await zaychickApi.updateFacilitySvok(facId, {
           version,
@@ -856,23 +873,33 @@ export function useLineListActions(params: UseLineListActionsParams) {
           const renameMap = new Map(
             renames.map((r) => [r.previousCode!.trim(), r.code.trim()])
           );
+          const matchesObject = (objName: string, rowFacilityId?: string | null) => {
+            if (rowFacilityId && rowFacilityId === facId) return true;
+            const norm = (objName || '').trim().toLowerCase();
+            return (
+              norm === cleanLower ||
+              norm === updatedFac.name.trim().toLowerCase() ||
+              (Boolean(updatedFac.shortName) &&
+                norm === updatedFac.shortName.trim().toLowerCase())
+            );
+          };
           setProjectLineList((prev) =>
             prev.map((l) =>
-              l.objectName.trim() === cleanName && renameMap.has(l.rdCode.trim())
+              matchesObject(l.objectName, l.facilityId) && renameMap.has(l.rdCode.trim())
                 ? { ...l, rdCode: renameMap.get(l.rdCode.trim())! }
                 : l
             )
           );
           setLrvCatalog((prev) =>
             prev.map((it) =>
-              it.objectName.trim() === cleanName && renameMap.has(it.rdCode.trim())
+              matchesObject(it.objectName, it.facilityId) && renameMap.has(it.rdCode.trim())
                 ? { ...it, rdCode: renameMap.get(it.rdCode.trim())! }
                 : it
             )
           );
           setJoints((prev) =>
             prev.map((j) =>
-              j.objectName.trim() === cleanName && renameMap.has(j.rdCode.trim())
+              matchesObject(j.objectName, j.facilityId) && renameMap.has(j.rdCode.trim())
                 ? { ...j, rdCode: renameMap.get(j.rdCode.trim())! }
                 : j
             )
@@ -883,10 +910,7 @@ export function useLineListActions(params: UseLineListActionsParams) {
         return { ok: true };
       } catch (err) {
         reportError(err, 'Ошибка сохранения СВОК');
-        const msg =
-          err instanceof Error && err.message
-            ? err.message
-            : 'Не удалось сохранить СВОК на сервере.';
+        const msg = formatApiErrorForUser(err, 'Не удалось сохранить СВОК на сервере.');
         return { ok: false, error: msg };
       } finally {
         setIsDbSyncing(false);

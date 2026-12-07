@@ -11,6 +11,7 @@ import type {
   SupportingDocEntry,
 } from '../../types/incomingControl';
 import type { FacilityObject, LRVItem } from '../../types/welding';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 import { formatExpectedLrvGeometry } from '../../utils/incomingControlGeometry';
 import { resolveEffectiveLrvFields } from '../../utils/materialControlLogic';
 import {
@@ -621,7 +622,9 @@ export function useIncomingControlActForm({
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось сохранить акт входного контроля');
+      setError(
+        formatApiErrorForUser(err, 'Не удалось сохранить акт входного контроля.')
+      );
     } finally {
       setSaving(false);
     }

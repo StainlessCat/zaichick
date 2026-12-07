@@ -5,6 +5,7 @@ import type {
   ResponsiblePerson,
 } from '../../types/incomingControl';
 import type { FacilityObject } from '../../types/welding';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 
 interface IncomingControlResponsibleCatalogTabProps {
   activeFacility: FacilityObject | null;
@@ -60,6 +61,7 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
   const [pipelineBinding, setPipelineBinding] = useState(headerDefaults.pipelineBinding);
   const [savingDefaults, setSavingDefaults] = useState(false);
   const [defaultsSaved, setDefaultsSaved] = useState(false);
+  const [defaultsError, setDefaultsError] = useState<string | null>(null);
 
   useEffect(() => {
     setOrgMinistry(headerDefaults.orgMinistry);
@@ -109,7 +111,7 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
       });
       resetPersonForm();
     } catch (err) {
-      setPersonError(err instanceof Error ? err.message : 'Ошибка сохранения записи');
+      setPersonError(formatApiErrorForUser(err, 'Не удалось сохранить запись.'));
     } finally {
       setSavingPerson(false);
     }
@@ -120,6 +122,7 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
     if (!activeFacility) return;
     setSavingDefaults(true);
     setDefaultsSaved(false);
+    setDefaultsError(null);
     try {
       await onSaveHeaderDefaults(activeFacility.id, {
         orgMinistry: orgMinistry.trim(),
@@ -132,6 +135,10 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
       });
       setDefaultsSaved(true);
       window.setTimeout(() => setDefaultsSaved(false), 2500);
+    } catch (err) {
+      setDefaultsError(
+        formatApiErrorForUser(err, 'Не удалось сохранить реквизиты шапки акта.')
+      );
     } finally {
       setSavingDefaults(false);
     }
@@ -166,6 +173,12 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
             </button>
           )}
         </div>
+
+        {defaultsError && (
+          <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            {defaultsError}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
@@ -379,7 +392,11 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
                             <button
                               type="button"
                               onClick={() => {
-                                void onDeletePerson(p.id);
+                                void onDeletePerson(p.id).catch((err) => {
+                                  setPersonError(
+                                    formatApiErrorForUser(err, 'Не удалось удалить запись.')
+                                  );
+                                });
                                 setConfirmDeleteId(null);
                               }}
                               className="rounded px-2 py-1 text-xs font-medium bg-rose-600 text-white hover:bg-rose-700"

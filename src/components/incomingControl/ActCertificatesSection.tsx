@@ -14,6 +14,7 @@ import type {
   IncomingControlDocumentMeta,
 } from '../../types/incomingControl';
 import type { LRVItem, LrvUnit } from '../../types/welding';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 import { findMatchingLibraryDocs } from '../../utils/incomingControlDocMatching';
 import { resolveEffectiveLrvFields } from '../../utils/materialControlLogic';
 
@@ -113,7 +114,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
       });
       onAttachLibraryDoc(uploaded.id);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Ошибка загрузки скана сертификата');
+      onError(formatApiErrorForUser(err, 'Не удалось загрузить скан сертификата.'));
     } finally {
       setUploadingCertKey(null);
     }

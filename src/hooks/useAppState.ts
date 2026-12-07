@@ -45,34 +45,45 @@ export { STORAGE_KEYS, EMPTY_FACILITY_FALLBACK };
 export type { AppDataSnapshot };
 
 
-const VALID_SECTIONS = new Set([
-  'registry',
-  'testing_circuits',
-  'laboratory',
-  'project_linelist',
-  'welding_tech',
-  'journals',
-  'readiness',
-  'lrv_catalog',
-  'audit_log',
-  'user_guide',
-]);
+const VALID_SECTIONS_MAP: Record<AppSection, true> = {
+  registry: true,
+  testing_circuits: true,
+  executive_docs: true,
+  svok: true,
+  laboratory: true,
+  project_linelist: true,
+  welding_tech: true,
+  journals: true,
+  readiness: true,
+  lrv_catalog: true,
+  incoming_control: true,
+  audit_log: true,
+  user_guide: true,
+};
+
+export const VALID_SECTIONS = new Set<string>(Object.keys(VALID_SECTIONS_MAP));
+
+export function resolveValidSection(raw: string | null | undefined): AppSection | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  return VALID_SECTIONS.has(trimmed) ? (trimmed as AppSection) : null;
+}
 
 const STORAGE_ACTIVE_SECTION = 'zaychick_active_section';
 const STORAGE_SELECTED_OBJECT = 'zaychick_selected_object_name';
 const STORAGE_SELECTED_RD = 'zaychick_selected_rd_code';
 
-function getInitialActiveSection(): AppSection {
+export function getInitialActiveSection(): AppSection {
   try {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      const tabParam = params.get('tab') || params.get('section');
-      if (tabParam && VALID_SECTIONS.has(tabParam)) {
-        return tabParam as AppSection;
+      const tabSection = resolveValidSection(params.get('tab') || params.get('section'));
+      if (tabSection) {
+        return tabSection;
       }
-      const saved = localStorage.getItem(STORAGE_ACTIVE_SECTION);
-      if (saved && VALID_SECTIONS.has(saved)) {
-        return saved as AppSection;
+      const savedSection = resolveValidSection(localStorage.getItem(STORAGE_ACTIVE_SECTION));
+      if (savedSection) {
+        return savedSection;
       }
     }
   } catch {
@@ -254,8 +265,9 @@ export function useAppState() {
       try {
         const params = new URLSearchParams(window.location.search);
         const tab = params.get('tab') || params.get('section');
-        if (tab && VALID_SECTIONS.has(tab)) {
-          setActiveSection(tab as AppSection);
+        const resolvedTab = resolveValidSection(tab);
+        if (resolvedTab) {
+          setActiveSection(resolvedTab);
         }
         const proj = params.get('project') || params.get('object');
         if (proj !== null) {

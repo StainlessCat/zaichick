@@ -205,30 +205,35 @@ async def update_facility(
     old_snap = orm_snapshot(facility, FacilityOut)
     apply_patch_fields(facility, patch_data, skip={"rd_codes"})
     if payload.rd_codes is not None:
-        existing_by_code = {rc.code: rc for rc in facility.rd_codes}
-        facility.rd_codes = [
-            FacilityRdCode(
-                id=(
-                    existing_by_code[rd.code.strip()].id
-                    if rd.code.strip() in existing_by_code
-                    else uuid.uuid4()
-                ),
-                facility_id=facility.id,
-                code=rd.code.strip(),
-                title=rd.title.strip(),
-                actual_revision=(
-                    rd.actual_revision.strip()
-                    if rd.actual_revision
-                    else (
-                        existing_by_code[rd.code.strip()].actual_revision
-                        if rd.code.strip() in existing_by_code
-                        else ""
+        existing_by_code = {rc.code.strip(): rc for rc in facility.rd_codes}
+        next_rd_codes: list[FacilityRdCode] = []
+        for rd in payload.rd_codes:
+            code_clean = rd.code.strip()
+            existing_rc = existing_by_code.get(code_clean)
+            if existing_rc is not None:
+                existing_rc.code = code_clean
+                existing_rc.title = rd.title.strip()
+                if rd.actual_revision:
+                    existing_rc.actual_revision = rd.actual_revision.strip()
+                existing_rc.contours = list(rd.contours)
+                next_rd_codes.append(existing_rc)
+            else:
+                next_rd_codes.append(
+                    FacilityRdCode(
+                        id=uuid.uuid4(),
+                        facility_id=facility.id,
+                        code=code_clean,
+                        title=rd.title.strip(),
+                        actual_revision=rd.actual_revision.strip() if rd.actual_revision else "",
+                        contours=list(rd.contours),
                     )
-                ),
-                contours=list(rd.contours),
-            )
-            for rd in payload.rd_codes
-        ]
+                )
+        kept_ids = {rc.id for rc in next_rd_codes}
+        for old_rc in list(facility.rd_codes):
+            if old_rc.id not in kept_ids:
+                facility.rd_codes.remove(old_rc)
+        await session.flush()
+        facility.rd_codes = next_rd_codes
     facility.updated_at = datetime.now(timezone.utc)
     await session.flush()
 
@@ -341,16 +346,22 @@ async def update_facility_svok(
             source_rc = existing_by_code[code_clean]
             kept_old_codes.add(code_clean)
 
-        new_rd_codes.append(
-            FacilityRdCode(
-                id=source_rc.id if source_rc else uuid.uuid4(),
-                facility_id=facility.id,
-                code=code_clean,
-                title=title_clean,
-                actual_revision=rev_clean,
-                contours=list(source_rc.contours) if source_rc else [],
+        if source_rc is not None:
+            source_rc.code = code_clean
+            source_rc.title = title_clean
+            source_rc.actual_revision = rev_clean
+            new_rd_codes.append(source_rc)
+        else:
+            new_rd_codes.append(
+                FacilityRdCode(
+                    id=uuid.uuid4(),
+                    facility_id=facility.id,
+                    code=code_clean,
+                    title=title_clean,
+                    actual_revision=rev_clean,
+                    contours=[],
+                )
             )
-        )
 
     # Check referential integrity for removed RD codes
     removed_codes = [c for c in existing_by_code if c not in kept_old_codes]
@@ -425,6 +436,11 @@ async def update_facility_svok(
             .values(rd_code=new_code)
         )
 
+    kept_ids = {rc.id for rc in new_rd_codes}
+    for old_rc in list(facility.rd_codes):
+        if old_rc.id not in kept_ids:
+            facility.rd_codes.remove(old_rc)
+    await session.flush()
     facility.rd_codes = new_rd_codes
     facility.version += 1
     facility.updated_at = datetime.now(timezone.utc)

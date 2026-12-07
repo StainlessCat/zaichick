@@ -8,6 +8,8 @@ import {
   bulkUpdateJointsTemperaturesFromArchive,
   deriveFacilitiesFromLineList,
   fetchAmbientTemperatureAuto,
+  findMatchingFacility,
+  mergeServerFacilitiesWithDerived,
   resolveFacilityDefaultLocation,
 } from '../../utils/weldingLogic';
 import { FACILITY_OBJECTS } from '../../data/seedData';
@@ -70,25 +72,31 @@ export function useFacilityWeatherState({
 
   // Производные списки объектов (из серверного списка facilities + лайнлиста)
   const derivedFacilities = useMemo(() => {
+    const metaSource =
+      serverFacilities.length > 0 ? serverFacilities : FACILITY_OBJECTS;
     const base = deriveFacilitiesFromLineList(
       projectLineList,
-      serverFacilities.length > 0 ? serverFacilities : FACILITY_OBJECTS,
+      metaSource,
       true
     );
-    const merged = base.map((fac) => {
-      const over = facilityGeoOverrides[fac.name];
+    const withServer = mergeServerFacilitiesWithDerived(base, metaSource);
+
+    const merged = withServer.map((fac) => {
+      const over =
+        facilityGeoOverrides[fac.name] ||
+        (fac.shortName ? facilityGeoOverrides[fac.shortName] : undefined);
       if (!over) return fac;
       return {
         ...fac,
-        region: over.region,
+        region: over.region || fac.region,
         weatherStation: over.weatherStation || fac.weatherStation,
         weatherStationId: over.weatherStationId || fac.weatherStationId,
         weatherStationDistanceKm:
           over.weatherStationDistanceKm ?? fac.weatherStationDistanceKm,
         weatherStationSource:
           over.weatherStationSource || fac.weatherStationSource,
-        latitude: over.latitude,
-        longitude: over.longitude,
+        latitude: over.latitude ?? fac.latitude,
+        longitude: over.longitude ?? fac.longitude,
         weatherArchive: over.weatherArchive || fac.weatherArchive,
         weatherObservations: over.weatherObservations || fac.weatherObservations,
         customWeatherStations:
@@ -96,9 +104,8 @@ export function useFacilityWeatherState({
       };
     });
 
-    const existingNames = new Set(merged.map((f) => f.name));
     Object.entries(facilityGeoOverrides).forEach(([objName, over], idx) => {
-      if (!existingNames.has(objName)) {
+      if (!findMatchingFacility(merged, objName)) {
         merged.push({
           id: `fac-standalone-${idx}-${objName}`,
           name: objName,
@@ -123,7 +130,7 @@ export function useFacilityWeatherState({
 
   const currentFacility = useMemo(
     () =>
-      derivedFacilities.find((f) => f.name === selectedObjectName) ||
+      findMatchingFacility(derivedFacilities, selectedObjectName) ||
       derivedFacilities[0] ||
       EMPTY_FACILITY_FALLBACK,
     [derivedFacilities, selectedObjectName]

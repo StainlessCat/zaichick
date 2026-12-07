@@ -13,6 +13,7 @@ import type {
   IncomingControlDocType,
   IncomingControlDocumentMeta,
 } from '../../types/incomingControl';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 import { findMatchingLibraryDocs } from '../../utils/incomingControlDocMatching';
 
 interface ActSignedScanWidgetProps {
@@ -101,7 +102,7 @@ export const ActSignedScanWidget: React.FC<ActSignedScanWidgetProps> = ({
       });
       onAttachLibraryDoc(uploaded.id);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Ошибка загрузки скана подписанного акта');
+      onError(formatApiErrorForUser(err, 'Не удалось загрузить скан подписанного акта.'));
     } finally {
       setUploading(false);
     }

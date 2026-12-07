@@ -2,10 +2,12 @@ import { test, assert } from 'vitest';
 import {
   deriveFacilitiesFromJoints,
   deriveFacilitiesFromLineList,
+  findMatchingFacility,
   formatJointSummary,
   getJointEquivDiaInch,
   getJointNominalInch,
   isJointWelded,
+  mergeServerFacilitiesWithDerived,
 } from './jointDerived';
 import type { FacilityObject, ProjectLineItem, WeldJoint } from '../types/welding';
 
@@ -139,3 +141,76 @@ test('jointDerived: isJointWelded and formatJointSummary helpers work', () => {
   });
   assert.equal(summary, 'ГСП-1 / 01-100 / Стык 010');
 });
+
+test('jointDerived: mergeServerFacilitiesWithDerived preserves SVOK rdCodes, actualRevision, UUID, and zero-line server facilities', () => {
+  const facUuid = '11111111-1111-4111-8111-111111111111';
+  const emptyFacUuid = '22222222-2222-4222-8222-222222222222';
+  const serverFacilities: FacilityObject[] = [
+    {
+      id: facUuid,
+      name: 'УКПГ-1С Харасавэйского ГКМ',
+      shortName: 'УКПГ-1С',
+      region: 'ЯНАО',
+      weatherStation: 'Харасавэй',
+      latitude: 71.09,
+      longitude: 66.82,
+      version: 3,
+      rdCodes: [
+        { code: '01-ГП', title: 'Газопровод', actualRevision: 'Изм. 2', contours: [] },
+        { code: '04-НОВЫЙ-СВОК', title: 'Новый комплект РД', actualRevision: 'Изм. 1', contours: [] },
+      ],
+    },
+    {
+      id: emptyFacUuid,
+      name: 'КС Бованенково',
+      shortName: 'КС Бованенково',
+      region: 'ЯНАО',
+      weatherStation: 'Бованенково',
+      latitude: 70.3,
+      longitude: 68.4,
+      version: 2,
+      rdCodes: [
+        { code: 'РД-01', title: 'Компрессорный цех', actualRevision: '0', contours: [] },
+      ],
+    },
+  ];
+
+  const lines: ProjectLineItem[] = [
+    {
+      id: 'l1',
+      facilityId: facUuid,
+      objectName: 'УКПГ-1С',
+      rdCode: '01-ГП',
+      lineNumber: '01-ГП-1.1',
+      lineName: 'Газопровод',
+      testContour: 'К-1',
+    } as ProjectLineItem,
+  ];
+
+  const derived = deriveFacilitiesFromLineList(lines, serverFacilities, true);
+  assert.equal(derived.length, 1);
+  assert.equal(derived[0].id, facUuid);
+  assert.equal(derived[0].version, 3);
+  assert.equal(derived[0].rdCodes[0].actualRevision, 'Изм. 2');
+
+  const merged = mergeServerFacilitiesWithDerived(derived, serverFacilities);
+  assert.equal(merged.length, 2);
+
+  const ukpg = findMatchingFacility(merged, 'УКПГ-1С');
+  assert.equal(ukpg?.id, facUuid);
+  assert.equal(ukpg?.version, 3);
+  assert.deepEqual(
+    ukpg?.rdCodes.map((r) => ({ code: r.code, rev: r.actualRevision })),
+    [
+      { code: '01-ГП', rev: 'Изм. 2' },
+      { code: '04-НОВЫЙ-СВОК', rev: 'Изм. 1' },
+    ]
+  );
+
+  const ks = findMatchingFacility(merged, 'КС Бованенково');
+  assert.equal(ks?.id, emptyFacUuid);
+  assert.equal(ks?.version, 2);
+  assert.equal(ks?.rdCodes.length, 1);
+  assert.equal(ks?.rdCodes[0].code, 'РД-01');
+});
+

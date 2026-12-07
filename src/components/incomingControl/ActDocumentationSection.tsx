@@ -16,6 +16,7 @@ import {
   type IncomingControlDocumentMeta,
   type SupportingDocEntry,
 } from '../../types/incomingControl';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 import {
   findMatchingLibraryDocs,
   inferSupportingDocType,
@@ -124,7 +125,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
       });
       onAttachLibraryDoc(uploaded.id);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Ошибка загрузки скана документа');
+      onError(formatApiErrorForUser(err, 'Не удалось загрузить скан документа.'));
     } finally {
       setUploadingRowId(null);
     }
@@ -169,7 +170,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
       setUploadDocNumber('');
       setUploadDocTitle('');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'Ошибка загрузки файла');
+      onError(formatApiErrorForUser(err, 'Не удалось загрузить файл.'));
     } finally {
       setUploadingFile(false);
     }

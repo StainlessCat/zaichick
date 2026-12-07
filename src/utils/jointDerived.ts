@@ -43,6 +43,28 @@ export function getJointNominalInch(
 }
 
 /**
+ * Находит объект строительства по UUID, полному наименованию или краткому наименованию (без учёта регистра и пробелов).
+ */
+export function findMatchingFacility(
+  facilities: FacilityObject[],
+  objName?: string | null,
+  facilityId?: string | null
+): FacilityObject | undefined {
+  if (facilityId) {
+    const byId = facilities.find((f) => f.id === facilityId);
+    if (byId) return byId;
+  }
+  const clean = String(objName ?? '').trim().toLowerCase();
+  if (!clean) return undefined;
+  return (
+    facilities.find((f) => f.name.trim().toLowerCase() === clean) ||
+    facilities.find(
+      (f) => Boolean(f.shortName) && f.shortName.trim().toLowerCase() === clean
+    )
+  );
+}
+
+/**
  * Формирует структуру объектов строительства, шифров РД и контуров испытаний на основании лайнлиста.
  * Все данные по объектам, шифрам РД и названиям линий система изначально берёт из лайнлиста.
  */
@@ -53,7 +75,10 @@ export function deriveFacilitiesFromLineList(
 ): FacilityObject[] {
   const objMap = new Map<
     string,
-    Map<string, { contours: Set<string>; title: string }>
+    {
+      facilityId?: string;
+      rdMap: Map<string, { contours: Set<string>; title: string }>;
+    }
   >();
 
   for (const item of lineList || []) {
@@ -67,16 +92,28 @@ export function deriveFacilitiesFromLineList(
     const contour = String(rawContour).trim();
     if (!objName || !rd) continue;
 
-    let rdMap = objMap.get(objName);
-    if (!rdMap) {
-      rdMap = new Map();
-      objMap.set(objName, rdMap);
+    let objEntry = objMap.get(objName);
+    if (!objEntry) {
+      objEntry = {
+        facilityId: item.facilityId || undefined,
+        rdMap: new Map(),
+      };
+      objMap.set(objName, objEntry);
+    } else if (!objEntry.facilityId && item.facilityId) {
+      objEntry.facilityId = item.facilityId;
     }
 
-    let rdEntry = rdMap.get(rd);
+    let rdEntry = objEntry.rdMap.get(rd);
     if (!rdEntry) {
-      const metaFacility = fallbackMeta.find((f) => f.name === objName);
-      const metaRd = metaFacility?.rdCodes.find((r) => r.code === rd);
+      const metaFacility = findMatchingFacility(
+        fallbackMeta,
+        objName,
+        objEntry.facilityId
+      );
+      const rdLower = rd.toLowerCase();
+      const metaRd = metaFacility?.rdCodes.find(
+        (r) => r.code.trim().toLowerCase() === rdLower
+      );
       const lineNum = String(item.lineNumber ?? '').trim();
       const lineTitle = String(item.lineName ?? '').trim();
       rdEntry = {
@@ -85,7 +122,7 @@ export function deriveFacilitiesFromLineList(
           metaRd?.title ||
           (lineTitle ? `Линия ${lineNum} (${lineTitle})` : `Линия ${lineNum}`),
       };
-      rdMap.set(rd, rdEntry);
+      objEntry.rdMap.set(rd, rdEntry);
     }
 
     if (contour) {
@@ -95,17 +132,28 @@ export function deriveFacilitiesFromLineList(
 
   const result: FacilityObject[] = [];
   let idx = 1;
-  for (const [objName, rdMap] of objMap.entries()) {
-    const metaFacility = fallbackMeta.find((f) => f.name === objName);
+  for (const [objName, objEntry] of objMap.entries()) {
+    const metaFacility = findMatchingFacility(
+      fallbackMeta,
+      objName,
+      objEntry.facilityId
+    );
     const isVolkhov = objName.toLowerCase().includes('волхов');
-    const rdCodes = Array.from(rdMap.entries()).map(([code, data]) => ({
-      code,
-      title: data.title,
-      contours: Array.from(data.contours),
-    }));
+    const rdCodes = Array.from(objEntry.rdMap.entries()).map(([code, data]) => {
+      const codeLower = code.trim().toLowerCase();
+      const metaRd = metaFacility?.rdCodes.find(
+        (r) => r.code.trim().toLowerCase() === codeLower
+      );
+      return {
+        code,
+        title: metaRd?.title || data.title,
+        actualRevision: metaRd?.actualRevision || '',
+        contours: Array.from(data.contours),
+      };
+    });
 
     result.push({
-      id: metaFacility?.id || `obj-ll-${idx++}`,
+      id: metaFacility?.id || objEntry.facilityId || `obj-ll-${idx++}`,
       name: objName,
       shortName: metaFacility?.shortName || objName,
       region:
@@ -120,9 +168,18 @@ export function deriveFacilitiesFromLineList(
           : objName.toLowerCase().includes('заполярн')
           ? 'Метеопункт Тазовский (Заполярное)'
           : `Метеопункт ${metaFacility?.shortName || objName}`),
+      weatherStationId: metaFacility?.weatherStationId,
+      weatherStationDistanceKm: metaFacility?.weatherStationDistanceKm,
+      weatherStationSource: metaFacility?.weatherStationSource,
+      weatherLastCheckStatus: metaFacility?.weatherLastCheckStatus,
+      weatherLastCheckedAt: metaFacility?.weatherLastCheckedAt,
+      weatherLastErrorMessage: metaFacility?.weatherLastErrorMessage,
       latitude: metaFacility?.latitude ?? (isVolkhov ? 59.93 : 68.5),
       longitude: metaFacility?.longitude ?? (isVolkhov ? 32.34 : 72.0),
       weatherArchive: metaFacility?.weatherArchive,
+      weatherObservations: metaFacility?.weatherObservations,
+      customWeatherStations: metaFacility?.customWeatherStations,
+      version: metaFacility?.version,
       rdCodes,
     });
   }
@@ -131,6 +188,85 @@ export function deriveFacilitiesFromLineList(
     return result;
   }
   return result.length > 0 ? result : fallbackMeta;
+}
+
+/**
+ * Дополняет производный список объектов данными из серверного реестра:
+ * - сохраняет все шифры РД СВОК (в т.ч. ещё не использованные в лайнлисте) и их ревизии;
+ * - включает серверные объекты без строк в лайнлисте с их реальными UUID, версиями и СВОК.
+ */
+export function mergeServerFacilitiesWithDerived(
+  derived: FacilityObject[],
+  serverFacilities: FacilityObject[]
+): FacilityObject[] {
+  const matchedServerIds = new Set<string>();
+  const merged = derived.map((fac) => {
+    const srv = findMatchingFacility(serverFacilities, fac.name, fac.id);
+    if (!srv) return fac;
+    matchedServerIds.add(srv.id);
+
+    const existingCodes = new Set(
+      (fac.rdCodes || []).map((r) => r.code.trim().toLowerCase())
+    );
+    const enrichedRdCodes = (fac.rdCodes || []).map((rc) => {
+      const codeLower = rc.code.trim().toLowerCase();
+      const srvRd = (srv.rdCodes || []).find(
+        (r) => r.code.trim().toLowerCase() === codeLower
+      );
+      return {
+        ...rc,
+        title: srvRd?.title || rc.title,
+        actualRevision: srvRd?.actualRevision ?? rc.actualRevision ?? '',
+        contours:
+          rc.contours && rc.contours.length > 0
+            ? rc.contours
+            : srvRd?.contours || [],
+      };
+    });
+
+    for (const srvRd of srv.rdCodes || []) {
+      const codeLower = srvRd.code.trim().toLowerCase();
+      if (!codeLower || existingCodes.has(codeLower)) continue;
+      existingCodes.add(codeLower);
+      enrichedRdCodes.push({
+        code: srvRd.code,
+        title: srvRd.title || '',
+        actualRevision: srvRd.actualRevision || '',
+        contours: Array.isArray(srvRd.contours) ? [...srvRd.contours] : [],
+      });
+    }
+
+    return {
+      ...fac,
+      id: srv.id || fac.id,
+      shortName: srv.shortName || fac.shortName,
+      version: srv.version ?? fac.version,
+      rdCodes: enrichedRdCodes,
+    };
+  });
+
+  for (const srv of serverFacilities) {
+    if (matchedServerIds.has(srv.id)) continue;
+    const alreadyPresent = merged.some(
+      (m) =>
+        m.id === srv.id ||
+        m.name.trim().toLowerCase() === srv.name.trim().toLowerCase() ||
+        (Boolean(srv.shortName) &&
+          m.name.trim().toLowerCase() === srv.shortName.trim().toLowerCase())
+    );
+    if (alreadyPresent) continue;
+    merged.push({
+      ...srv,
+      rdCodes: (srv.rdCodes || []).map((rc) => ({
+        code: rc.code,
+        title: rc.title || '',
+        actualRevision: rc.actualRevision || '',
+        contours: Array.isArray(rc.contours) ? [...rc.contours] : [],
+      })),
+    });
+  }
+
+  return merged;
 }
 
 /**

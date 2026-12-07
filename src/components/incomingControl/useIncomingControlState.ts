@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { zaychickApi } from '../../api';
 import { incomingControlApi } from '../../api/incomingControlApi';
 import { useAppContext } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
@@ -14,8 +15,13 @@ import {
 } from '../../types/incomingControl';
 import type { MaterialBatchAct } from '../../types/materialControl';
 import type { LRVItem, RecordStatus } from '../../types/welding';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
+import { findMatchingFacility } from '../../utils/jointDerived';
 import { calculateMaterialControlBalance } from '../../utils/materialControlLogic';
 import { formatCombinedNtd } from './incomingControlHelpers';
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const LS_ACTS_KEY = 'zaychick_ic_acts_v1';
 const LS_DOCS_KEY = 'zaychick_ic_docs_v1';
@@ -188,6 +194,49 @@ export function useIncomingControlState(
     [app, onUpdateLrvBatches]
   );
 
+  const resolveServerFacilityUuid = useCallback(
+    async (
+      candidateId?: string | null,
+      objectNameHint?: string | null
+    ): Promise<string | null> => {
+      if (candidateId && UUID_RE.test(candidateId)) {
+        return candidateId;
+      }
+      const derivedMatch = app.derivedFacilities.find((f) => f.id === candidateId);
+      const hintName =
+        objectNameHint ||
+        derivedMatch?.name ||
+        (app.selectedObjectName !== 'ALL' ? app.selectedObjectName : '');
+
+      const localDerivedMatch = findMatchingFacility(
+        app.derivedFacilities,
+        hintName,
+        candidateId
+      );
+      if (localDerivedMatch && UUID_RE.test(localDerivedMatch.id)) {
+        return localDerivedMatch.id;
+      }
+
+      if (!isServerConnected) return null;
+
+      try {
+        const freshFacilities = await zaychickApi.listFacilities();
+        const serverMatch = findMatchingFacility(
+          freshFacilities,
+          hintName,
+          candidateId
+        );
+        if (serverMatch && UUID_RE.test(serverMatch.id)) {
+          return serverMatch.id;
+        }
+      } catch {
+        // Ignore transient lookup errors
+      }
+      return null;
+    },
+    [app.derivedFacilities, app.selectedObjectName, isServerConnected]
+  );
+
   const reloadAll = useCallback(async () => {
     if (!canAccess) return;
     if (!isServerConnected) {
@@ -208,15 +257,19 @@ export function useIncomingControlState(
     setLoading(true);
     setError(null);
     try {
+      const validFacilityId = activeFacilityId
+        ? await resolveServerFacilityUuid(activeFacilityId)
+        : null;
+
       const [actsList, docsList, personsList, defaultsRes] = await Promise.all([
-        incomingControlApi.listActs(activeFacilityId ? { facilityId: activeFacilityId } : undefined),
+        incomingControlApi.listActs(validFacilityId ? { facilityId: validFacilityId } : undefined),
         incomingControlApi.listDocuments(
-          activeFacilityId ? { facilityId: activeFacilityId } : undefined
+          validFacilityId ? { facilityId: validFacilityId } : undefined
         ),
-        incomingControlApi.listResponsiblePersons(activeFacilityId || undefined),
-        activeFacilityId
+        incomingControlApi.listResponsiblePersons(validFacilityId || undefined),
+        validFacilityId
           ? incomingControlApi
-              .getHeaderDefaults(activeFacilityId)
+              .getHeaderDefaults(validFacilityId)
               .catch(() => EMPTY_IC_HEADER_DEFAULTS)
           : Promise.resolve(EMPTY_IC_HEADER_DEFAULTS),
       ]);
@@ -226,12 +279,15 @@ export function useIncomingControlState(
       setHeaderDefaults(defaultsRes);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Не удалось загрузить данные раздела «Входной контроль»'
+        formatApiErrorForUser(
+          err,
+          'Не удалось загрузить данные раздела «Входной контроль».'
+        )
       );
     } finally {
       setLoading(false);
     }
-  }, [activeFacilityId, canAccess, isServerConnected]);
+  }, [activeFacilityId, canAccess, isServerConnected, resolveServerFacilityUuid]);
 
   useEffect(() => {
     void reloadAll();
@@ -243,13 +299,17 @@ export function useIncomingControlState(
       if (!isServerConnected) {
         return suggestNextNumberLocal(acts, facilityId);
       }
+      const validId = await resolveServerFacilityUuid(facilityId);
+      if (!validId) {
+        return suggestNextNumberLocal(acts, facilityId);
+      }
       try {
-        return await incomingControlApi.suggestNextNumber(facilityId);
+        return await incomingControlApi.suggestNextNumber(validId);
       } catch {
         return suggestNextNumberLocal(acts, facilityId);
       }
     },
-    [acts, isServerConnected]
+    [acts, isServerConnected, resolveServerFacilityUuid]
   );
 
   const saveHeaderDefaults = useCallback(
@@ -265,10 +325,16 @@ export function useIncomingControlState(
         setHeaderDefaults(nextDefaults);
         return;
       }
-      const saved = await incomingControlApi.saveHeaderDefaults(facilityId, nextDefaults);
+      const validId = await resolveServerFacilityUuid(facilityId);
+      if (!validId) {
+        throw new Error(
+          'Не удалось определить объект строительства на сервере. Выберите объект в верхнем меню.'
+        );
+      }
+      const saved = await incomingControlApi.saveHeaderDefaults(validId, nextDefaults);
       setHeaderDefaults(saved);
     },
-    [isServerConnected]
+    [isServerConnected, resolveServerFacilityUuid]
   );
 
   const saveAct = useCallback(
@@ -319,10 +385,21 @@ export function useIncomingControlState(
         return saved;
       }
 
+      const validFacilityId = await resolveServerFacilityUuid(
+        draft.facilityId,
+        draft.objectName
+      );
+      if (!validFacilityId) {
+        throw new Error(
+          'Не удалось определить выбранный объект строительства на сервере. Выберите объект заново.'
+        );
+      }
+
       let saved: IncomingControlAct;
       if (draft.id) {
         saved = await incomingControlApi.updateAct(draft.id, {
           ...draft,
+          facilityId: validFacilityId,
           version: draft.version || 1,
           documentIds: draft.documentIds,
         });
@@ -332,6 +409,7 @@ export function useIncomingControlState(
       } else {
         saved = await incomingControlApi.createAct({
           ...draft,
+          facilityId: validFacilityId,
           documentIds: draft.documentIds,
           conductImmediately: draft.conductImmediately,
         });
@@ -346,6 +424,7 @@ export function useIncomingControlState(
       documents,
       isServerConnected,
       reloadAll,
+      resolveServerFacilityUuid,
       sync,
       syncConductedActLocallyToLrv,
     ]
@@ -434,11 +513,20 @@ export function useIncomingControlState(
         writeJsonStorage(LS_DOCS_KEY, nextDocs);
         return created;
       }
-      const created = await incomingControlApi.uploadDocument(params);
+      const validFacilityId = await resolveServerFacilityUuid(params.facilityId);
+      if (!validFacilityId) {
+        throw new Error(
+          'Не удалось определить выбранный объект строительства на сервере. Выберите объект заново.'
+        );
+      }
+      const created = await incomingControlApi.uploadDocument({
+        ...params,
+        facilityId: validFacilityId,
+      });
       setDocuments((prev) => [created, ...prev]);
       return created;
     },
-    [auth.currentUser?.fullName, documents, isServerConnected]
+    [auth.currentUser?.fullName, documents, isServerConnected, resolveServerFacilityUuid]
   );
 
   const deleteDocument = useCallback(
@@ -511,8 +599,14 @@ export function useIncomingControlState(
           roleLabel: payload.roleLabel,
         });
       } else {
+        const validFacilityId = await resolveServerFacilityUuid(payload.facilityId);
+        if (!validFacilityId) {
+          throw new Error(
+            'Не удалось определить выбранный объект строительства на сервере. Выберите объект заново.'
+          );
+        }
         await incomingControlApi.createResponsiblePerson({
-          facilityId: payload.facilityId,
+          facilityId: validFacilityId,
           organization: payload.organization,
           position: payload.position,
           fullName: payload.fullName,
@@ -521,7 +615,7 @@ export function useIncomingControlState(
       }
       await reloadAll();
     },
-    [isServerConnected, reloadAll, responsiblePersons]
+    [isServerConnected, reloadAll, resolveServerFacilityUuid, responsiblePersons]
   );
 
   const deleteResponsiblePerson = useCallback(

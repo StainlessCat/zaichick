@@ -73,16 +73,31 @@ export function useEnsureFacilityId(
         return existingFacilityId;
       }
       const cleanName = objectName.trim() || 'Объект строительства';
+      const cleanLower = cleanName.toLowerCase();
+      const matchFn = (f: FacilityObject) =>
+        UUID_RE.test(f.id) &&
+        (f.name.trim().toLowerCase() === cleanLower ||
+          (Boolean(f.shortName) && f.shortName.trim().toLowerCase() === cleanLower));
+
       const existing =
-        serverFacilities.find((f) => f.name === cleanName && UUID_RE.test(f.id)) ||
-        derivedFacilities.find((f) => f.name === cleanName && UUID_RE.test(f.id));
+        serverFacilities.find(matchFn) || derivedFacilities.find(matchFn);
       if (existing) return existing.id;
 
-      const created = await zaychickApi.createFacility({ name: cleanName });
-      setServerFacilities((prev) =>
-        prev.some((f) => f.id === created.id) ? prev : [...prev, created]
-      );
-      return created.id;
+      try {
+        const created = await zaychickApi.createFacility({ name: cleanName });
+        setServerFacilities((prev) =>
+          prev.some((f) => f.id === created.id) ? prev : [...prev, created]
+        );
+        return created.id;
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          const fresh = await zaychickApi.listFacilities();
+          setServerFacilities(fresh);
+          const matched = fresh.find(matchFn);
+          if (matched) return matched.id;
+        }
+        throw err;
+      }
     },
     [derivedFacilities, serverFacilities, setServerFacilities]
   );

@@ -15,6 +15,15 @@ import type { LrvUnit, RecordStatus } from '../types/welding';
 import { apiDownloadBlob, apiRequest } from './client';
 import { asIsoDateOrNull, asRecordStatus } from './mappers/commonMappers';
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function validUuidOrNull(value?: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return UUID_RE.test(trimmed) ? trimmed : null;
+}
+
 interface PaginatedEnvelope<T> {
   items: T[];
   total: number;
@@ -187,7 +196,7 @@ function serializeActItemPayload(
   idx: number
 ): Record<string, unknown> {
   return {
-    lrv_item_id: item.lrvItemId || null,
+    lrv_item_id: validUuidOrNull(item.lrvItemId),
     lrv_code: item.lrvCode.trim(),
     rd_code: item.rdCode.trim(),
     product_name: item.productName.trim(),
@@ -245,7 +254,8 @@ export const incomingControlApi = {
   }): Promise<IncomingControlAct[]> {
     const qs = new URLSearchParams();
     qs.set('limit', '1000');
-    if (params?.facilityId) qs.set('facility_id', params.facilityId);
+    const validFacilityId = validUuidOrNull(params?.facilityId);
+    if (validFacilityId) qs.set('facility_id', validFacilityId);
     if (params?.formType) qs.set('form_type', params.formType);
     if (params?.recordStatus) qs.set('record_status', params.recordStatus);
     if (params?.dateFrom) qs.set('date_from', params.dateFrom);
@@ -285,7 +295,7 @@ export const incomingControlApi = {
       conclusion_text: act.conclusionText?.trim() || null,
       notes: act.notes?.trim() || null,
       items: act.items.map(serializeActItemPayload),
-      document_ids: act.documentIds || [],
+      document_ids: (act.documentIds || []).filter((id) => UUID_RE.test(id)),
       conduct_immediately: Boolean(act.conductImmediately),
     };
     const dto = await apiRequest<Record<string, unknown>>('/api/incoming-control/acts', {
@@ -329,7 +339,9 @@ export const incomingControlApi = {
       payload.conclusion_text = act.conclusionText?.trim() || null;
     if (act.notes !== undefined) payload.notes = act.notes?.trim() || null;
     if (act.items !== undefined) payload.items = act.items.map(serializeActItemPayload);
-    if (act.documentIds !== undefined) payload.document_ids = act.documentIds;
+    if (act.documentIds !== undefined) {
+      payload.document_ids = act.documentIds.filter((id) => UUID_RE.test(id));
+    }
 
     const dto = await apiRequest<Record<string, unknown>>(`/api/incoming-control/acts/${actId}`, {
       method: 'PATCH',
@@ -389,7 +401,8 @@ export const incomingControlApi = {
     search?: string;
   }): Promise<IncomingControlDocumentMeta[]> {
     const qs = new URLSearchParams();
-    if (params?.facilityId) qs.set('facility_id', params.facilityId);
+    const validFacilityId = validUuidOrNull(params?.facilityId);
+    if (validFacilityId) qs.set('facility_id', validFacilityId);
     if (params?.scope) qs.set('scope', params.scope);
     if (params?.docType) qs.set('doc_type', params.docType);
     if (params?.search) qs.set('search', params.search);
@@ -450,7 +463,8 @@ export const incomingControlApi = {
 
   // Responsible Persons Catalog
   async listResponsiblePersons(facilityId?: string): Promise<ResponsiblePerson[]> {
-    const qs = facilityId ? `?facility_id=${encodeURIComponent(facilityId)}` : '';
+    const validFacilityId = validUuidOrNull(facilityId);
+    const qs = validFacilityId ? `?facility_id=${encodeURIComponent(validFacilityId)}` : '';
     const raw = await apiRequest<Record<string, unknown>[]>(
       `/api/incoming-control/responsible-persons${qs}`
     );

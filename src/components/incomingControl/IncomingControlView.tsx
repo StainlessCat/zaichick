@@ -17,6 +17,8 @@ import {
   type IncomingControlDocumentMeta,
 } from '../../types/incomingControl';
 import type { LRVItem, RecordStatus } from '../../types/welding';
+import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
+import { findMatchingFacility } from '../../utils/jointDerived';
 import { IncomingControlActModal } from './IncomingControlActModal';
 import { IncomingControlActsTable } from './IncomingControlActsTable';
 import { IncomingControlDocPreviewModal } from './IncomingControlDocPreviewModal';
@@ -53,7 +55,7 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
   const activeFacility = useMemo(() => {
     if (app.selectedObjectName && app.selectedObjectName !== 'ALL') {
       return (
-        facilities.find((f) => f.name === app.selectedObjectName) ||
+        findMatchingFacility(facilities, app.selectedObjectName) ||
         facilities[0] ||
         null
       );
@@ -208,7 +210,7 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
             : `Статус акта № ${act.actNumber} обновлён`
       );
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Ошибка изменения статуса акта');
+      showToast(formatApiErrorForUser(err, 'Ошибка изменения статуса акта.'));
     }
   };
 
@@ -228,7 +230,7 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
       await icState.deleteAct(act);
       showToast(`Акт № ${act.actNumber} удалён`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Ошибка удаления акта');
+      showToast(formatApiErrorForUser(err, 'Ошибка удаления акта.'));
     }
   };
 
@@ -240,7 +242,7 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
       await icState.deleteDocument(doc.id);
       showToast('Документ удалён из библиотеки');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Ошибка удаления документа');
+      showToast(formatApiErrorForUser(err, 'Ошибка удаления документа.'));
     }
   };
 
