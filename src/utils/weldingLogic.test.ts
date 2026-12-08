@@ -2373,6 +2373,7 @@ test('Расчет условных проходов DN [мм], DN [дюймы] 
   assert.equal(mmToNominalBoreDn(1720), 1700);
   assert.equal(mmToNominalBoreDn(1820), 1800);
   assert.equal(mmToNominalBoreDn(1920), 1900);
+  assert.equal(mmToNominalBoreDn(2020), 2000);
   assert.equal(mmToNominalBoreDn(2120), 2100);
   assert.equal(mmToNominalBoreDn(2220), 2200);
   assert.equal(mmToNominalBoreDn(2320), 2300);
@@ -2424,6 +2425,7 @@ test('Расчет условных проходов DN [мм], DN [дюймы] 
   assert.equal(mmToInchDiameter(1720), '68"');
   assert.equal(mmToInchDiameter(1820), '72"');
   assert.equal(mmToInchDiameter(1920), '76"');
+  assert.equal(mmToInchDiameter(2020), '80"');
   assert.equal(mmToInchDiameter(2120), '88"');
   assert.equal(mmToInchDiameter(159), '6"');
 

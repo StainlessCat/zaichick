@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
 import type { IncomingControlAct } from '../../types/incomingControl';
 import { Form21Sp392Sheet } from './print/Form21Sp392Sheet';
@@ -15,6 +16,7 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
 }) => {
   useEffect(() => {
     if (!act) return;
+    document.body.classList.add('ic-printing-act');
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -23,15 +25,18 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.body.classList.remove('ic-printing-act');
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
   }, [act, onClose]);
 
-  if (!act) return null;
+  if (!act || typeof document === 'undefined') return null;
 
   const isForm33 = act.formType === 'FORM_3_3';
 
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-900/70 print:static print:bg-white">
+  return createPortal(
+    <div className="ic-print-portal fixed inset-0 z-50 flex flex-col bg-slate-900/70">
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3 print:hidden">
         <div>
           <div className="text-sm font-semibold text-slate-900">
@@ -63,7 +68,7 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-6 print:overflow-visible print:p-0">
+      <div className="ic-print-scroll min-h-0 flex-1 overflow-y-auto p-6">
         {isForm33 ? <Form33Vsn012Sheet act={act} /> : <Form21Sp392Sheet act={act} />}
       </div>
 
@@ -71,53 +76,97 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
         .ntd-times-font,
         .ntd-times-font * {
           font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
+          font-variant-numeric: tabular-nums;
+        }
+        .ic-print-sheet {
+          box-sizing: border-box;
+          word-break: normal;
+          overflow-wrap: break-word;
+          hyphens: none;
+        }
+        .ic-print-sheet * {
+          word-break: normal;
+          overflow-wrap: break-word;
+          hyphens: none;
         }
         .ntd-ruled-lines {
-          line-height: 15.5pt;
+          line-height: 13.5pt;
           background-image: linear-gradient(
             to bottom,
-            transparent calc(15.5pt - 0.75px),
-            #000000 calc(15.5pt - 0.75px),
-            #000000 15.5pt
+            transparent calc(13.5pt - 0.75px),
+            #000000 calc(13.5pt - 0.75px),
+            #000000 13.5pt
           );
-          background-size: 100% 15.5pt;
+          background-size: 100% 13.5pt;
           background-repeat: repeat-y;
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
         .ntd-ruled-label {
           background: #ffffff;
-          padding-right: 6px;
+          padding-right: 5px;
           position: relative;
           z-index: 1;
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
+        .ic-sig-row {
+          break-inside: avoid;
+          page-break-inside: avoid;
+        }
         @media print {
           @page {
             size: A4 portrait;
-            margin: 10mm 10mm 10mm 14mm;
+            margin: 0;
           }
-          body * {
-            visibility: hidden !important;
+          html,
+          body.ic-printing-act {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: auto !important;
+            height: auto !important;
+            min-height: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
           }
-          .ic-print-sheet,
-          .ic-print-sheet * {
-            visibility: visible !important;
-            font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
+          body.ic-printing-act > *:not(.ic-print-portal) {
+            display: none !important;
           }
-          .ic-print-sheet {
+          .ic-print-portal {
             position: static !important;
-            width: 100% !important;
-            max-width: none !important;
+            inset: auto !important;
+            display: block !important;
+            width: auto !important;
+            height: auto !important;
             min-height: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #ffffff !important;
+            overflow: visible !important;
+          }
+          .ic-print-portal .ic-print-scroll {
+            display: block !important;
+            overflow: visible !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+          .ic-print-sheet {
+            width: 210mm !important;
+            max-width: 210mm !important;
+            min-height: 0 !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 13mm 10mm 12mm 20mm !important;
+            background: #ffffff !important;
             box-shadow: none !important;
+            box-sizing: border-box !important;
+            page-break-inside: avoid;
+            break-inside: avoid;
           }
         }
       `}</style>
-    </div>
+    </div>,
+    document.body
   );
 };
+

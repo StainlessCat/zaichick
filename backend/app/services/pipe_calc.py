@@ -53,7 +53,7 @@ PIPE_DN_SPEC_TABLE: tuple[PipeDnSpec, ...] = (
     PipeDnSpec(1700, '68"', 1720),
     PipeDnSpec(1800, '72"', 1820),
     PipeDnSpec(1900, '76"', 1920),
-    PipeDnSpec(2000, '80"', 2220),
+    PipeDnSpec(2000, '80"', 2020),
     PipeDnSpec(2100, '88"', 2120),
     PipeDnSpec(2200, None, 2220),
     PipeDnSpec(2300, None, 2320),

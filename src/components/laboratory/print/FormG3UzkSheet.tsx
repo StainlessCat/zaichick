@@ -19,15 +19,16 @@ interface SheetProps {
 }
 
 export const FormG3UzkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineItem, profile }) => {
-  const eq = conclusion.equipmentSnapshot;
+  const eq = conclusion.equipmentSnapshot || {};
+  const defects = Array.isArray(conclusion.defects) ? conclusion.defects : [];
   const jointCode = resolveJointDisplayCode(joint, conclusion);
   const jointSize = resolveJointSizeDisplay(joint, conclusion, false);
 
-  const hasDefects = conclusion.defects.some(
+  const hasDefects = defects.some(
     (d) => d.defectCode || d.defectName || d.dimensionsMm || d.coordinatesMm || d.amplitudeOrDepth
   );
 
-  const rows = hasDefects ? conclusion.defects : [null];
+  const rows = hasDefects ? defects : [null];
 
   return (
     <div className="lab-print-sheet ntd-times-font bg-white mx-auto w-full max-w-[210mm] min-h-[275mm] p-[10mm] shadow-md print:shadow-none space-y-2.5 text-black">

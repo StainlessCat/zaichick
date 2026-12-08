@@ -19,18 +19,19 @@ interface SheetProps {
 }
 
 export const FormG5MpkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineItem, profile }) => {
-  const eq = conclusion.equipmentSnapshot;
+  const eq = conclusion.equipmentSnapshot || {};
+  const defects = Array.isArray(conclusion.defects) ? conclusion.defects : [];
   const jointCode = resolveJointDisplayCode(joint, conclusion);
   const jointSize = resolveJointSizeDisplay(joint, conclusion, false);
 
-  const hasDefects = conclusion.defects.some(
+  const hasDefects = defects.some(
     (d) => d.defectCode || d.defectName || d.dimensionsMm || d.coordinatesMm
   );
   const coordsText = hasDefects
-    ? conclusion.defects.map(formatDefectCoordinates).join('; ')
+    ? defects.map(formatDefectCoordinates).join('; ')
     : '';
   const descText = hasDefects
-    ? conclusion.defects.map(formatDefectDescription).join('; ')
+    ? defects.map(formatDefectDescription).join('; ')
     : 'Дефектов не обнаружено';
 
   const tempLabel = eq.surfaceTempC || eq.ambientTempC || '+20';

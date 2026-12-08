@@ -9,7 +9,7 @@ import {
 } from '../incomingControlHelpers';
 import {
   collectUniqueNtdList,
-  formatDateLongRuPlain,
+  formatDateLongRu,
   formatDateShortRu,
   formatItemIdentParts,
   mapCommissionToSp392Slots,
@@ -40,7 +40,23 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
     act.constructionProject.trim() !== constructionObjectText
       ? `${act.constructionProject.trim()}, ${constructionObjectText}`
       : constructionObjectText;
-  const sp392Slots = mapCommissionToSp392Slots(act.commissionMembers || []);
+
+  const rawSlots = mapCommissionToSp392Slots(act.commissionMembers || []);
+  const slotByKey = new Map(rawSlots.map((s) => [s.roleKey, s]));
+  const orderedSignatureSlots = [
+    slotByKey.get('subcontractor'),
+    slotByKey.get('contractor_sk'),
+    slotByKey.get('developer'),
+    slotByKey.get('developer_sk'),
+  ].filter((s): s is NonNullable<typeof s> => Boolean(s));
+
+  const constructionOrgLine =
+    [act.orgTrust, act.orgSmu]
+      .map((s) => (s || '').trim())
+      .filter(Boolean)
+      .join(', ') ||
+    slotByKey.get('subcontractor')?.member?.organization?.trim() ||
+    '';
 
   const attachmentLines: string[] = [
     ...(act.supportingDocs || []).map((sd) =>
@@ -66,147 +82,154 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
   ];
 
   return (
-    <div className="ic-print-sheet ntd-times-font mx-auto w-full max-w-[210mm] min-h-[297mm] bg-white px-[15mm] py-[11mm] text-[10pt] leading-[1.25] font-normal text-black shadow-lg print:max-w-none print:min-h-0 print:p-0 print:shadow-none">
+    <div className="ic-print-sheet ntd-times-font mx-auto w-[210mm] min-h-[297mm] bg-white pt-[13mm] pr-[10mm] pb-[12mm] pl-[20mm] text-[10pt] leading-[1.2] font-normal text-black shadow-lg">
       {/* Обозначение формы справа сверху по СП 392.1325800.2018 */}
-      <div className="flex justify-end text-[9.5pt] leading-[1.2]">
+      <div className="flex justify-end text-[9.5pt] leading-[1.15]">
         <div className="text-right">
           <div>Форма № 2.1</div>
           <div>СП 392.1325800.2018</div>
         </div>
       </div>
 
-      {/* Шапка СП 392: наименование объекта строительства */}
-      <div className="mt-2">
-        <div className="ntd-ruled-lines text-[10pt] min-h-[15.5pt]">
-          <span className="ntd-ruled-label pb-[2px]">Объект строительства:</span>
+      {/* Шапка СП 392: строительная организация и объект строительства */}
+      <div className="mt-[4pt]">
+        <div className="ntd-ruled-lines text-[10pt] min-h-[13.5pt]">
+          <span className="ntd-ruled-label pb-[1px]">Строительная организация:</span>
+          <span className="italic">{constructionOrgLine || '\u00A0'}</span>
+        </div>
+        <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
+          (наименование строительной организации)
+        </div>
+      </div>
+
+      <div className="mt-[3pt]">
+        <div className="ntd-ruled-lines text-[10pt] min-h-[13.5pt]">
+          <span className="ntd-ruled-label pb-[1px]">Объект строительства:</span>
           <span className="italic">{constructionLine || '\u00A0'}</span>
         </div>
-        <div className="text-center text-[8pt] leading-[1.1]">
+        <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
           (наименование объекта строительства)
         </div>
       </div>
 
       {/* Заголовок акта */}
-      <div className="mt-3 text-center">
+      <div className="mt-[6pt] text-center">
         <div className="text-[11pt] leading-[1.2]">
           <span className="font-bold">АКТ №</span>{' '}
-          <span className="inline-block min-w-[24mm] border-b border-black px-2 font-bold">
+          <span className="inline-block min-w-[24mm] border-b border-black px-2 font-bold align-baseline">
             {act.actNumber || '\u00A0'}
           </span>
         </div>
-        <div className="mt-[2px] text-[10.5pt] font-bold leading-[1.2]">
+        <div className="mt-[2pt] text-[10.5pt] font-bold leading-[1.15]">
           результатов входного контроля МТР и оборудования
         </div>
-        <div className="mt-[2px] flex items-baseline justify-center gap-3 text-[10pt]">
-          <span className="font-bold">от</span>
-          <span className="inline-block min-w-[54mm] border-b border-black px-2 text-center italic">
-            {formatDateLongRuPlain(act.actDate)}
+        <div className="mt-[2pt] text-[10pt] leading-[1.2]">
+          <span className="font-bold">от</span>{' '}
+          <span className="inline-block min-w-[52mm] border-b border-black px-2 text-center italic align-baseline">
+            {formatDateLongRu(act.actDate)}
           </span>
         </div>
       </div>
 
       {/* Наименование МТР и оборудования */}
-      <div className="mt-2.5">
-        <div className="ntd-ruled-lines text-[10pt] min-h-[15.5pt]">
-          <span className="ntd-ruled-label pb-[2px]">
+      <div className="mt-[4pt]">
+        <div className="ntd-ruled-lines text-[10pt] min-h-[13.5pt]">
+          <span className="ntd-ruled-label pb-[1px]">
             Наименование МТР и оборудования:
           </span>
           <span className="italic">{productFull || '\u00A0'}</span>
         </div>
-        <div className="text-center text-[8pt] leading-[1.1]">
+        <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
           (наименование, марка, типоразмер МТР и оборудования)
         </div>
       </div>
 
-      {/* Условия контроля, поставка, количество и паспорта (без таблицы Приложения Б) */}
-      <div className="mt-2 space-y-1.5 text-[10pt]">
-        <div className="flex items-start gap-2.5">
-          <span className="shrink-0 pt-[1px] leading-[1.2]">
-            Комиссия в составе представителей, указанных ниже, провела
-          </span>
-          <div className="w-[34mm] shrink-0">
-            <div className="border-b border-black px-1 min-h-[14.5pt] text-center leading-[1.2] italic">
+      {/* Условия контроля, шифр документации, привязка, поставка и количество */}
+      <div className="mt-[4pt] space-y-[3pt] text-[10pt]">
+        <div className="leading-[13.5pt]">
+          <span>Комиссия в составе представителей, указанных ниже, провела </span>
+          <span className="inline-flex flex-col align-baseline mx-[3pt] min-w-[30mm]">
+            <span className="border-b border-black px-1.5 min-h-[13pt] leading-[13pt] text-center italic">
               {inspectionLabel}
-            </div>
-            <div className="text-center text-[8pt] leading-[1.1]">
+            </span>
+            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px] whitespace-nowrap">
               (сплошной, выборочный)
-            </div>
-          </div>
-          <span className="shrink-0 pt-[1px] leading-[1.2]">входной контроль</span>
+            </span>
+          </span>
+          <span> входной контроль</span>
         </div>
 
-        <div className="flex items-start gap-2.5">
-          <span className="shrink-0 pt-[1px] leading-[1.2]">
+        <div className="flex items-start gap-2">
+          <span className="shrink-0 leading-[13.5pt]">
             МТР и оборудования, предназначенных проектной документацией
           </span>
-          <div className="flex-1 min-w-0">
-            <div className="border-b border-black px-2 min-h-[14.5pt] leading-[1.2] italic">
+          <span className="inline-flex flex-col flex-1 min-w-[40mm] align-baseline">
+            <span className="ntd-ruled-lines px-1.5 min-h-[13.5pt] italic">
               {rdCode || '\u00A0'}
-            </div>
-            <div className="text-center text-[8pt] leading-[1.1]">
+            </span>
+            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
               (шифр проектной, рабочей документации)
-            </div>
-          </div>
+            </span>
+          </span>
         </div>
 
-        <div className="flex items-start gap-2.5">
-          <span className="shrink-0 pt-[1px] leading-[1.2]">
+        <div className="flex items-start gap-2">
+          <span className="shrink-0 leading-[13.5pt]">
             для строительства на участке
           </span>
-          <div className="flex-1 min-w-0">
-            <div className="border-b border-black px-2 min-h-[14.5pt] leading-[1.2] italic">
+          <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
+            <span className="ntd-ruled-lines px-1.5 min-h-[13.5pt] italic">
               {act.pipelineBinding?.trim() || '\u00A0'}
-            </div>
-            <div className="text-center text-[8pt] leading-[1.1]">
+            </span>
+            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
               (привязка, км/ПК)
-            </div>
-          </div>
+            </span>
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-[2px]">
-          <div className="flex items-start gap-2">
-            <span className="shrink-0 pt-[1px] leading-[1.2]">Поставщик</span>
-            <div className="flex-1 min-w-0">
-              <div className="border-b border-black px-2 min-h-[14.5pt] leading-[1.2] italic">
-                {act.supplierName?.trim() || '\u00A0'}
-              </div>
-              <div className="text-center text-[8pt] leading-[1.1]">
-                (наименование поставщика)
-              </div>
-            </div>
-          </div>
-          <div className="flex items-start gap-2">
-            <span className="shrink-0 pt-[1px] leading-[1.2]">ТТН / накладная</span>
-            <div className="flex-1 min-w-0">
-              <div className="border-b border-black px-2 min-h-[14.5pt] leading-[1.2] italic">
-                {act.contractOrWaybill?.trim() || '\u00A0'}
-              </div>
-              <div className="text-center text-[8pt] leading-[1.1]">
-                (номер и дата документа)
-              </div>
-            </div>
-          </div>
+        <div className="flex items-start gap-2">
+          <span className="shrink-0 leading-[13.5pt]">Поставщик:</span>
+          <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
+            <span className="ntd-ruled-lines px-1.5 min-h-[13.5pt] italic">
+              {act.supplierName?.trim() || '\u00A0'}
+            </span>
+            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
+              (наименование поставщика)
+            </span>
+          </span>
         </div>
 
-        <div className="flex items-start gap-2.5">
-          <span className="shrink-0 pt-[1px] leading-[1.2]">
+        <div className="flex items-start gap-2">
+          <span className="shrink-0 leading-[13.5pt]">ТТН / накладная:</span>
+          <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
+            <span className="ntd-ruled-lines px-1.5 min-h-[13.5pt] italic">
+              {act.contractOrWaybill?.trim() || '\u00A0'}
+            </span>
+            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
+              (номер и дата документа)
+            </span>
+          </span>
+        </div>
+
+        <div className="flex items-start gap-2">
+          <span className="shrink-0 leading-[13.5pt]">
             Количество предъявленных МТР:
           </span>
-          <div className="flex-1 min-w-0">
-            <div className="border-b border-black px-2 min-h-[14.5pt] leading-[1.2] italic">
+          <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
+            <span className="ntd-ruled-lines px-1.5 min-h-[13.5pt] italic">
               {qtySummary !== '—' ? qtySummary : '\u00A0'}
-            </div>
-            <div className="text-center text-[8pt] leading-[1.1]">
+            </span>
+            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
               (количество, единица измерения)
-            </div>
-          </div>
+            </span>
+          </span>
         </div>
 
-        <div className="pt-[2px]">
-          <div className="leading-[1.2]">
+        <div className="pt-[1pt]">
+          <div className="leading-[1.15]">
             Документы о качестве (паспорта, сертификаты):
           </div>
-          <ol className="mt-1 list-decimal space-y-1 pl-5">
+          <ol className="mt-[2pt] list-decimal space-y-[1.5pt] pl-5 text-[9.5pt]">
             {act.items.map((item) => {
               const ident = formatItemIdentParts(item);
               const ntd = formatCombinedNtd(item);
@@ -229,8 +252,8 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
                 .join('; ');
 
               return (
-                <li key={item.id} className="leading-[1.3]">
-                  <span className="border-b border-black pb-[1px] italic">
+                <li key={item.id} className="leading-[1.2]">
+                  <span className="border-b border-black pb-[0.5px] italic">
                     {lineParts}
                   </span>
                 </li>
@@ -241,8 +264,8 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
       </div>
 
       {/* Нумерованные пункты по СП 392.1325800.2018 Форма № 2.1 */}
-      <div className="mt-2.5 space-y-1.5 text-[10pt]">
-        <div className="leading-[1.3]">
+      <div className="mt-[4pt] space-y-[3pt] text-[10pt]">
+        <div className="leading-[1.2]">
           1. Осмотром геометрических размеров, маркировки МТР и оборудования и проверкой
           сопроводительной документации (паспортов, сертификатов) установлено, что
           предъявленные МТР и оборудование по своим техническим параметрам, требованиям
@@ -251,16 +274,16 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
           ), техническим характеристикам и проектной документации (
           <span className="italic">{rdCode || 'РД'}</span>
           ){' '}
-          <span className="inline-block min-w-[38mm] border-b border-black px-2 text-center italic">
+          <span className="inline-block min-w-[36mm] border-b border-black px-1.5 text-center italic align-baseline">
             {hasRejected ? 'не соответствуют' : 'соответствуют'}
           </span>
           .
         </div>
 
-        <div className="leading-[1.3]">
+        <div className="leading-[1.2]">
           2. Сопроводительная документация на МТР и оборудование (паспорта, сертификаты
           качества{attachmentLines.length > 0 ? ' и приложенные документы' : ''}){' '}
-          <span className="border-b border-black px-2 italic">
+          <span className="border-b border-black px-1.5 italic align-baseline">
             {hasRejected
               ? 'имеется с замечаниями, отражёнными в настоящем акте'
               : 'имеется в полном комплекте'}
@@ -268,8 +291,8 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
           .
         </div>
 
-        <div className="ntd-ruled-lines min-h-[15.5pt]">
-          <span className="ntd-ruled-label pb-[2px]">3. Заключение комиссии:</span>
+        <div className="ntd-ruled-lines min-h-[13.5pt]">
+          <span className="ntd-ruled-label pb-[1px]">3. Заключение комиссии:</span>
           <span className="italic">
             {act.conclusionText?.trim() ||
               'Предъявленные материально-технические ресурсы и оборудование соответствуют требованиям проектной и нормативной документации, допускаются к применению.'}
@@ -278,61 +301,86 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
       </div>
 
       {attachmentLines.length > 0 && (
-        <div className="mt-2 text-[9.5pt]">
-          <div className="leading-[1.2]">Приложения:</div>
-          <ol className="mt-0.5 list-decimal space-y-0.5 pl-5 italic">
+        <div className="mt-[3pt] text-[9.5pt]">
+          <div className="leading-[1.15]">Приложения:</div>
+          <ol className="mt-[1pt] list-decimal space-y-[1pt] pl-5 italic">
             {attachmentLines.map((line, idx) => (
-              <li key={idx}>{line}</li>
+              <li key={idx} className="leading-[1.15]">{line}</li>
             ))}
           </ol>
         </div>
       )}
 
-      {/* Все 4 стандартные роли подписей по СП 392.1325800.2018 без табличных рамок */}
-      <div className="mt-4 space-y-2.5 text-[9.5pt]">
-        {sp392Slots.map((slot) => {
+      {/* Подписи 4 сторон по СП 392.1325800.2018: (организация, должность), М.П., (подпись), (Ф.И.О.), (дата) */}
+      <table className="w-full table-fixed border-collapse mt-[6pt] text-[9.5pt]">
+        <colgroup>
+          <col className="w-[42%]" />
+          <col className="w-[8%]" />
+          <col className="w-[15%]" />
+          <col className="w-[20%]" />
+          <col className="w-[15%]" />
+        </colgroup>
+        {orderedSignatureSlots.map((slot) => {
           const m = slot.member;
           const orgPos = m
-            ? [m.organization, m.position].filter(Boolean).join(', ')
+            ? [m.organization, m.position]
+                .map((s) => (s || '').trim())
+                .filter(Boolean)
+                .join(', ')
             : '';
           return (
-            <div key={slot.roleKey} className="space-y-[2px]">
-              <div className="leading-[1.2]">{slot.roleTitle}:</div>
-              <div className="grid grid-cols-[1.7fr_0.75fr_1fr_0.85fr_auto] items-start gap-2.5">
-                <div>
-                  <div className="min-h-[14.5pt] border-b border-black px-1 leading-[1.2] italic">
+            <tbody key={slot.roleKey} className="ic-sig-row">
+              <tr>
+                <td
+                  colSpan={5}
+                  className="p-0 pt-[3.5pt] pb-[1pt] leading-[1.15] whitespace-nowrap"
+                >
+                  {slot.roleTitle}:
+                </td>
+              </tr>
+              <tr>
+                <td className="align-top p-0 pr-[2mm] pb-[2pt]">
+                  <div className="border-b border-black px-1 min-h-[13pt] leading-[13pt] italic">
                     {orgPos || '\u00A0'}
                   </div>
-                  <div className="text-center text-[8pt] leading-[1.1]">
+                  <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
                     (организация, должность)
                   </div>
-                </div>
-                <div>
-                  <div className="min-h-[14.5pt] border-b border-black leading-[1.2]">
-                    &nbsp;
+                </td>
+                <td className="align-top p-0 px-[1mm] pb-[2pt]">
+                  <div className="min-h-[13pt] leading-[13pt] text-center whitespace-nowrap">
+                    М.П.
                   </div>
-                  <div className="text-center text-[8pt] leading-[1.1]">(подпись)</div>
-                </div>
-                <div>
-                  <div className="min-h-[14.5pt] border-b border-black px-1 text-center leading-[1.2] italic">
+                </td>
+                <td className="align-top p-0 px-[1.5mm] pb-[2pt]">
+                  <div className="border-b border-black min-h-[13pt] leading-[13pt]">
+                    {'\u00A0'}
+                  </div>
+                  <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
+                    (подпись)
+                  </div>
+                </td>
+                <td className="align-top p-0 px-[1.5mm] pb-[2pt]">
+                  <div className="border-b border-black px-1 min-h-[13pt] leading-[13pt] text-center italic">
                     {m?.fullName?.trim() || '\u00A0'}
                   </div>
-                  <div className="text-center text-[8pt] leading-[1.1]">(Ф.И.О.)</div>
-                </div>
-                <div>
-                  <div className="min-h-[14.5pt] border-b border-black px-1 text-center leading-[1.2] italic">
+                  <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
+                    (Ф.И.О.)
+                  </div>
+                </td>
+                <td className="align-top p-0 pl-[1.5mm] pb-[2pt]">
+                  <div className="border-b border-black px-1 min-h-[13pt] leading-[13pt] text-center italic">
                     {m ? formatDateShortRu(act.actDate) || '\u00A0' : '\u00A0'}
                   </div>
-                  <div className="text-center text-[8pt] leading-[1.1]">(дата)</div>
-                </div>
-                <div className="pt-[2px] pl-1 text-[9.5pt] whitespace-nowrap">
-                  М.П.
-                </div>
-              </div>
-            </div>
+                  <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
+                    (дата)
+                  </div>
+                </td>
+              </tr>
+            </tbody>
           );
         })}
-      </div>
+      </table>
     </div>
   );
 };

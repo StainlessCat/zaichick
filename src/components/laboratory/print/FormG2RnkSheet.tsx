@@ -18,7 +18,8 @@ interface SheetProps {
 }
 
 export const FormG2RnkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineItem, profile }) => {
-  const eq = conclusion.equipmentSnapshot;
+  const eq = conclusion.equipmentSnapshot || {};
+  const defects = Array.isArray(conclusion.defects) ? conclusion.defects : [];
   const jointCode = resolveJointDisplayCode(joint, conclusion);
   const jointSize = resolveJointSizeDisplay(joint, conclusion, true);
   const perimeter = Math.max(100, Math.round(Math.PI * (joint.diameterMm || 159)));
@@ -32,8 +33,8 @@ export const FormG2RnkSheet: React.FC<SheetProps> = ({ conclusion, joint, lineIt
     .join('; ');
 
   const rkRows =
-    conclusion.defects.length > 0
-      ? conclusion.defects
+    defects.length > 0
+      ? defects
       : [
           {
             id: 'default-full-perimeter',

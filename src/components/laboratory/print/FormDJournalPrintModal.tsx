@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
 import type { LabProfile } from '../../../types/laboratory';
 import type { JournalD2Row } from '../../../utils/laboratoryLogic';
@@ -25,6 +26,7 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
 }) => {
   useEffect(() => {
     if (!isOpen) return;
+    document.body.classList.add('lab-printing-journal');
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -33,16 +35,24 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.body.classList.remove('lab-printing-journal');
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const year = new Date().getFullYear();
 
-  return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-slate-900/75 print:static print:bg-white">
-      <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3 print:hidden">
+  const handlePrint = () => {
+    document.body.classList.add('lab-printing-journal');
+    window.print();
+  };
+
+  return createPortal(
+    <div className="lab-journal-portal fixed inset-0 z-[80] flex flex-col bg-slate-900/75">
+      <div className="lab-journal-toolbar flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3 print:hidden">
         <div>
           <div className="text-sm font-bold text-slate-900">
             Печать Журнала регистрации результатов контроля качества
@@ -54,7 +64,7 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={handlePrint}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1e3799] px-4 text-xs font-semibold text-white hover:bg-[#15276e] cursor-pointer"
           >
             <Printer className="h-4 w-4" />
@@ -71,8 +81,8 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-6 space-y-6 print:overflow-visible print:p-0 print:space-y-0">
-        <div className="lab-journal-print-root ntd-times-font mx-auto w-full max-w-[297mm] space-y-6 print:max-w-none print:space-y-0">
+      <div className="lab-journal-scroll min-h-0 flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="lab-journal-print-root ntd-times-font mx-auto w-full max-w-[297mm] space-y-6">
           {/* Обложка Д.1 */}
           <div className="bg-white p-[14mm] shadow-md print:shadow-none min-h-[190mm] flex flex-col justify-between border border-slate-200 print:border-0 break-after-page">
             <div className="flex justify-between text-[11px] text-black">
@@ -217,19 +227,46 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
         .ntd-times-font,
         .ntd-times-font * {
           font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
+          font-variant-numeric: tabular-nums;
         }
         @media print {
           @page {
             size: A4 landscape;
-            margin: 8mm;
+            margin: 0;
           }
-          body * {
-            visibility: hidden !important;
+          html,
+          body.lab-printing-journal {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: auto !important;
+            height: auto !important;
+            min-height: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
           }
-          .lab-journal-print-root,
-          .lab-journal-print-root * {
-            visibility: visible !important;
-            font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
+          body.lab-printing-journal > *:not(.lab-journal-portal) {
+            display: none !important;
+          }
+          .lab-journal-portal {
+            position: static !important;
+            inset: auto !important;
+            display: block !important;
+            width: auto !important;
+            height: auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            overflow: visible !important;
+          }
+          .lab-journal-portal .lab-journal-toolbar {
+            display: none !important;
+          }
+          .lab-journal-portal .lab-journal-scroll {
+            display: block !important;
+            overflow: visible !important;
+            padding: 8mm !important;
+            margin: 0 !important;
           }
           .lab-journal-print-root {
             position: static !important;
@@ -239,8 +276,12 @@ export const FormDJournalPrintModal: React.FC<FormDJournalPrintModalProps> = ({
             padding: 0 !important;
             background: #ffffff !important;
           }
+          .lab-journal-print-root * {
+            font-family: 'Times New Roman', 'Liberation Serif', 'Nimbus Roman', Times, serif !important;
+          }
         }
       `}</style>
-    </div>
+    </div>,
+    document.body
   );
 };

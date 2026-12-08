@@ -52,8 +52,9 @@ export const JointUnwrapSketchSvg: React.FC<JointUnwrapSketchSvgProps> = ({
   compact = false,
   onTrackClick,
 }) => {
-  const perimeter = Math.max(100, Math.round(sketchData.perimeterMm || Math.PI * (diameterMm || 159)));
-  const zeroMode = sketchData.zeroMarkMode === '3h' ? '3h' : '12h';
+  const perimeter = Math.max(100, Math.round(sketchData?.perimeterMm || Math.PI * (diameterMm || 159)));
+  const zeroMode = sketchData?.zeroMarkMode === '3h' ? '3h' : '12h';
+  const markers = Array.isArray(sketchData?.markers) ? sketchData.markers : [];
   const tickHours = zeroMode === '3h' ? [3, 6, 9, 12, 3] : [12, 3, 6, 9, 12];
 
   const width = 760;
@@ -95,7 +96,7 @@ export const JointUnwrapSketchSvg: React.FC<JointUnwrapSketchSvgProps> = ({
         <text x={0} y={10} fontSize="10" fill="#334155" fontWeight="600">
           Поток среды:
         </text>
-        {sketchData.flowDirection === 'left' ? (
+        {sketchData?.flowDirection === 'left' ? (
           <>
             <line x1={120} y1={7} x2={78} y2={7} stroke="#1E3799" strokeWidth="2" />
             <polygon points="78,7 86,3 86,11" fill="#1E3799" />
@@ -168,7 +169,7 @@ export const JointUnwrapSketchSvg: React.FC<JointUnwrapSketchSvgProps> = ({
       })}
 
       {/* Маркеры дефектов / ремонта / вырезки */}
-      {sketchData.markers.map((marker, idx) => {
+      {markers.map((marker, idx) => {
         const frac =
           perimeter > 0 && marker.lengthMm > 0 && marker.lengthMm <= perimeter
             ? marker.lengthMm / perimeter

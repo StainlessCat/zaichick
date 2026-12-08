@@ -14,6 +14,7 @@ import {
   NdtLabControlStage,
   NdtLabRequest,
   NdtMethod,
+  ProjectLineItem,
   WeldJoint,
 } from '../../types/welding';
 import { formatDateDDMMYY } from '../../utils/weldingLogic';
@@ -48,6 +49,8 @@ export interface BatchPresetState {
 }
 
 interface LabConclusionsTabProps {
+  facilityId?: string;
+  lineList?: ProjectLineItem[];
   activeRequestIdForConclusions: string;
   setActiveRequestIdForConclusions: (val: string) => void;
   conclusionLineFilter: string;
@@ -83,6 +86,8 @@ interface LabConclusionsTabProps {
 }
 
 export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
+  facilityId,
+  lineList = [],
   activeRequestIdForConclusions,
   setActiveRequestIdForConclusions,
   conclusionLineFilter,
@@ -117,6 +122,14 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
     }
     return map;
   }, [deficitAllLineRows]);
+
+  const projectLineItemByUniqueId = React.useMemo(() => {
+    const map = new Map<string, ProjectLineItem>();
+    for (const item of lineList) {
+      map.set(item.uniqueLineId, item);
+    }
+    return map;
+  }, [lineList]);
 
   const activeRequest = React.useMemo(
     () =>
@@ -572,6 +585,8 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                             autoNum={autoNum}
                             inspectors={inspectors}
                             detailedConclusion={detailedConc}
+                            facilityId={facilityId}
+                            lineItem={projectLineItemByUniqueId.get(joint.uniqueLineId) || null}
                             onUpdateDraft={(patch) => updateMethodDraft(joint, method, patch)}
                             onOpenCard={onOpenMethodCard}
                             onPrintFormG={onPrintFormG}

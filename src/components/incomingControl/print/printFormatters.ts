@@ -27,7 +27,7 @@ export const SP_392_STANDARD_ROLES: ReadonlyArray<{
   },
   {
     roleKey: 'developer_sk',
-    roleTitle: 'Представитель строительного контроля застройщика (технического заказчика)',
+    roleTitle: 'Представитель строительного контроля застройщика или технического заказчика',
   },
   {
     roleKey: 'developer',

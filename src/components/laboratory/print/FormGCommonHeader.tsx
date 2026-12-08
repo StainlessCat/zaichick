@@ -202,8 +202,15 @@ interface FormGFooterProps {
 }
 
 export const FormGCommonFooter: React.FC<FormGFooterProps> = ({ conclusion, joint }) => {
+  const safeSketch = conclusion.sketchData || {
+    zeroMarkMode: '12h' as const,
+    flowDirection: 'right' as const,
+    perimeterMm: Math.max(100, Math.round(Math.PI * (joint.diameterMm || 159))),
+    markers: [],
+    photoDocIds: [],
+  };
   const showUnwrapSketch =
-    conclusion.result !== 'Годен' || (conclusion.sketchData?.markers?.length || 0) > 0;
+    conclusion.result !== 'Годен' || (safeSketch.markers?.length || 0) > 0;
 
   const verdictLabel = [
     formatRuVerdictLower(conclusion.result),
@@ -260,29 +267,32 @@ export const FormGCommonFooter: React.FC<FormGFooterProps> = ({ conclusion, join
             date: issuedDate,
           },
         ].map((sig) => (
-          <div key={sig.role} className="flex items-start gap-2.5">
-            <div className="w-[17%] shrink-0 pt-[2px] whitespace-nowrap">{sig.role}</div>
+          <div
+            key={sig.role}
+            className="grid grid-cols-[95pt_1.2fr_1.7fr_0.85fr_0.85fr] items-start gap-2.5"
+          >
+            <div className="pt-[2px] whitespace-nowrap">{sig.role}</div>
 
-            <div className="w-[22%] text-center">
+            <div className="min-w-0 text-center">
               <div className="border-b border-black px-1 pb-[1px] min-h-[16px] whitespace-nowrap overflow-hidden">
                 {sig.name}
               </div>
               <div className="text-[7.5pt] pt-[1px]">(ФИО)</div>
             </div>
 
-            <div className="w-[31%] text-center">
+            <div className="min-w-0 text-center">
               <div className="border-b border-black px-1 pb-[1px] min-h-[16px] whitespace-nowrap overflow-hidden">
                 {sig.qual}
               </div>
               <div className="text-[7.5pt] pt-[1px]">(уровень квалификации, № удостоверения)</div>
             </div>
 
-            <div className="w-[15%] text-center">
+            <div className="min-w-0 text-center">
               <div className="border-b border-black px-1 pb-[1px] min-h-[16px]" />
               <div className="text-[7.5pt] pt-[1px]">(подпись)</div>
             </div>
 
-            <div className="w-[15%] text-center">
+            <div className="min-w-0 text-center">
               <div className="border-b border-black px-1 pb-[1px] min-h-[16px] whitespace-nowrap">
                 {sig.date}
               </div>
@@ -300,7 +310,7 @@ export const FormGCommonFooter: React.FC<FormGFooterProps> = ({ conclusion, join
       {showUnwrapSketch && (
         <div className="border border-black p-1.5 break-inside-avoid">
           <JointUnwrapSketchSvg
-            sketchData={conclusion.sketchData}
+            sketchData={safeSketch}
             diameterMm={joint.diameterMm}
             jointNumber={joint.jointNumber}
             compact

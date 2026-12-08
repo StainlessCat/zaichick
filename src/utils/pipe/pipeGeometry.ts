@@ -51,7 +51,7 @@ export const PIPE_DN_SPEC_TABLE: PipeDnMappingRecord[] = [
   { dnMm: 1700, dnInch: '68"', outerDiameterMm: 1720 },
   { dnMm: 1800, dnInch: '72"', outerDiameterMm: 1820 },
   { dnMm: 1900, dnInch: '76"', outerDiameterMm: 1920 },
-  { dnMm: 2000, dnInch: '80"', outerDiameterMm: 2220 },
+  { dnMm: 2000, dnInch: '80"', outerDiameterMm: 2020 },
   { dnMm: 2100, dnInch: '88"', outerDiameterMm: 2120 },
   { dnMm: 2200, dnInch: null, outerDiameterMm: 2220 },
   { dnMm: 2300, dnInch: null, outerDiameterMm: 2320 },

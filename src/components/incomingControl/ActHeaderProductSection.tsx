@@ -299,34 +299,36 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-6">
-            <div className={LABEL_ROW_CLS}>
-              <label className={LABEL_TEXT_CLS}>Поставщик</label>
-              <span className="text-[11px] text-slate-400 shrink-0">Опционально</span>
+        {formType !== 'FORM_3_3' && (
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div className="md:col-span-6">
+              <div className={LABEL_ROW_CLS}>
+                <label className={LABEL_TEXT_CLS}>Поставщик</label>
+                <span className="text-[11px] text-slate-400 shrink-0">Опционально</span>
+              </div>
+              <input
+                type="text"
+                value={supplierName}
+                onChange={(e) => onChangeSupplierName(e.target.value)}
+                placeholder="Наименование поставщика МТР"
+                className={INPUT_CLS}
+              />
             </div>
-            <input
-              type="text"
-              value={supplierName}
-              onChange={(e) => onChangeSupplierName(e.target.value)}
-              placeholder="Наименование поставщика МТР"
-              className={INPUT_CLS}
-            />
-          </div>
-          <div className="md:col-span-6">
-            <div className={LABEL_ROW_CLS}>
-              <label className={LABEL_TEXT_CLS}>ТТН / накладная</label>
-              <span className="text-[11px] text-slate-400 shrink-0">Опционально</span>
+            <div className="md:col-span-6">
+              <div className={LABEL_ROW_CLS}>
+                <label className={LABEL_TEXT_CLS}>ТТН / накладная</label>
+                <span className="text-[11px] text-slate-400 shrink-0">Опционально</span>
+              </div>
+              <input
+                type="text"
+                value={contractOrWaybill}
+                onChange={(e) => onChangeContractOrWaybill(e.target.value)}
+                placeholder="№ и дата ТТН или товарной накладной"
+                className={INPUT_CLS}
+              />
             </div>
-            <input
-              type="text"
-              value={contractOrWaybill}
-              onChange={(e) => onChangeContractOrWaybill(e.target.value)}
-              placeholder="№ и дата ТТН или товарной накладной"
-              className={INPUT_CLS}
-            />
           </div>
-        </div>
+        )}
 
         {showHeaderRequisites && (
           <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">

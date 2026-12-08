@@ -602,8 +602,10 @@ export function useIncomingControlActForm({
         constructionProject: nextDefaults.constructionProject || undefined,
         constructionObject: nextDefaults.constructionObject || undefined,
         pipelineBinding: nextDefaults.pipelineBinding || undefined,
-        supplierName: supplierName.trim() || undefined,
-        contractOrWaybill: contractOrWaybill.trim() || undefined,
+        supplierName:
+          formType === 'FORM_3_3' ? undefined : supplierName.trim() || undefined,
+        contractOrWaybill:
+          formType === 'FORM_3_3' ? undefined : contractOrWaybill.trim() || undefined,
         supportingDocs: supportingDocs
           .map((d) => ({
             ...d,

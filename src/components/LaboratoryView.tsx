@@ -357,6 +357,8 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
 
       {activeTab === 'conclusions' && (
         <LabConclusionsTab
+          facilityId={activeFacilityId}
+          lineList={lineList}
           activeRequestIdForConclusions={activeRequestIdForConclusions}
           setActiveRequestIdForConclusions={setActiveRequestIdForConclusions}
           conclusionLineFilter={conclusionLineFilter}

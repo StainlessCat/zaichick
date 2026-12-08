@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any
 
 from app.models.enums import ControlResultEnum, NdtMethodEnum
+from app.services.pipe_calc import detect_lrv_element_type
 from app.services.readiness_service import is_joint_defective
 
 GOST_32569_HEADERS: list[str] = [
@@ -255,6 +256,105 @@ def _format_gost_consumables_cell(
     return "\n".join(lines)
 
 
+_DIM_STRIP_RE = re.compile(
+    r"(?:^|\s)(?:Ø|Дн\s*)?\d+(?:[.,]\d+)?\s*[хx×ХX*]\s*\d+(?:[.,]\d+)?"
+    r"(?:\s*[-–/]\s*(?:Ø|Дн\s*)?\d+(?:[.,]\d+)?\s*[хx×ХX*]\s*\d+(?:[.,]\d+)?)?(?=\s|$|,)",
+    re.IGNORECASE,
+)
+_WB = r"(?=\s|$|[^а-яёa-z0-9])"
+_FLANGE_ALREADY_RE = re.compile(rf"^флан(?:ец|ца|цем|цу)?{_WB}", re.IGNORECASE)
+_FLANGE_ADJ_RE = re.compile(rf"\s+фланцев(?:ый|ая|ое|ому|ом|ых|ым){_WB}", re.IGNORECASE)
+_ZRA_REPLACEMENTS: list[tuple[re.Pattern[str], str, str]] = [
+    (re.compile(rf"^кран\s+шаров(?:ый|ой){_WB}", re.IGNORECASE), "фланец крана шарового", "Фланец крана шарового"),
+    (re.compile(rf"^кран{_WB}", re.IGNORECASE), "фланец крана", "Фланец крана"),
+    (re.compile(rf"^крана{_WB}", re.IGNORECASE), "фланец крана", "Фланец крана"),
+    (re.compile(rf"^задвижк[аеиуой]?\s+клинов(?:ая|ой){_WB}", re.IGNORECASE), "фланец задвижки клиновой", "Фланец задвижки клиновой"),
+    (re.compile(rf"^задвижк[аеиуой]?\s+шиберн(?:ая|ой){_WB}", re.IGNORECASE), "фланец задвижки шиберной", "Фланец задвижки шиберной"),
+    (re.compile(rf"^задвижк[аеиуой]?{_WB}", re.IGNORECASE), "фланец задвижки", "Фланец задвижки"),
+    (re.compile(rf"^клапан[аеуом]?\s+обратн(?:ый|ого|ому|ым){_WB}", re.IGNORECASE), "фланец клапана обратного", "Фланец клапана обратного"),
+    (re.compile(rf"^клапан[аеуом]?\s+предохранительн(?:ый|ого|ому|ым){_WB}", re.IGNORECASE), "фланец клапана предохранительного", "Фланец клапана предохранительного"),
+    (re.compile(rf"^клапан[аеуом]?\s+регулирующ(?:ий|его|ему|им){_WB}", re.IGNORECASE), "фланец клапана регулирующего", "Фланец клапана регулирующего"),
+    (re.compile(rf"^клапан[аеуом]?\s+запорн(?:ый|ого|ому|ым){_WB}", re.IGNORECASE), "фланец клапана запорного", "Фланец клапана запорного"),
+    (re.compile(rf"^клапан[аеуом]?{_WB}", re.IGNORECASE), "фланец клапана", "Фланец клапана"),
+    (re.compile(rf"^вентил[ьяеюем]?\s+игольчат(?:ый|ого|ому|ым){_WB}", re.IGNORECASE), "фланец вентиля игольчатого", "Фланец вентиля игольчатого"),
+    (re.compile(rf"^вентил[ьяеюем]?\s+запорн(?:ый|ого|ому|ым){_WB}", re.IGNORECASE), "фланец вентиля запорного", "Фланец вентиля запорного"),
+    (re.compile(rf"^вентил[ьяеюем]?{_WB}", re.IGNORECASE), "фланец вентиля", "Фланец вентиля"),
+    (re.compile(rf"^фильтр[аеуом]?\s+сетчат(?:ый|ого|ому|ым){_WB}", re.IGNORECASE), "фланец фильтра сетчатого", "Фланец фильтра сетчатого"),
+    (re.compile(rf"^фильтр[аеуом]?\s+жидкостн(?:ый|ого|ому|ым){_WB}", re.IGNORECASE), "фланец фильтра жидкостного", "Фланец фильтра жидкостного"),
+    (re.compile(rf"^фильтр[аеуом]?{_WB}", re.IGNORECASE), "фланец фильтра", "Фланец фильтра"),
+    (re.compile(rf"^заслонк[аеиуой]?\s+дроссельн(?:ая|ой){_WB}", re.IGNORECASE), "фланец заслонки дроссельной", "Фланец заслонки дроссельной"),
+    (re.compile(rf"^заслонк[аеиуой]?{_WB}", re.IGNORECASE), "фланец заслонки", "Фланец заслонки"),
+    (re.compile(rf"^затвор[аеуом]?\s+дисков(?:ый|ого|ому|ым){_WB}", re.IGNORECASE), "фланец затвора дискового", "Фланец затвора дискового"),
+    (re.compile(rf"^затвор[аеуом]?\s+поворотн(?:ый|ого|ому|ым){_WB}", re.IGNORECASE), "фланец затвора поворотного", "Фланец затвора поворотного"),
+    (re.compile(rf"^затвор[аеуом]?{_WB}", re.IGNORECASE), "фланец затвора", "Фланец затвора"),
+    (re.compile(rf"^регулятор[аеуом]?\s+давлен(?:ия|ие|ием|ию){_WB}", re.IGNORECASE), "фланец регулятора давления", "Фланец регулятора давления"),
+    (re.compile(rf"^регулятор[аеуом]?{_WB}", re.IGNORECASE), "фланец регулятора", "Фланец регулятора"),
+    (re.compile(rf"^переключающ(?:ее|его|ему|им|ем)?\s+устройств[оаеуом]?{_WB}", re.IGNORECASE), "фланец переключающего устройства", "Фланец переключающего устройства"),
+    (re.compile(rf"^арматур[аеиуой]?{_WB}", re.IGNORECASE), "фланец арматуры", "Фланец арматуры"),
+]
+
+
+def _strip_element_dimensions_from_name(raw_name: str | None) -> str:
+    if not raw_name:
+        return ""
+    cleaned = raw_name.replace("(", "").replace(")", "")
+    cleaned = _DIM_STRIP_RE.sub(" ", cleaned)
+    return re.sub(r"\s{2,}", " ", cleaned).strip()
+
+
+def _detect_lrv_connection_type(short_name: str | None, explicit_type: str | None = None) -> str:
+    if explicit_type:
+        clean = explicit_type.strip().lower()
+        if "фланц" in clean:
+            return "фланцевый"
+        if "привар" in clean or "свар" in clean:
+            return "приварной"
+    s = (short_name or "").lower()
+    if any(k in s for k in ("фланц", "флан.", "под фланец", "исп. b", "исп. 1")):
+        return "фланцевый"
+    return "приварной"
+
+
+def format_flanged_zra_name(raw_name: str) -> str:
+    trimmed = (raw_name or "").strip()
+    if not trimmed:
+        return ""
+    if _FLANGE_ALREADY_RE.search(trimmed):
+        return trimmed
+    clean_base = _FLANGE_ADJ_RE.sub("", trimmed).strip()
+    is_upper = bool(re.match(r"^[А-ЯЁA-Z]", clean_base))
+    for pattern, lower_repl, upper_repl in _ZRA_REPLACEMENTS:
+        if pattern.search(clean_base):
+            return pattern.sub(upper_repl if is_upper else lower_repl, clean_base, count=1)
+    prefix = "Фланец " if is_upper else "фланец "
+    return f"{prefix}{clean_base[0].lower()}{clean_base[1:]}" if clean_base else ""
+
+
+def format_journal_element_name(
+    element_name: str | None,
+    lrv_item: Any | None = None,
+) -> str:
+    raw = (element_name or "").strip()
+    lrv_short = (getattr(lrv_item, "short_name", None) or "").strip() if lrv_item else ""
+    source = raw or lrv_short
+    if not source:
+        return ""
+    stripped = _strip_element_dimensions_from_name(source) or source
+    is_flanged_zra = False
+    if lrv_item is not None:
+        cat_raw = _ev(getattr(lrv_item, "category", None))
+        cat = "ЗРА" if cat_raw == "Кран" else (cat_raw or detect_lrv_element_type(lrv_short or source))
+        conn = _detect_lrv_connection_type(lrv_short or source, getattr(lrv_item, "connection_type", None))
+        if cat == "ЗРА":
+            is_flanged_zra = conn == "фланцевый"
+    if lrv_item is None or _ev(getattr(lrv_item, "category", None)) != "ЗРА":
+        if not is_flanged_zra and detect_lrv_element_type(source) == "ЗРА":
+            is_flanged_zra = _detect_lrv_connection_type(source) == "фланцевый"
+    if is_flanged_zra:
+        return format_flanged_zra_name(stripped)
+    return stripped
+
+
 def _format_elem_line(
     joint: Any,
     idx: int,
@@ -264,7 +364,7 @@ def _format_elem_line(
     lrv_code = (getattr(joint, f"lrv{idx}_code", None) or "").strip()
     rd_code = (getattr(joint, "rd_code", None) or "").strip()
     lrv = lrv_map.get((rd_code, lrv_code))
-    short = (getattr(lrv, "short_name", None) or name or "").strip()
+    short = format_journal_element_name(name, lrv) or name
     mat = (getattr(joint, f"elem{idx}_material", None) or "").strip()
     ntd = (getattr(joint, f"elem{idx}_ntd", None) or "").strip()
 
@@ -420,8 +520,16 @@ def format_sto_gazprom_row(
         ph_n = 0.0
     col7 = (raw_ph if raw_ph.startswith("+") else f"+{raw_ph}") if raw_ph and ph_n > 0 else "н/п"
 
-    name1 = (getattr(lrv1, "short_name", None) or getattr(joint, "elem1_name", None) or "н/п").strip()
-    name2 = (getattr(lrv2, "short_name", None) or getattr(joint, "elem2_name", None) or "н/п").strip()
+    name1 = (
+        format_journal_element_name(getattr(joint, "elem1_name", None), lrv1)
+        or (getattr(joint, "elem1_name", None) or "").strip()
+        or "н/п"
+    )
+    name2 = (
+        format_journal_element_name(getattr(joint, "elem2_name", None), lrv2)
+        or (getattr(joint, "elem2_name", None) or "").strip()
+        or "н/п"
+    )
     col8 = f"{name1}\n{name2}"
 
     fac1 = (getattr(joint, "elem1_factory_number", None) or "").strip() or "н/п"
