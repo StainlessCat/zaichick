@@ -1,6 +1,12 @@
-import React, { useState } from 'react';
-import { Plus, Trash2, UserPlus } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
 import type { CommissionMember, ResponsiblePerson } from '../../types/incomingControl';
+import {
+  buildResponsibleAutocompleteSources,
+  type ResponsibleAutocompletePerson,
+  type ResponsibleAutocompleteSources,
+} from './incomingControlHelpers';
+import { ResponsibleAutocompleteInput } from './ResponsibleAutocompleteInput';
 
 const LABEL_ROW_CLS = 'flex items-center justify-between gap-2 h-4 mb-1 min-w-0';
 const LABEL_TEXT_CLS = 'text-xs font-semibold text-slate-700 truncate select-none';
@@ -17,6 +23,7 @@ const SP_392_ROLE_OPTIONS = [
 
 interface ActCommissionSectionProps {
   responsiblePersons: ResponsiblePerson[];
+  autocompleteSources?: ResponsibleAutocompleteSources;
   commissionMembers: CommissionMember[];
   onChangeMembers: (members: CommissionMember[]) => void;
   conclusionText: string;
@@ -25,16 +32,22 @@ interface ActCommissionSectionProps {
 
 export const ActCommissionSection: React.FC<ActCommissionSectionProps> = ({
   responsiblePersons,
+  autocompleteSources,
   commissionMembers,
   onChangeMembers,
   conclusionText,
   onChangeConclusion,
 }) => {
-  const [selectedPersonId, setSelectedPersonId] = useState('');
+  const [quickPickQuery, setQuickPickQuery] = useState('');
 
-  const handleAddFromCatalog = (personId: string) => {
-    const person = responsiblePersons.find((p) => p.id === personId);
-    if (!person) return;
+  const sources = useMemo(
+    () =>
+      autocompleteSources ||
+      buildResponsibleAutocompleteSources({ responsiblePersons }),
+    [autocompleteSources, responsiblePersons]
+  );
+
+  const handleAddPersonFromAutocomplete = (person: ResponsibleAutocompletePerson) => {
     onChangeMembers([
       ...commissionMembers,
       {
@@ -44,7 +57,7 @@ export const ActCommissionSection: React.FC<ActCommissionSectionProps> = ({
         fullName: person.fullName,
       },
     ]);
-    setSelectedPersonId('');
+    setQuickPickQuery('');
   };
 
   const handleAddBlankRow = () => {
@@ -60,6 +73,22 @@ export const ActCommissionSection: React.FC<ActCommissionSectionProps> = ({
     );
   };
 
+  const handleApplyPersonToRow = (idx: number, person: ResponsibleAutocompletePerson) => {
+    onChangeMembers(
+      commissionMembers.map((m, i) =>
+        i === idx
+          ? {
+              ...m,
+              roleLabel: m.roleLabel || person.roleLabel || '',
+              organization: person.organization || m.organization,
+              position: person.position || m.position,
+              fullName: person.fullName || m.fullName,
+            }
+          : m
+      )
+    );
+  };
+
   const handleRemoveMember = (idx: number) => {
     onChangeMembers(commissionMembers.filter((_, i) => i !== idx));
   };
@@ -68,28 +97,20 @@ export const ActCommissionSection: React.FC<ActCommissionSectionProps> = ({
     <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3.5 shadow-2xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">
-          Ответственные лица комиссии
+          Ответственные лица комиссии *
         </h4>
         <div className="flex flex-wrap items-center gap-2">
-          {responsiblePersons.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <UserPlus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <select
-                value={selectedPersonId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  if (id) handleAddFromCatalog(id);
-                }}
-                className="h-8 rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 text-xs font-semibold text-[#1e3799] max-w-[300px] cursor-pointer focus:outline-none"
-              >
-                <option value="">Добавить из каталога ответственных лиц...</option>
-                {responsiblePersons.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.organization} — {p.position} — {p.fullName}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {sources.people.length > 0 && (
+            <ResponsibleAutocompleteInput
+              field="quickPick"
+              value={quickPickQuery}
+              onChangeText={setQuickPickQuery}
+              onSelectPerson={handleAddPersonFromAutocomplete}
+              peopleSuggestions={sources.people}
+              placeholder="Найти и добавить ответственного…"
+              ariaLabel="Поиск ответственного лица для добавления в комиссию"
+              className="w-64 sm:w-72"
+            />
           )}
           <button
             type="button"
@@ -104,7 +125,7 @@ export const ActCommissionSection: React.FC<ActCommissionSectionProps> = ({
 
       {commissionMembers.length === 0 ? (
         <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/60 px-3 py-2.5 text-xs text-slate-500">
-          Выберите подписантов из каталога ответственных лиц или добавьте строку вручную.
+          Найдите подписантов через автоподбор или добавьте строку для ручного ввода.
         </div>
       ) : (
         <div className="space-y-2">
@@ -123,6 +144,7 @@ export const ActCommissionSection: React.FC<ActCommissionSectionProps> = ({
               <select
                 value={member.roleLabel || ''}
                 onChange={(e) => handleUpdateMember(idx, { roleLabel: e.target.value })}
+                aria-label={`Роль участника ${idx + 1}`}
                 className={`md:col-span-3 ${INPUT_CLS} px-2 cursor-pointer`}
               >
                 {SP_392_ROLE_OPTIONS.map((opt) => (
@@ -131,26 +153,37 @@ export const ActCommissionSection: React.FC<ActCommissionSectionProps> = ({
                   </option>
                 ))}
               </select>
-              <input
-                type="text"
+              <ResponsibleAutocompleteInput
+                field="organization"
                 value={member.organization}
-                onChange={(e) => handleUpdateMember(idx, { organization: e.target.value })}
+                onChangeText={(val) => handleUpdateMember(idx, { organization: val })}
+                onSelectPerson={(person) => handleApplyPersonToRow(idx, person)}
+                peopleSuggestions={sources.people}
+                textSuggestions={sources.organizations}
                 placeholder="Организация"
-                className={`md:col-span-3 ${INPUT_CLS}`}
+                ariaLabel={`Организация участника ${idx + 1}`}
+                className="md:col-span-3"
               />
-              <input
-                type="text"
+              <ResponsibleAutocompleteInput
+                field="position"
                 value={member.position}
-                onChange={(e) => handleUpdateMember(idx, { position: e.target.value })}
+                onChangeText={(val) => handleUpdateMember(idx, { position: val })}
+                onSelectPerson={(person) => handleApplyPersonToRow(idx, person)}
+                peopleSuggestions={sources.people}
+                textSuggestions={sources.positions}
                 placeholder="Должность"
-                className={`md:col-span-3 ${INPUT_CLS}`}
+                ariaLabel={`Должность участника ${idx + 1}`}
+                className="md:col-span-3"
               />
-              <input
-                type="text"
+              <ResponsibleAutocompleteInput
+                field="fullName"
                 value={member.fullName}
-                onChange={(e) => handleUpdateMember(idx, { fullName: e.target.value })}
+                onChangeText={(val) => handleUpdateMember(idx, { fullName: val })}
+                onSelectPerson={(person) => handleApplyPersonToRow(idx, person)}
+                peopleSuggestions={sources.people}
                 placeholder="ФИО"
-                className={`md:col-span-2 ${INPUT_CLS}`}
+                ariaLabel={`ФИО участника ${idx + 1}`}
+                className="md:col-span-2"
               />
               <div className="md:col-span-1 flex justify-end">
                 <button

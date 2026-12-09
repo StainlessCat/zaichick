@@ -148,6 +148,9 @@ def _build_act_item_orm(
         secondary_qty_note=item_in.secondary_qty_note.strip()
         if item_in.secondary_qty_note
         else None,
+        certificate_title=item_in.certificate_title.strip()
+        if item_in.certificate_title
+        else None,
         certificate_number=item_in.certificate_number.strip(),
         certificate_date=item_in.certificate_date,
         manufacturing_ntd=item_in.manufacturing_ntd.strip(),

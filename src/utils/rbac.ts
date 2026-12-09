@@ -667,6 +667,17 @@ export function canManageSvokSection(
 }
 
 /**
+ * Проверяет право редактирования паспорта объекта (наименований и реквизитов организаций):
+ * исключительно Суперадминистратор (SUPERADMIN).
+ */
+export function canEditFacilityPassport(
+  user: RbacUserPayload | null | undefined
+): boolean {
+  const perms = getUserRolePermissions(user);
+  return perms.isActive && perms.isSuperAdmin;
+}
+
+/**
  * Проверяет право пользователя на управление испытательными контурами
  * (создание, редактирование, привязка линий/стыков): PTO / SK (OPERATOR, DEPT_ADMIN) и SUPERADMIN.
  */

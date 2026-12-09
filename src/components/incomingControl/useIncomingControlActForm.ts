@@ -18,8 +18,15 @@ import {
   getFacilitySvokCodeList,
   getFacilitySvokRdEntries,
 } from '../../utils/svokValidation';
+import { rememberQualityDocTitles } from '../../utils/qualityDocTitleHistory';
+import { resolveFacilityDocumentNaming } from '../../utils/facilityPassport';
 import type { CertificateDraft } from './ActCertificatesSection';
-import { normalizeInspectionMode } from './incomingControlHelpers';
+import {
+  buildResponsibleAutocompleteSources,
+  filterLrvItemsByRdCode,
+  normalizeInspectionMode,
+  resolveLrvValidityForRdChange,
+} from './incomingControlHelpers';
 
 const DEFAULT_CONCLUSION =
   'Предъявленные материалы и изделия соответствуют требованиям проектной и нормативной документации, допускаются в монтаж.';
@@ -27,6 +34,7 @@ const DEFAULT_CONCLUSION =
 function emptyCertDraft(seed?: Partial<CertificateDraft>): CertificateDraft {
   return {
     key: `cert-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    certificateTitle: 'Паспорт',
     certificateNumber: '',
     certificateDate: '',
     unit: 'шт',
@@ -48,6 +56,7 @@ function actItemsToCertDrafts(items: IncomingControlActItem[]): CertificateDraft
   if (!items || items.length === 0) return [emptyCertDraft()];
   return items.map((it, idx) => ({
     key: `cert-${idx}-${it.id || Date.now()}`,
+    certificateTitle: it.certificateTitle?.trim() || 'Паспорт',
     certificateNumber: it.certificateNumber || '',
     certificateDate: it.certificateDate || '',
     unit: it.unit || 'шт',
@@ -72,6 +81,7 @@ interface UseIncomingControlActFormParams {
   lrvCatalog: LRVItem[];
   libraryDocuments: IncomingControlDocumentMeta[];
   responsiblePersons: ResponsiblePerson[];
+  acts?: IncomingControlAct[];
   headerDefaults: IncomingControlHeaderDefaults;
   suggestNextNumber: (facilityId: string) => Promise<{ suggestedNumber: string; lastNumber?: string }>;
   onSaveHeaderDefaults: (
@@ -97,6 +107,7 @@ export function useIncomingControlActForm({
   lrvCatalog,
   libraryDocuments,
   responsiblePersons,
+  acts = [],
   headerDefaults,
   suggestNextNumber,
   onSaveHeaderDefaults,
@@ -140,6 +151,7 @@ export function useIncomingControlActForm({
   const [showUnsavedConfirm, setShowUnsavedConfirm] = useState(false);
 
   const initialSnapshotRef = useRef<string>('');
+  const autoResolvedObjRef = useRef<string>('');
 
   const facilityId = editingAct?.facilityId || activeFacility?.id || '';
   const objectName = editingAct?.objectName || activeFacility?.name || '';
@@ -159,24 +171,23 @@ export function useIncomingControlActForm({
     return lrvCatalog.filter((it) => !it.facilityId || it.facilityId === facilityId);
   }, [facilityId, lrvCatalog]);
 
+  const filteredLrvItems = useMemo(
+    () => filterLrvItemsByRdCode(facilityLrvItems, rdCode),
+    [facilityLrvItems, rdCode]
+  );
+
   const matchedLrv = useMemo(() => {
     if (lrvItemId) {
-      const byId = facilityLrvItems.find((l) => l.id === lrvItemId);
+      const byId = filteredLrvItems.find((l) => l.id === lrvItemId);
       if (byId) return byId;
     }
     const cleanCode = lrvCode.trim().toLowerCase();
     if (!cleanCode) return null;
-    const cleanRd = rdCode.trim().toLowerCase();
     return (
-      facilityLrvItems.find(
-        (l) =>
-          l.lrvCode.toLowerCase() === cleanCode &&
-          (!cleanRd || (l.rdCode || '').toLowerCase() === cleanRd)
-      ) ||
-      facilityLrvItems.find((l) => l.lrvCode.toLowerCase() === cleanCode) ||
+      filteredLrvItems.find((l) => l.lrvCode.trim().toLowerCase() === cleanCode) ||
       null
     );
-  }, [facilityLrvItems, lrvCode, lrvItemId, rdCode]);
+  }, [filteredLrvItems, lrvCode, lrvItemId]);
 
   const facilityDocuments = useMemo(
     () => libraryDocuments.filter((d) => !facilityId || d.facilityId === facilityId),
@@ -186,6 +197,17 @@ export function useIncomingControlActForm({
   const facilityResponsiblePersons = useMemo(
     () => responsiblePersons.filter((p) => !facilityId || p.facilityId === facilityId),
     [facilityId, responsiblePersons]
+  );
+
+  const responsibleAutocompleteSources = useMemo(
+    () =>
+      buildResponsibleAutocompleteSources({
+        responsiblePersons: facilityResponsiblePersons,
+        acts,
+        activeFacility,
+        headerDefaults,
+      }),
+    [activeFacility, acts, facilityResponsiblePersons, headerDefaults]
   );
 
   const buildSnapshot = useCallback(
@@ -258,6 +280,7 @@ export function useIncomingControlActForm({
       const initProject = source.constructionProject ?? headerDefaults.constructionProject;
       const initObj =
         source.constructionObject ?? (headerDefaults.constructionObject || objectName);
+      autoResolvedObjRef.current = initObj;
       const initBinding = source.pipelineBinding ?? (headerDefaults.pipelineBinding || '');
       const initSupplier = source.supplierName || '';
       const initWaybill = source.contractOrWaybill || '';
@@ -337,8 +360,16 @@ export function useIncomingControlActForm({
         });
       }
     } else {
+      const passportNaming = resolveFacilityDocumentNaming(activeFacility, '');
       const initMinistry = headerDefaults.orgMinistry || '';
-      const initObj = headerDefaults.constructionObject || objectName;
+      const initTrust = headerDefaults.orgTrust || passportNaming.contractorName || '';
+      const initProject =
+        headerDefaults.constructionProject || passportNaming.projectName || '';
+      const initObj =
+        headerDefaults.constructionObject ||
+        passportNaming.objectWithSubobject ||
+        objectName;
+      autoResolvedObjRef.current = initObj;
       const initBinding = headerDefaults.pipelineBinding || '';
       const initCerts = [emptyCertDraft()];
 
@@ -348,18 +379,16 @@ export function useIncomingControlActForm({
       setInspectionMode('Сплошной');
       setRdCode('');
       setOrgMinistry(initMinistry);
-      setOrgTrust(headerDefaults.orgTrust);
+      setOrgTrust(initTrust);
       setOrgSmu(headerDefaults.orgSmu);
       setOrgSite(headerDefaults.orgSite);
-      setConstructionProject(headerDefaults.constructionProject);
+      setConstructionProject(initProject);
       setConstructionObject(initObj);
       setPipelineBinding(initBinding);
       setSupplierName('');
       setContractOrWaybill('');
       setShowHeaderRequisites(
-        !headerDefaults.orgTrust &&
-          !headerDefaults.orgSmu &&
-          !headerDefaults.constructionProject
+        !initTrust && !headerDefaults.orgSmu && !initProject
       );
       setRememberAsDefaults(true);
       setLrvItemId(null);
@@ -379,10 +408,10 @@ export function useIncomingControlActForm({
         inspectionMode: 'Сплошной',
         rdCode: '',
         orgMinistry: initMinistry,
-        orgTrust: headerDefaults.orgTrust,
+        orgTrust: initTrust,
         orgSmu: headerDefaults.orgSmu,
         orgSite: headerDefaults.orgSite,
-        constructionProject: headerDefaults.constructionProject,
+        constructionProject: initProject,
         constructionObject: initObj,
         pipelineBinding: initBinding,
         supplierName: '',
@@ -410,6 +439,7 @@ export function useIncomingControlActForm({
       }
     }
   }, [
+    activeFacility,
     cloneSourceAct,
     editingAct,
     facilityId,
@@ -447,17 +477,84 @@ export function useIncomingControlActForm({
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [isOpen, requestClose]);
 
-  const handleLrvCodeChange = (rawValue: string) => {
+  const syncConstructionObjectForRd = useCallback(
+    (nextRd: string) => {
+      if (editingAct || headerDefaults.constructionObject) return;
+      const resolved = resolveFacilityDocumentNaming(activeFacility, nextRd);
+      const nextObj = resolved.objectWithSubobject || objectName;
+      setConstructionObject((prev) => {
+        if (!prev.trim() || prev === autoResolvedObjRef.current || prev === objectName) {
+          autoResolvedObjRef.current = nextObj;
+          return nextObj;
+        }
+        return prev;
+      });
+    },
+    [activeFacility, editingAct, headerDefaults.constructionObject, objectName]
+  );
+
+  const handleRdCodeChange = useCallback(
+    (nextRd: string) => {
+      setRdCode(nextRd);
+      syncConstructionObjectForRd(nextRd);
+
+      const { shouldClear, matchedValidItem } = resolveLrvValidityForRdChange({
+        nextRdCode: nextRd,
+        currentLrvCode: lrvCode,
+        currentLrvItemId: lrvItemId,
+        facilityLrvItems,
+      });
+
+      if (shouldClear) {
+        const prevMatchedEff = matchedLrv
+          ? resolveEffectiveLrvFields(matchedLrv).effective
+          : null;
+        const prevAutoName = prevMatchedEff
+          ? (prevMatchedEff.fullName || prevMatchedEff.shortName || '').trim()
+          : '';
+        const prevAutoGeom = matchedLrv ? formatExpectedLrvGeometry(matchedLrv) : '';
+
+        setLrvItemId(null);
+        setLrvCode('');
+        if (prevAutoName) {
+          setProductName((prev) => (prev.trim() === prevAutoName ? '' : prev));
+        }
+        if (prevAutoGeom) {
+          setGeometry((prev) => (prev.trim() === prevAutoGeom ? '' : prev));
+        }
+      } else if (matchedValidItem && matchedValidItem.id !== lrvItemId) {
+        setLrvItemId(matchedValidItem.id);
+      }
+    },
+    [
+      facilityLrvItems,
+      lrvCode,
+      lrvItemId,
+      matchedLrv,
+      syncConstructionObjectForRd,
+    ]
+  );
+
+  const handleLrvCodeChange = (rawValue: string, selectedItemId?: string) => {
     setLrvCode(rawValue);
     const trimmed = rawValue.trim().toLowerCase();
-    const matched = facilityLrvItems.find((l) => l.lrvCode.toLowerCase() === trimmed);
+    const matched =
+      (selectedItemId
+        ? filteredLrvItems.find((l) => l.id === selectedItemId)
+        : undefined) ||
+      filteredLrvItems.find((l) => l.lrvCode.trim().toLowerCase() === trimmed);
+
     if (!matched) {
       setLrvItemId(null);
       return;
     }
+
     const { effective } = resolveEffectiveLrvFields(matched);
     setLrvItemId(matched.id);
-    if (matched.rdCode) setRdCode(matched.rdCode);
+    if (matched.rdCode && !rdCode.trim()) {
+      setRdCode(matched.rdCode);
+      syncConstructionObjectForRd(matched.rdCode);
+    }
     setProductName(effective.fullName || effective.shortName || '');
     const geom = formatExpectedLrvGeometry(matched);
     if (geom) setGeometry(geom);
@@ -482,6 +579,7 @@ export function useIncomingControlActForm({
     setCertificates((prev) => [
       ...prev,
       emptyCertDraft({
+        certificateTitle: last?.certificateTitle || 'Паспорт',
         unit: last?.unit || matchedLrv?.unit || 'шт',
         manufacturingNtd: last?.manufacturingNtd || eff?.ntd || '',
         manufacturingNtd2: last?.manufacturingNtd2 || '',
@@ -552,6 +650,7 @@ export function useIncomingControlActForm({
         quantity: qty,
         unit: cert.unit,
         secondaryQtyNote: cert.secondaryQtyNote.trim() || undefined,
+        certificateTitle: cert.certificateTitle.trim() || 'Паспорт',
         certificateNumber: cert.certificateNumber.trim(),
         certificateDate: cert.certificateDate || undefined,
         manufacturingNtd: cert.manufacturingNtd.trim(),
@@ -570,6 +669,7 @@ export function useIncomingControlActForm({
 
     setSaving(true);
     try {
+      rememberQualityDocTitles(builtItems.map((it) => it.certificateTitle));
       const nextDefaults: IncomingControlHeaderDefaults = {
         orgMinistry: orgMinistry.trim(),
         orgTrust: orgTrust.trim(),
@@ -641,10 +741,12 @@ export function useIncomingControlActForm({
     objectName,
     allowedRdCodes,
     svokEntries,
-    facilityLrvItems,
+    facilityLrvItems: filteredLrvItems,
+    allFacilityLrvCount: facilityLrvItems.length,
     matchedLrv,
     facilityDocuments,
     facilityResponsiblePersons,
+    responsibleAutocompleteSources,
     actNumber,
     setActNumber,
     actDate,
@@ -654,7 +756,7 @@ export function useIncomingControlActForm({
     inspectionMode,
     setInspectionMode,
     rdCode,
-    setRdCode,
+    setRdCode: handleRdCodeChange,
     showHeaderRequisites,
     setShowHeaderRequisites,
     orgMinistry,

@@ -87,6 +87,8 @@ export interface UseServerSyncParams {
   setFacilityGeoOverrides: React.Dispatch<
     React.SetStateAction<Record<string, FacilityGeoOverride>>
   >;
+  selectedObjectName?: string;
+  setSelectedObjectName?: React.Dispatch<React.SetStateAction<string>>;
 }
 
 interface SseDeltaEnvelope {
@@ -159,6 +161,8 @@ export function useServerSync({
   setLabRequests,
   setTestCircuits,
   setFacilityGeoOverrides,
+  selectedObjectName,
+  setSelectedObjectName,
 }: UseServerSyncParams) {
   const [serverDbMeta, setServerDbMeta] = useState<ServerDbMetadata | null>(null);
   const [isDbConnected, setIsDbConnected] = useState<boolean>(false);
@@ -257,8 +261,15 @@ export function useServerSync({
     };
   }, [isAuthenticated]);
 
+  const facilityNameByIdRef = useRef<Map<string, string>>(new Map());
+
   const applyGeoFromFacilities = useCallback(
     (facilities: FacilityObject[]) => {
+      const nextNames = new Map<string, string>();
+      for (const fac of facilities) {
+        if (fac.id) nextNames.set(fac.id, fac.name);
+      }
+      facilityNameByIdRef.current = nextNames;
       setServerFacilities(facilities);
       setFacilityGeoOverrides((prev) => {
         const next = { ...prev };
@@ -537,8 +548,27 @@ export function useServerSync({
           const mats = await zaychickApi.listMaterials();
           setWeldingMaterials(mats);
         } else if (entityType === 'facility') {
+          const prevNamesSnapshot = new Map(facilityNameByIdRef.current);
           const facs = await zaychickApi.listFacilities();
+          let anyRenamed = false;
+          for (const fac of facs) {
+            const oldName = prevNamesSnapshot.get(fac.id);
+            if (oldName && oldName !== fac.name) {
+              anyRenamed = true;
+              if (
+                setSelectedObjectName &&
+                selectedObjectName &&
+                selectedObjectName.trim().toLowerCase() === oldName.trim().toLowerCase()
+              ) {
+                setSelectedObjectName(fac.name);
+              }
+            }
+          }
           applyGeoFromFacilities(facs);
+          if (anyRenamed) {
+            await fetchServerDbState(true);
+            return;
+          }
         } else if (entityType === 'template' && setTemplates) {
           const tpls = await zaychickApi.listTemplates();
           if (tpls.length > 0) setTemplates(tpls);

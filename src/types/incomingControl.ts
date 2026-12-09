@@ -119,6 +119,7 @@ export interface IncomingControlActItem {
   quantity: number;
   unit: LrvUnit;
   secondaryQtyNote?: string;
+  certificateTitle?: string;
   certificateNumber: string;
   certificateDate?: string;
   manufacturingNtd: string;

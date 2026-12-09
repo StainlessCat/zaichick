@@ -17,9 +17,11 @@ import type { LRVItem, LrvUnit } from '../../types/welding';
 import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 import { findMatchingLibraryDocs } from '../../utils/incomingControlDocMatching';
 import { resolveEffectiveLrvFields } from '../../utils/materialControlLogic';
+import { DEFAULT_QUALITY_DOC_TITLES } from '../../utils/qualityDocTitleHistory';
 
 export interface CertificateDraft {
   key: string;
+  certificateTitle: string;
   certificateNumber: string;
   certificateDate: string;
   unit: LrvUnit;
@@ -47,6 +49,7 @@ interface ActCertificatesSectionProps {
   matchedLrv: LRVItem | null;
   facilityId: string;
   productName: string;
+  qualityDocTitleSuggestions?: string[];
   libraryDocuments: IncomingControlDocumentMeta[];
   attachedDocIds: string[];
   onAttachLibraryDoc: (docId: string) => void;
@@ -73,6 +76,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
   matchedLrv,
   facilityId,
   productName,
+  qualityDocTitleSuggestions,
   libraryDocuments,
   attachedDocIds,
   onAttachLibraryDoc,
@@ -120,8 +124,18 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
     }
   };
 
+  const titleSuggestions =
+    qualityDocTitleSuggestions && qualityDocTitleSuggestions.length > 0
+      ? qualityDocTitleSuggestions
+      : DEFAULT_QUALITY_DOC_TITLES;
+
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 space-y-3.5 shadow-2xs">
+      <datalist id="ic-quality-doc-title-suggestions">
+        {titleSuggestions.map((title) => (
+          <option key={title} value={title} />
+        ))}
+      </datalist>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">
@@ -206,7 +220,23 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                 <div className="md:col-span-4">
                   <div className={LABEL_ROW_CLS}>
-                    <label className={LABEL_TEXT_CLS}>№ паспорта / сертификата</label>
+                    <label className={LABEL_TEXT_CLS}>Наименование документа</label>
+                  </div>
+                  <input
+                    type="text"
+                    list="ic-quality-doc-title-suggestions"
+                    value={cert.certificateTitle}
+                    onChange={(e) =>
+                      onChangeCertificate(cert.key, { certificateTitle: e.target.value })
+                    }
+                    placeholder="Паспорт"
+                    className={INPUT_CLS}
+                  />
+                </div>
+
+                <div className="md:col-span-4">
+                  <div className={LABEL_ROW_CLS}>
+                    <label className={LABEL_TEXT_CLS}>№ документа *</label>
                   </div>
                   <input
                     type="text"
@@ -219,7 +249,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                   />
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="md:col-span-4">
                   <div className={LABEL_ROW_CLS}>
                     <label className={LABEL_TEXT_CLS}>Дата выдачи</label>
                   </div>
@@ -233,7 +263,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                   />
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="md:col-span-3">
                   <div className={LABEL_ROW_CLS}>
                     <label className={LABEL_TEXT_CLS}>Количество *</label>
                   </div>
@@ -249,7 +279,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                   />
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="md:col-span-3">
                   <div className={LABEL_ROW_CLS}>
                     <label className={LABEL_TEXT_CLS}>Ед. изм.</label>
                   </div>
@@ -268,7 +298,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                   </select>
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="md:col-span-6">
                   <div className={LABEL_ROW_CLS}>
                     <label className={LABEL_TEXT_CLS}>Доп. мера</label>
                   </div>

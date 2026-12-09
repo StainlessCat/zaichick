@@ -343,6 +343,8 @@ export function useAppState() {
     setFacilityGeoOverrides: facilityWeather.setFacilityGeoOverrides,
     locationModalFacilityName: facilityWeather.locationModalFacilityName,
     setLocationModalFacilityName: facilityWeather.setLocationModalFacilityName,
+    locationModalInitialTab: facilityWeather.locationModalInitialTab,
+    openFacilityLocationModal: facilityWeather.openFacilityLocationModal,
     undoStack: undoRedo.undoStack,
     setUndoStack: undoRedo.setUndoStack,
     redoStack: undoRedo.redoStack,

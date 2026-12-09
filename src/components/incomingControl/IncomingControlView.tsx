@@ -19,6 +19,7 @@ import {
 import type { LRVItem, RecordStatus } from '../../types/welding';
 import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 import { findMatchingFacility } from '../../utils/jointDerived';
+import { collectQualityDocTitleSuggestions } from '../../utils/qualityDocTitleHistory';
 import { IncomingControlActModal } from './IncomingControlActModal';
 import { IncomingControlActsTable } from './IncomingControlActsTable';
 import { IncomingControlDocPreviewModal } from './IncomingControlDocPreviewModal';
@@ -105,6 +106,11 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
     if (!activeFacilityId) return icState.documents;
     return icState.documents.filter((doc) => doc.facilityId === activeFacilityId);
   }, [activeFacilityId, icState.documents]);
+
+  const qualityDocTitleSuggestions = useMemo(
+    () => collectQualityDocTitleSuggestions(icState.acts),
+    [icState.acts]
+  );
 
   const filteredActs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -463,7 +469,9 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
         lrvCatalog={app.lrvCatalog}
         libraryDocuments={objectDocuments}
         responsiblePersons={icState.responsiblePersons}
+        acts={objectActs}
         headerDefaults={icState.headerDefaults}
+        qualityDocTitleSuggestions={qualityDocTitleSuggestions}
         suggestNextNumber={icState.suggestNextNumber}
         onSaveHeaderDefaults={icState.saveHeaderDefaults}
         onUploadDocument={icState.uploadDocument}

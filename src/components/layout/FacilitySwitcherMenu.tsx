@@ -22,7 +22,10 @@ export interface FacilitySwitcherMenuProps {
   onCreateObject?: (
     objectName: string
   ) => Promise<{ ok: boolean; error?: string } | void> | void;
-  onOpenFacilityLocation?: (objectName: string) => void;
+  onOpenFacilityLocation?: (
+    objectName: string,
+    tab?: 'passport' | 'weather'
+  ) => void;
   onDeleteObject?: (objectName: string) => void;
 }
 
@@ -206,9 +209,14 @@ export const FacilitySwitcherMenu: React.FC<FacilitySwitcherMenuProps> = ({
                   }`}
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold truncate">{fac.name}</div>
+                    <div className="text-xs font-semibold truncate">
+                      {fac.name}
+                      {fac.shortName && fac.shortName !== fac.name
+                        ? ` · ${fac.shortName}`
+                        : ''}
+                    </div>
                     <div className="text-[11px] text-slate-500 truncate">
-                      {fac.region} · {fac.weatherStation || 'Метеопункт площадки'}
+                      {fac.projectName || `${fac.region} · ${fac.weatherStation || 'Метеопункт площадки'}`}
                     </div>
                   </div>
                   {isSelected && (
@@ -239,12 +247,26 @@ export const FacilitySwitcherMenu: React.FC<FacilitySwitcherMenuProps> = ({
                           type="button"
                           onClick={() => {
                             onClose();
-                            onOpenFacilityLocation(currentFacility.name);
+                            onOpenFacilityLocation(currentFacility.name, 'passport');
                           }}
                           className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-white border border-slate-300 hover:border-[#1e3799] text-[#1e3799] text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
                         >
+                          <Building2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Паспорт объекта</span>
+                        </button>
+                      )}
+                      {onOpenFacilityLocation && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onOpenFacilityLocation(currentFacility.name, 'weather');
+                          }}
+                          title="Настройка геопозиции и метеостанции"
+                          aria-label="Геопозиция и метеостанция"
+                          className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-white border border-slate-300 hover:border-[#1e3799] text-[#1e3799] transition-colors cursor-pointer"
+                        >
                           <MapPin className="w-3.5 h-3.5 shrink-0" />
-                          <span>Гео и метео</span>
                         </button>
                       )}
                       {canManageObjects && onDeleteObject && (

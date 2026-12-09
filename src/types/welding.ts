@@ -312,11 +312,54 @@ export interface WeatherStationMetadata {
   isVerified?: boolean;
 }
 
+export type FacilityOrganizationRoleKey =
+  | 'customer'
+  | 'contractor'
+  | 'designer'
+  | 'customerSk';
+
+export interface FacilityOrganizationRequisites {
+  fullName: string;
+  shortName: string;
+  inn: string;
+  kpp: string;
+  ogrn: string;
+  legalAddress: string;
+  actualAddress: string;
+  phone: string;
+  email: string;
+  directorPosition: string;
+  directorName: string;
+  authorityBasis: string;
+  representativePosition: string;
+  representativeName: string;
+  representativeOrder: string;
+  sroName: string;
+  sroOgrn: string;
+  sroRegNumber: string;
+  bankName: string;
+  bik: string;
+  settlementAccount: string;
+  corrAccount: string;
+}
+
+export interface FacilityOrganizationsMap {
+  customer: FacilityOrganizationRequisites;
+  contractor: FacilityOrganizationRequisites;
+  designer: FacilityOrganizationRequisites;
+  customerSk: FacilityOrganizationRequisites;
+}
+
 export interface FacilityObject {
   id: string;
   version?: number;
   name: string;
   shortName: string;
+  fullName?: string;
+  projectName?: string;
+  objectFullName?: string;
+  subObjectName?: string;
+  organizations?: FacilityOrganizationsMap;
   region: string;
   weatherStation?: string;
   weatherStationId?: string;
@@ -334,6 +377,7 @@ export interface FacilityObject {
     code: string;
     title: string;
     actualRevision?: string;
+    subObjectName?: string;
     contours: string[];
   }[];
 }

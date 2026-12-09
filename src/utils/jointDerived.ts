@@ -148,6 +148,7 @@ export function deriveFacilitiesFromLineList(
         code,
         title: metaRd?.title || data.title,
         actualRevision: metaRd?.actualRevision || '',
+        subObjectName: metaRd?.subObjectName || '',
         contours: Array.from(data.contours),
       };
     });
@@ -156,6 +157,11 @@ export function deriveFacilitiesFromLineList(
       id: metaFacility?.id || objEntry.facilityId || `obj-ll-${idx++}`,
       name: objName,
       shortName: metaFacility?.shortName || objName,
+      fullName: metaFacility?.fullName,
+      projectName: metaFacility?.projectName,
+      objectFullName: metaFacility?.objectFullName,
+      subObjectName: metaFacility?.subObjectName,
+      organizations: metaFacility?.organizations,
       region:
         metaFacility?.region ||
         (isVolkhov ? 'Ленинградская область, г. Волхов' : 'Промышленная площадка'),
@@ -217,6 +223,7 @@ export function mergeServerFacilitiesWithDerived(
         ...rc,
         title: srvRd?.title || rc.title,
         actualRevision: srvRd?.actualRevision ?? rc.actualRevision ?? '',
+        subObjectName: srvRd?.subObjectName ?? rc.subObjectName ?? '',
         contours:
           rc.contours && rc.contours.length > 0
             ? rc.contours
@@ -232,6 +239,7 @@ export function mergeServerFacilitiesWithDerived(
         code: srvRd.code,
         title: srvRd.title || '',
         actualRevision: srvRd.actualRevision || '',
+        subObjectName: srvRd.subObjectName || '',
         contours: Array.isArray(srvRd.contours) ? [...srvRd.contours] : [],
       });
     }
@@ -239,7 +247,13 @@ export function mergeServerFacilitiesWithDerived(
     return {
       ...fac,
       id: srv.id || fac.id,
+      name: srv.name || fac.name,
       shortName: srv.shortName || fac.shortName,
+      fullName: srv.fullName ?? fac.fullName,
+      projectName: srv.projectName ?? fac.projectName,
+      objectFullName: srv.objectFullName ?? fac.objectFullName,
+      subObjectName: srv.subObjectName ?? fac.subObjectName,
+      organizations: srv.organizations ?? fac.organizations,
       version: srv.version ?? fac.version,
       rdCodes: enrichedRdCodes,
     };
@@ -261,6 +275,7 @@ export function mergeServerFacilitiesWithDerived(
         code: rc.code,
         title: rc.title || '',
         actualRevision: rc.actualRevision || '',
+        subObjectName: rc.subObjectName || '',
         contours: Array.isArray(rc.contours) ? [...rc.contours] : [],
       })),
     });

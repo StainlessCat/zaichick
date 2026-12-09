@@ -110,6 +110,28 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
+        .ic-print-sheet,
+        .ic-print-sheet table,
+        .ic-print-sheet thead,
+        .ic-print-sheet tbody,
+        .ic-print-sheet tr,
+        .ic-print-sheet tr:nth-child(even),
+        .ic-print-sheet tr:hover,
+        .ic-print-sheet th,
+        .ic-print-sheet td {
+          background: transparent !important;
+          background-color: transparent !important;
+          color: #000000 !important;
+          border-color: #000000 !important;
+        }
+        .ic-print-sheet {
+          background: #ffffff !important;
+          background-color: #ffffff !important;
+        }
+        .ic-print-sheet table tbody td {
+          font-size: inherit !important;
+          line-height: inherit !important;
+        }
         .ic-sig-row {
           break-inside: avoid;
           page-break-inside: avoid;

@@ -18,6 +18,7 @@ import { compareActGeometryWithLrv } from '../../utils/incomingControlGeometry';
 import { resolveEffectiveLrvFields } from '../../utils/materialControlLogic';
 import { isRdCodeInSvok, type SvokRdEntry } from '../../utils/svokValidation';
 import { SearchableRdSelect } from '../ui';
+import { LrvCodeCombobox } from './LrvCodeCombobox';
 
 interface ActHeaderProductSectionProps {
   isEditing: boolean;
@@ -60,7 +61,7 @@ interface ActHeaderProductSectionProps {
   facilityLrvItems: LRVItem[];
   matchedLrv: LRVItem | null;
   lrvCode: string;
-  onLrvCodeChange: (val: string) => void;
+  onLrvCodeChange: (val: string, selectedItemId?: string) => void;
   productName: string;
   onChangeProductName: (val: string) => void;
   geometry: string;
@@ -246,7 +247,7 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
           <div className="md:col-span-8">
             <div className={LABEL_ROW_CLS}>
-              <label className={LABEL_TEXT_CLS}>Шифр РД</label>
+              <label className={LABEL_TEXT_CLS}>Шифр РД *</label>
               <span className="text-[11px] font-medium text-slate-400 shrink-0">
                 Из СВОК
               </span>
@@ -256,6 +257,7 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
               value={rdCode}
               onChange={onChangeRdCode}
               options={rdOptions}
+              allowClear
               placeholder={
                 allowedRdCodes.length === 0
                   ? 'СВОК объекта не заполнен'
@@ -442,24 +444,13 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
             <div className={LABEL_ROW_CLS}>
               <label className={LABEL_TEXT_CLS}>Код ЛРВ *</label>
             </div>
-            <input
-              type="text"
-              list="ic-lrv-codes-list"
+            <LrvCodeCombobox
               value={lrvCode}
-              onChange={(e) => onLrvCodeChange(e.target.value)}
-              placeholder="Выберите код ЛРВ"
-              className={`${INPUT_CLS} font-mono font-semibold text-[#1e3799]`}
+              selectedId={matchedLrv?.id}
+              rdCode={rdCode}
+              items={facilityLrvItems}
+              onChange={onLrvCodeChange}
             />
-            <datalist id="ic-lrv-codes-list">
-              {facilityLrvItems.map((l) => {
-                const eff = resolveEffectiveLrvFields(l).effective;
-                return (
-                  <option key={l.id} value={l.lrvCode}>
-                    {eff.fullName || eff.shortName} · {l.rdCode}
-                  </option>
-                );
-              })}
-            </datalist>
           </div>
 
           <div className="md:col-span-5">
@@ -479,14 +470,23 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
             <div className={LABEL_ROW_CLS}>
               <label className={LABEL_TEXT_CLS}>Геометрия</label>
             </div>
-            <div className="flex gap-1.5">
+            <div className="flex items-stretch gap-1.5 min-w-0">
+              <button
+                type="button"
+                onClick={handleInsertDiameterSymbol}
+                title="Вставить символ диаметра"
+                aria-label="Вставить символ диаметра"
+                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold leading-none text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition-colors shrink-0 cursor-pointer"
+              >
+                Ø
+              </button>
               <input
                 ref={geometryInputRef}
                 type="text"
                 value={geometry}
                 onChange={(e) => onChangeGeometry(e.target.value)}
                 placeholder="Например: Ø219×18"
-                className={`w-full h-9 px-3 rounded-lg border text-xs font-mono focus:border-[#1e3799] focus:ring-2 focus:ring-[#1e3799]/20 focus:outline-none ${
+                className={`min-w-0 flex-1 h-9 px-3 rounded-lg border text-xs font-mono leading-none focus:border-[#1e3799] focus:ring-2 focus:ring-[#1e3799]/20 focus:outline-none ${
                   geometryCheck.status === 'mismatch'
                     ? 'border-amber-400 bg-amber-50/70 text-amber-950'
                     : geometryCheck.status === 'match'
@@ -494,14 +494,6 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
                       : 'border-slate-300 bg-white text-slate-900'
                 }`}
               />
-              <button
-                type="button"
-                onClick={handleInsertDiameterSymbol}
-                title="Вставить символ диаметра"
-                className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-700 hover:bg-slate-100 hover:border-slate-400 transition-colors shrink-0 cursor-pointer"
-              >
-                Ø
-              </button>
             </div>
           </div>
         </div>

@@ -8,6 +8,7 @@ export interface SvokRdEntry {
   objectName: string;
   code: string;
   title: string;
+  subObjectName: string;
   actualRevision: string;
   contours: string[];
 }
@@ -40,6 +41,7 @@ export function getFacilitySvokRdEntries(
         objectName: fac.name,
         code,
         title: String(rc.title || '').trim(),
+        subObjectName: String(rc.subObjectName || '').trim(),
         actualRevision: String(rc.actualRevision || '').trim(),
         contours: Array.isArray(rc.contours) ? rc.contours : [],
       });

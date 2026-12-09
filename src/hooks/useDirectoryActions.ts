@@ -3,6 +3,7 @@ import {
   ColumnTemplate,
   FacilityObject,
   LRVItem,
+  NdtLabRequest,
   ProjectLineItem,
   TechCardItem,
   UserAccount,
@@ -15,6 +16,7 @@ import type { FacilityGeoOverride } from './useServerSync';
 import {
   useDirectoryErrorHandlers,
   useEnsureFacilityId,
+  useFacilityPassportActions,
   useLineListActions,
   useLrvActions,
   useMaterialsActions,
@@ -76,6 +78,10 @@ export interface UseDirectoryActionsParams {
     facilityName: string,
     loc: FacilityGeoOverride
   ) => void;
+  setFacilityGeoOverrides: React.Dispatch<
+    React.SetStateAction<Record<string, FacilityGeoOverride>>
+  >;
+  setLabRequests?: React.Dispatch<React.SetStateAction<NdtLabRequest[]>>;
   handleCreateStandaloneObjectLocal: (objectName: string) => void;
   isAuthenticated: boolean;
   setIsDbSyncing: React.Dispatch<React.SetStateAction<boolean>>;
@@ -125,6 +131,8 @@ export function useDirectoryActions(params: UseDirectoryActionsParams) {
     handleApplyTemplate,
     initialColumnTemplates,
     handleSaveFacilityLocationLocal,
+    setFacilityGeoOverrides,
+    setLabRequests,
     handleCreateStandaloneObjectLocal,
     isAuthenticated,
     setIsDbSyncing,
@@ -252,8 +260,37 @@ export function useDirectoryActions(params: UseDirectoryActionsParams) {
     reportError,
   });
 
+  const facilityPassportActions = useFacilityPassportActions({
+    currentUser,
+    isAuthenticated,
+    serverFacilities,
+    setServerFacilities,
+    projectLineList,
+    setProjectLineList,
+    lrvCatalog,
+    setLrvCatalog,
+    joints,
+    setJoints,
+    techCards,
+    setTechCards,
+    welders,
+    setWelders,
+    setLabRequests,
+    setFacilityGeoOverrides,
+    selectedObjectName,
+    setSelectedObjectName,
+    ensureFacilityId,
+    recordUndoSnapshot,
+    bumpRevisionMeta,
+    setIsDbSyncing,
+    setIsLoginModalOpen,
+    notifyError,
+    reportError,
+  });
+
   return {
     ...lineListActions,
+    ...facilityPassportActions,
     ...weldersActions,
     ...techCardsActions,
     ...materialsActions,

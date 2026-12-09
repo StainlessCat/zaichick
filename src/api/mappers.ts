@@ -4,6 +4,7 @@ export {
   toDepartmentCode,
   toBackendRole,
   mapUserDtoToAccount,
+  mapFacilityOrganizationsToApi,
   mapFacilityDto,
   mapAuditLogDto,
 } from './mappers/commonMappers';

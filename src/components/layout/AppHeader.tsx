@@ -40,7 +40,10 @@ export interface AppHeaderProps {
   onOpenSessionsModal?: () => void;
   onLogout?: () => Promise<void>;
   onExportAllJoints?: (format: 'xlsx' | 'csv') => void;
-  onOpenFacilityLocation?: (objectName: string) => void;
+  onOpenFacilityLocation?: (
+    objectName: string,
+    tab?: 'passport' | 'weather'
+  ) => void;
   onOpenBackupModal?: () => void;
   onDeleteObject?: (objectName: string) => void;
   onCreateObject?: (

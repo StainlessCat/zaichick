@@ -19,6 +19,7 @@ export interface SearchableRdSelectProps {
   invalidValueLabel?: string;
   invalid?: boolean;
   disabled?: boolean;
+  allowClear?: boolean;
   ariaLabel?: string;
   className?: string;
   buttonClassName?: string;
@@ -36,6 +37,7 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
   invalidValueLabel,
   invalid = false,
   disabled = false,
+  allowClear = false,
   ariaLabel = 'Шифр РД',
   className = '',
   buttonClassName = '',
@@ -170,6 +172,8 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
 
   const isPlaceholderShown = !isAllSelected && !matchedOption && !normalizedValue;
 
+  const canClear = Boolean(allowClear && !disabled && normalizedValue && !isAllSelected);
+
   return (
     <div ref={rootRef} className={`relative ${className}`} onKeyDown={handleKeyDown}>
       <button
@@ -183,7 +187,7 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
           setIsOpen((prev) => !prev);
         }}
         title={matchedOption?.sublabel ? `${displayText} — ${matchedOption.sublabel}` : displayText}
-        className={`w-full ${heightCls} border flex items-center justify-between gap-2 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[#1e3799]/25 focus:border-[#1e3799] disabled:bg-slate-100 disabled:text-slate-400 cursor-pointer ${
+        className={`w-full ${heightCls} ${canClear ? 'pr-13' : ''} border flex items-center justify-between gap-2 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[#1e3799]/25 focus:border-[#1e3799] disabled:bg-slate-100 disabled:text-slate-400 cursor-pointer ${
           invalid
             ? 'border-amber-400 bg-amber-50/70 text-amber-950'
             : 'border-slate-300 bg-white text-slate-900 hover:border-slate-400'
@@ -206,6 +210,23 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
           }`}
         />
       </button>
+
+      {canClear && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange('');
+            setQuery('');
+            setIsOpen(false);
+          }}
+          aria-label="Очистить шифр РД"
+          title="Очистить шифр РД"
+          className="absolute right-7 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      )}
 
       {isOpen && (
         <div

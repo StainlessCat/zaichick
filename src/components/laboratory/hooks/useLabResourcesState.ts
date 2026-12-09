@@ -6,6 +6,8 @@ import type {
   LabPersonnelMember,
   LabProfile,
 } from '../../../types/laboratory';
+import type { FacilityObject } from '../../../types/welding';
+import { resolveFacilityDocumentNaming } from '../../../utils/facilityPassport';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -60,12 +62,14 @@ export function isDateExpiringSoon(dateStr?: string | null, days = 30): boolean 
 export interface UseLabResourcesStateParams {
   facilityId: string;
   facilityName: string;
+  facility?: FacilityObject | null;
   isAuthenticated: boolean;
 }
 
 export function useLabResourcesState({
   facilityId,
   facilityName,
+  facility,
   isAuthenticated,
 }: UseLabResourcesStateParams) {
   const [profile, setProfile] = useState<LabProfile | null>(null);
@@ -283,6 +287,11 @@ export function useLabResourcesState({
     return alerts;
   }, [equipment, personnel, profile]);
 
+  const facilityNaming = useMemo(
+    () => resolveFacilityDocumentNaming(facility),
+    [facility]
+  );
+
   const effectiveProfile: LabProfile = useMemo(
     () =>
       profile || {
@@ -292,13 +301,19 @@ export function useLabResourcesState({
         attestationNumber: '',
         attestationValidUntil: null,
         labHead: '',
-        customerName: facilityName || '',
-        contractorName: '',
+        customerName: facilityNaming.customerName || facilityName || '',
+        contractorName: facilityNaming.contractorName || '',
         defaultNtd: 'СТО Газпром 15-1.3-004-2023',
         notes: null,
         version: 1,
       },
-    [facilityId, facilityName, profile]
+    [
+      facilityId,
+      facilityName,
+      facilityNaming.contractorName,
+      facilityNaming.customerName,
+      profile,
+    ]
   );
 
   return {

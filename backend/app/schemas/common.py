@@ -53,10 +53,51 @@ class OptimisticConflictOut(BaseModel):
 # ---------------------------------------------------------------------------
 # Facilities & Weather
 # ---------------------------------------------------------------------------
+class FacilityOrganizationRequisites(BaseModel):
+    full_name: str = Field(default="", max_length=512)
+    short_name: str = Field(default="", max_length=255)
+    inn: str = Field(default="", max_length=32)
+    kpp: str = Field(default="", max_length=32)
+    ogrn: str = Field(default="", max_length=32)
+    legal_address: str = Field(default="", max_length=512)
+    actual_address: str = Field(default="", max_length=512)
+    phone: str = Field(default="", max_length=128)
+    email: str = Field(default="", max_length=255)
+    director_position: str = Field(default="", max_length=255)
+    director_name: str = Field(default="", max_length=255)
+    authority_basis: str = Field(default="", max_length=255)
+    representative_position: str = Field(default="", max_length=255)
+    representative_name: str = Field(default="", max_length=255)
+    representative_order: str = Field(default="", max_length=255)
+    sro_name: str = Field(default="", max_length=512)
+    sro_ogrn: str = Field(default="", max_length=32)
+    sro_reg_number: str = Field(default="", max_length=128)
+    bank_name: str = Field(default="", max_length=255)
+    bik: str = Field(default="", max_length=32)
+    settlement_account: str = Field(default="", max_length=64)
+    corr_account: str = Field(default="", max_length=64)
+
+
+class FacilityOrganizationsMap(BaseModel):
+    customer: FacilityOrganizationRequisites = Field(
+        default_factory=FacilityOrganizationRequisites
+    )
+    contractor: FacilityOrganizationRequisites = Field(
+        default_factory=FacilityOrganizationRequisites
+    )
+    designer: FacilityOrganizationRequisites = Field(
+        default_factory=FacilityOrganizationRequisites
+    )
+    customer_sk: FacilityOrganizationRequisites = Field(
+        default_factory=FacilityOrganizationRequisites
+    )
+
+
 class FacilityRdCodeIn(BaseModel):
     code: str = Field(min_length=1, max_length=255)
     title: str = Field(default="", max_length=512)
     actual_revision: str = Field(default="", max_length=128)
+    sub_object_name: str = Field(default="", max_length=512)
     contours: list[str] = Field(default_factory=list)
 
 
@@ -71,6 +112,7 @@ class SvokItemIn(BaseModel):
     previous_code: str | None = Field(default=None, max_length=255)
     title: str = Field(default="", max_length=512)
     actual_revision: str = Field(default="", max_length=128)
+    sub_object_name: str = Field(default="", max_length=512)
 
 
 class FacilitySvokUpdate(BaseModel):
@@ -104,6 +146,11 @@ class FacilityCreate(BaseModel):
     external_id: str | None = None
     name: str = Field(min_length=1, max_length=255)
     short_name: str = Field(default="", max_length=128)
+    full_name: str = Field(default="", max_length=1024)
+    project_name: str = Field(default="", max_length=512)
+    object_full_name: str = Field(default="", max_length=512)
+    sub_object_name: str = Field(default="", max_length=512)
+    organizations: FacilityOrganizationsMap = Field(default_factory=FacilityOrganizationsMap)
     region: str = Field(default="", max_length=255)
     latitude: float | None = None
     longitude: float | None = None
@@ -117,7 +164,12 @@ class FacilityCreate(BaseModel):
 class FacilityUpdate(BaseModel):
     version: int = Field(ge=1)
     name: str | None = Field(default=None, min_length=1, max_length=255)
-    short_name: str | None = None
+    short_name: str | None = Field(default=None, max_length=128)
+    full_name: str | None = Field(default=None, max_length=1024)
+    project_name: str | None = Field(default=None, max_length=512)
+    object_full_name: str | None = Field(default=None, max_length=512)
+    sub_object_name: str | None = Field(default=None, max_length=512)
+    organizations: FacilityOrganizationsMap | None = None
     region: str | None = None
     latitude: float | None = None
     longitude: float | None = None
@@ -134,6 +186,11 @@ class FacilityOut(BaseModel):
     external_id: str | None = None
     name: str
     short_name: str
+    full_name: str = ""
+    project_name: str = ""
+    object_full_name: str = ""
+    sub_object_name: str = ""
+    organizations: dict[str, Any] = Field(default_factory=dict)
     region: str
     latitude: float | None = None
     longitude: float | None = None

@@ -7,6 +7,80 @@ import {
   formatCombinedNtd,
 } from '../incomingControlHelpers';
 
+const NON_SENTENCE_END_ABBR = new Set([
+  'г',
+  'ул',
+  'пер',
+  'пр',
+  'бул',
+  'ш',
+  'д',
+  'к',
+  'стр',
+  'лит',
+  'кв',
+  'оф',
+  'пос',
+  'с',
+  'п',
+  'ст',
+  'обл',
+  'р-н',
+  'им',
+  'см',
+  'т',
+  'др',
+  'зав',
+  'рис',
+  'табл',
+  'пп',
+  'ч',
+  'разд',
+  'гл',
+  'арт',
+  'ед',
+  'тыс',
+  'млн',
+  'млрд',
+  'мкр',
+  'наб',
+  'пл',
+  'тер',
+  'снт',
+  'днп',
+  'вл',
+  'эт',
+  'пом',
+  'ком',
+]);
+
+export function formatNoValue(value?: string | null): string {
+  const raw = (value || '').trim();
+  if (!raw) return '';
+  const cleaned = raw.replace(/^№[ \t\u00A0]*/u, '').trim();
+  return cleaned ? `№\u00A0${cleaned}` : '';
+}
+
+export function normalizeNoSignSpaces(text?: string | null): string {
+  if (!text) return '';
+  return text.replace(/№[ \t\u00A0]*/gu, '№\u00A0');
+}
+
+export function preventSingleWordAfterSentence(text?: string | null): string {
+  if (!text) return '';
+  const normalized = normalizeNoSignSpaces(text);
+  return normalized.replace(
+    /(^|[ \t\u00A0\n])([^ \t\u00A0\n.]{2,})\.[ \t]+([^ \t\n]+)[ \t]+(?=[^ \t\n]+)/gu,
+    (full, lead: string, prevWord: string, nextFirstWord: string) => {
+      const cleanPrev = prevWord.replace(/^["'«(]+|["'»)]+$/g, '').toLowerCase();
+      if (NON_SENTENCE_END_ABBR.has(cleanPrev)) {
+        return full;
+      }
+      return `${lead}${prevWord}. ${nextFirstWord}\u00A0`;
+    }
+  );
+}
+
 export interface Sp392SignatorySlot {
   roleKey: 'subcontractor' | 'contractor_sk' | 'developer_sk' | 'developer';
   roleTitle: string;
@@ -248,7 +322,7 @@ export function collectUniqueNtdList(items: IncomingControlActItem[]): string {
 export function formatItemIdentParts(item: IncomingControlActItem): string {
   const parts: string[] = [];
   if (item.serialNumbers && item.serialNumbers.length > 0) {
-    parts.push(`Зав. № ${item.serialNumbers.join(', ')}`);
+    parts.push(`Зав.\u00A0№\u00A0${item.serialNumbers.join(', ')}`);
   }
   const batchLabel = formatBatchAndBundle(item);
   if (batchLabel) parts.push(`партия/пакет ${batchLabel}`);

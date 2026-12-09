@@ -69,6 +69,7 @@ class IncomingControlActItemIn(BaseModel):
     quantity: float = Field(gt=0.0)
     unit: IncomingControlUnit = "шт"
     secondary_qty_note: str | None = Field(default=None, max_length=128)
+    certificate_title: str | None = Field(default=None, max_length=255)
     certificate_number: str = Field(default="", max_length=255)
     certificate_date: date | None = None
     manufacturing_ntd: str = Field(default="", max_length=255)
@@ -96,6 +97,7 @@ class IncomingControlActItemOut(BaseModel):
     quantity: float
     unit: str
     secondary_qty_note: str | None = None
+    certificate_title: str | None = None
     certificate_number: str
     certificate_date: date | None = None
     manufacturing_ntd: str

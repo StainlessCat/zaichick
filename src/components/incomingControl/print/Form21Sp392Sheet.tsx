@@ -233,10 +233,12 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
             {act.items.map((item) => {
               const ident = formatItemIdentParts(item);
               const ntd = formatCombinedNtd(item);
+              const docTitle = item.certificateTitle?.trim() || 'Паспорт / сертификат';
+              const cleanCertNum = (item.certificateNumber || '').trim().replace(/^№\s*/u, '');
               const lineParts = [
-                item.certificateNumber
-                  ? `Паспорт / сертификат № ${item.certificateNumber}`
-                  : 'Без номера паспорта / сертификата',
+                cleanCertNum
+                  ? `${docTitle} №\u00A0${cleanCertNum}`
+                  : `Без номера (${docTitle})`,
                 item.certificateDate ? `от ${formatDateShortRu(item.certificateDate)}` : '',
                 `— ${item.quantity} ${item.unit}${
                   item.secondaryQtyNote ? ` (${item.secondaryQtyNote})` : ''

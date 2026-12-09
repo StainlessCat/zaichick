@@ -30,6 +30,7 @@ export interface SvokSaveItemPayload {
   previousCode?: string;
   title: string;
   actualRevision: string;
+  subObjectName?: string;
 }
 
 export interface SvokViewProps {
@@ -68,6 +69,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
 
   const [formCode, setFormCode] = useState('');
   const [formTitle, setFormTitle] = useState('');
+  const [formSubObject, setFormSubObject] = useState('');
   const [formRevision, setFormRevision] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -82,6 +84,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
       code: rc.code || '',
       title: rc.title || '',
       actualRevision: rc.actualRevision || '',
+      subObjectName: rc.subObjectName || '',
     }));
     return parseSvokExcelRows(rawImportRows, existing, importDuplicateMode);
   }, [activeFacility, importDuplicateMode, rawImportRows]);
@@ -92,6 +95,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
     const list = (activeFacility.rdCodes || []).map((rc) => ({
       code: rc.code || '',
       title: rc.title || '',
+      subObjectName: rc.subObjectName || '',
       actualRevision: rc.actualRevision || '',
       contours: rc.contours || [],
     }));
@@ -100,6 +104,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
       (item) =>
         item.code.toLowerCase().includes(q) ||
         item.title.toLowerCase().includes(q) ||
+        item.subObjectName.toLowerCase().includes(q) ||
         item.actualRevision.toLowerCase().includes(q)
     );
   }, [activeFacility, searchQuery]);
@@ -187,6 +192,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
   const resetForm = () => {
     setFormCode('');
     setFormTitle('');
+    setFormSubObject('');
     setFormRevision('');
     setIsAdding(false);
     setEditingCode(null);
@@ -220,6 +226,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
     setEditingCode(null);
     setFormCode('');
     setFormTitle('');
+    setFormSubObject('');
     setFormRevision('');
     setIsAdding(true);
   };
@@ -227,6 +234,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
   const handleOpenEdit = (entry: {
     code: string;
     title: string;
+    subObjectName: string;
     actualRevision: string;
   }) => {
     setConfirmDeleteCode(null);
@@ -236,6 +244,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
     setEditingCode(entry.code);
     setFormCode(entry.code);
     setFormTitle(entry.title);
+    setFormSubObject(entry.subObjectName);
     setFormRevision(entry.actualRevision);
   };
 
@@ -243,6 +252,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
     e.preventDefault();
     const cleanCode = formCode.trim();
     const cleanTitle = formTitle.trim();
+    const cleanSubObject = formSubObject.trim();
     const cleanRev = formRevision.trim();
 
     if (!cleanCode) {
@@ -271,11 +281,13 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
               previousCode: editingCode,
               title: cleanTitle,
               actualRevision: cleanRev,
+              subObjectName: cleanSubObject,
             }
           : {
               code: rc.code,
               title: rc.title || '',
               actualRevision: rc.actualRevision || '',
+              subObjectName: rc.subObjectName || '',
             }
       );
       await persistSvokList(nextItems, `Комплект РД «${cleanCode}» обновлён`);
@@ -285,11 +297,13 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
           code: rc.code,
           title: rc.title || '',
           actualRevision: rc.actualRevision || '',
+          subObjectName: rc.subObjectName || '',
         })),
         {
           code: cleanCode,
           title: cleanTitle,
           actualRevision: cleanRev,
+          subObjectName: cleanSubObject,
         },
       ];
       await persistSvokList(nextItems, `Комплект РД «${cleanCode}» добавлен в СВОК`);
@@ -311,6 +325,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
         code: rc.code,
         title: rc.title || '',
         actualRevision: rc.actualRevision || '',
+        subObjectName: rc.subObjectName || '',
       }));
     setConfirmDeleteCode(null);
     await persistSvokList(nextItems, `Шифр РД «${codeToDelete}» удалён из СВОК`);
@@ -347,6 +362,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
       code: rc.code || '',
       title: rc.title || '',
       actualRevision: rc.actualRevision || '',
+      subObjectName: rc.subObjectName || '',
     }));
     const merged = mergeSvokImportItems(existing, parsedImportRows, importDuplicateMode);
     if (merged.addedCount === 0 && merged.updatedCount === 0) {
@@ -420,6 +436,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
                       code: rc.code || '',
                       title: rc.title || '',
                       actualRevision: rc.actualRevision || '',
+                      subObjectName: rc.subObjectName || '',
                     })),
                     activeFacility.name,
                     false
@@ -489,7 +506,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
             onSubmit={handleSubmitForm}
             className="p-3.5 rounded-xl bg-slate-50 border border-[#1e3799]/25 grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
           >
-            <div className="md:col-span-4">
+            <div className="md:col-span-5">
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                 Шифр РД *
               </label>
@@ -516,7 +533,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
               />
             </div>
 
-            <div className="md:col-span-1">
+            <div className="md:col-span-2">
               <label className="block text-[11px] font-semibold text-slate-700 mb-1 truncate">
                 Ревизия
               </label>
@@ -529,7 +546,20 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
               />
             </div>
 
-            <div className="md:col-span-2 flex items-center justify-end gap-1.5">
+            <div className="md:col-span-9">
+              <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                Подобъект для этого шифра РД
+              </label>
+              <input
+                type="text"
+                value={formSubObject}
+                onChange={(e) => setFormSubObject(e.target.value)}
+                placeholder="Если не указано — используется подобъект из паспорта объекта"
+                className="w-full h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1e3799]"
+              />
+            </div>
+
+            <div className="md:col-span-3 flex items-center justify-end gap-1.5">
               <button
                 type="button"
                 onClick={resetForm}
@@ -571,14 +601,15 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
           <table className="w-full text-xs border-collapse text-left">
             <thead>
               <tr className="bg-[#1e3799] text-white">
-                <th className="py-2.5 px-3.5 font-semibold w-[34%]">Шифр РД</th>
-                <th className="py-2.5 px-3.5 font-semibold w-[42%]">
+                <th className="py-2.5 px-3.5 font-semibold w-[26%]">Шифр РД</th>
+                <th className="py-2.5 px-3.5 font-semibold w-[32%]">
                   Наименование комплекта
                 </th>
-                <th className="py-2.5 px-3.5 font-semibold w-[14%]">
+                <th className="py-2.5 px-3.5 font-semibold w-[22%]">Подобъект</th>
+                <th className="py-2.5 px-3.5 font-semibold w-[11%]">
                   Актуальная ревизия
                 </th>
-                <th className="py-2.5 px-3 text-center font-semibold w-[10%]">
+                <th className="py-2.5 px-3 text-center font-semibold w-[9%]">
                   Действия
                 </th>
               </tr>
@@ -586,7 +617,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
             <tbody className="divide-y divide-slate-200">
               {svokEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-10 text-center text-slate-400 text-xs">
+                  <td colSpan={5} className="py-10 text-center text-slate-400 text-xs">
                     {searchQuery.trim()
                       ? 'По поисковому запросу комплекты РД не найдены.'
                       : 'Список СВОК пуст. Добавьте первый шифр РД для этого объекта.'}
@@ -605,6 +636,17 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
                       </td>
                       <td className="py-2.5 px-3.5 text-slate-800">
                         {entry.title || <span className="text-slate-400">—</span>}
+                      </td>
+                      <td className="py-2.5 px-3.5 text-slate-700">
+                        {entry.subObjectName ? (
+                          <span>{entry.subObjectName}</span>
+                        ) : activeFacility.subObjectName ? (
+                          <span className="text-slate-400">
+                            {activeFacility.subObjectName}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
                       </td>
                       <td className="py-2.5 px-3.5 font-mono font-semibold text-slate-700">
                         {entry.actualRevision ? (

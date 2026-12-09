@@ -70,6 +70,8 @@ export const App: React.FC = () => {
     setFacilityGeoOverrides,
     locationModalFacilityName,
     setLocationModalFacilityName,
+    locationModalInitialTab,
+    openFacilityLocationModal,
     undoStack,
     setUndoStack,
     redoStack,
@@ -157,6 +159,8 @@ export const App: React.FC = () => {
     setLabRequests,
     setFacilityGeoOverrides,
     setTestCircuits,
+    selectedObjectName,
+    setSelectedObjectName,
   });
 
   const [backupModalState, setBackupModalState] = useState<{
@@ -308,6 +312,8 @@ export const App: React.FC = () => {
     handleApplyTemplate,
     initialColumnTemplates: templates,
     handleSaveFacilityLocationLocal,
+    setFacilityGeoOverrides,
+    setLabRequests,
     handleCreateStandaloneObjectLocal,
     isAuthenticated,
     setIsDbSyncing,
@@ -698,7 +704,9 @@ export const App: React.FC = () => {
             rdCode: selectedRdCode,
           });
         }}
-        onOpenFacilityLocation={(objName: string) => setLocationModalFacilityName(objName)}
+        onOpenFacilityLocation={(objName: string, tab?: 'passport' | 'weather') =>
+          openFacilityLocationModal(objName, tab ?? 'passport')
+        }
         onOpenBackupModal={() =>
           setBackupModalState({ isOpen: true, initialTab: 'backup' })
         }
@@ -853,13 +861,15 @@ export const App: React.FC = () => {
         }
         onDeleteJointFromPassport={jointActions.handleDeleteJointFromPassport}
         onChangeJointStatus={handleChangeJointStatus}
-        onOpenFacilityLocation={(objName: string) => setLocationModalFacilityName(objName)}
+        onOpenFacilityLocation={(objName: string) => openFacilityLocationModal(objName, 'weather')}
         isImportExcelOpen={filters.isImportExcelOpen}
         onCloseImportExcel={() => filters.setIsImportExcelOpen(false)}
         onImportJoints={jointActions.handleImportJoints}
         locationModalFacilityName={locationModalFacilityName}
+        locationModalInitialTab={locationModalInitialTab}
         onCloseLocationModal={() => setLocationModalFacilityName(null)}
         activeLocationFacility={activeLocationFacility}
+        onSaveFacilityPassport={dirActions.handleSaveFacilityPassport}
         onSaveFacilityLocation={dirActions.handleSaveFacilityLocation}
         onBulkUpdateJointsTemperaturesFromStation={handleBulkUpdateJointsTemperaturesFromStation}
         isAuthenticated={isAuthenticated}

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.api.deps import (
     get_client_ip,
@@ -18,13 +19,16 @@ from app.models.enums import DepartmentEnum, SystemRoleEnum
 from app.models.facility import CustomWeatherStation, Facility, FacilityRdCode
 from app.models.incoming_control import IncomingControlAct
 from app.models.joint import WeldJoint
+from app.models.lab_request import NdtLabRequestModel
 from app.models.line import ProjectLine
 from app.models.lrv import LrvItem
 from app.models.user import User
+from app.models.welding_tech import TechCard, Welder
 from app.schemas.domain import (
     CustomWeatherStationIn,
     CustomWeatherStationOut,
     FacilityCreate,
+    FacilityOrganizationsMap,
     FacilityOut,
     FacilityRdCodeOut,
     FacilitySvokUpdate,
@@ -62,6 +66,10 @@ async def list_facilities(
             or_(
                 Facility.name.ilike(pat),
                 Facility.short_name.ilike(pat),
+                Facility.full_name.ilike(pat),
+                Facility.project_name.ilike(pat),
+                Facility.object_full_name.ilike(pat),
+                Facility.sub_object_name.ilike(pat),
                 Facility.region.ilike(pat),
             )
         )
@@ -113,6 +121,25 @@ async def create_facility(
             f"Объект «{payload.name.strip()}» уже существует.",
         )
 
+    orgs_dump = payload.organizations.model_dump()
+    has_passport_extras = bool(
+        payload.full_name.strip()
+        or payload.project_name.strip()
+        or payload.object_full_name.strip()
+        or payload.sub_object_name.strip()
+        or any(
+            str(v or "").strip()
+            for org in orgs_dump.values()
+            if isinstance(org, dict)
+            for v in org.values()
+        )
+    )
+    if has_passport_extras and current_user.role != SystemRoleEnum.SUPERADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Заполнение полного наименования и реквизитов организаций доступно только суперадмину.",
+        )
+
     now = datetime.now(timezone.utc)
     fac_id = uuid.uuid4()
     facility = Facility(
@@ -120,6 +147,11 @@ async def create_facility(
         external_id=payload.external_id,
         name=payload.name.strip(),
         short_name=payload.short_name.strip(),
+        full_name=payload.full_name.strip(),
+        project_name=payload.project_name.strip(),
+        object_full_name=payload.object_full_name.strip(),
+        sub_object_name=payload.sub_object_name.strip(),
+        organizations=orgs_dump,
         region=payload.region.strip(),
         latitude=payload.latitude,
         longitude=payload.longitude,
@@ -140,6 +172,7 @@ async def create_facility(
             code=rd.code.strip(),
             title=rd.title.strip(),
             actual_revision=rd.actual_revision.strip(),
+            sub_object_name=rd.sub_object_name.strip(),
             contours=list(rd.contours),
         )
         for rd in payload.rd_codes
@@ -172,6 +205,90 @@ async def create_facility(
     return FacilityOut.model_validate(facility)
 
 
+_PASSPORT_PROTECTED_FIELDS = frozenset(
+    {
+        "name",
+        "short_name",
+        "full_name",
+        "project_name",
+        "object_full_name",
+        "sub_object_name",
+        "organizations",
+    }
+)
+
+
+async def _cascade_rename_facility_object_name(
+    session: AsyncSession,
+    facility_id: uuid.UUID,
+    old_name: str,
+    new_name: str,
+) -> None:
+    await session.execute(
+        update(ProjectLine)
+        .where(or_(ProjectLine.facility_id == facility_id, ProjectLine.object_name == old_name))
+        .values(object_name=new_name)
+    )
+    await session.execute(
+        update(LrvItem)
+        .where(or_(LrvItem.facility_id == facility_id, LrvItem.object_name == old_name))
+        .values(object_name=new_name)
+    )
+    await session.execute(
+        update(WeldJoint)
+        .where(or_(WeldJoint.facility_id == facility_id, WeldJoint.object_name == old_name))
+        .values(object_name=new_name)
+    )
+    await session.execute(
+        update(IncomingControlAct)
+        .where(
+            or_(
+                IncomingControlAct.facility_id == facility_id,
+                IncomingControlAct.object_name == old_name,
+            )
+        )
+        .values(object_name=new_name)
+    )
+    await session.execute(
+        update(TechCard)
+        .where(
+            or_(TechCard.facility_id == facility_id, TechCard.object_name == old_name),
+            TechCard.object_name.is_not(None),
+            TechCard.object_name != "",
+        )
+        .values(object_name=new_name)
+    )
+    await session.execute(
+        update(NdtLabRequestModel)
+        .where(NdtLabRequestModel.object_name == old_name)
+        .values(object_name=new_name)
+    )
+    welders = (
+        await session.execute(select(Welder).where(Welder.admission_sheets.is_not(None)))
+    ).scalars().all()
+    for welder in welders:
+        sheets = welder.admission_sheets
+        if not isinstance(sheets, list):
+            continue
+        changed = False
+        next_sheets: list[dict] = []
+        for sheet in sheets:
+            if isinstance(sheet, dict):
+                copied = dict(sheet)
+                if copied.get("object_name") == old_name:
+                    copied["object_name"] = new_name
+                    changed = True
+                if copied.get("objectName") == old_name:
+                    copied["objectName"] = new_name
+                    changed = True
+                next_sheets.append(copied)
+            else:
+                next_sheets.append(sheet)
+        if changed:
+            welder.admission_sheets = next_sheets
+            flag_modified(welder, "admission_sheets")
+
+
 @router.patch("/{facility_id}", response_model=FacilityOut)
 async def update_facility(
     facility_id: uuid.UUID,
@@ -202,8 +319,66 @@ async def update_facility(
         schema_cls=FacilityOut,
     )
 
+    # Check if protected passport fields are actually modified
+    passport_changed = False
+    for field_name in _PASSPORT_PROTECTED_FIELDS:
+        if field_name not in patch_data:
+            continue
+        incoming_val = patch_data[field_name]
+        current_val = getattr(facility, field_name, None)
+        if field_name == "organizations":
+            norm_inc = FacilityOrganizationsMap.model_validate(incoming_val or {}).model_dump()
+            norm_cur = FacilityOrganizationsMap.model_validate(current_val or {}).model_dump()
+            if norm_inc != norm_cur:
+                passport_changed = True
+                break
+        elif isinstance(incoming_val, str) and isinstance(current_val, str):
+            if incoming_val.strip() != current_val.strip():
+                passport_changed = True
+                break
+        elif incoming_val != current_val:
+            passport_changed = True
+            break
+
+    if passport_changed and current_user.role != SystemRoleEnum.SUPERADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Редактирование наименований объекта и реквизитов организаций доступно исключительно суперадмину.",
+        )
+
+    for str_field in ("name", "short_name", "full_name", "project_name", "object_full_name", "sub_object_name"):
+        if str_field in patch_data and isinstance(patch_data[str_field], str):
+            patch_data[str_field] = patch_data[str_field].strip()
+
+    old_name = facility.name
+    new_name = patch_data.get("name")
+    if "name" in patch_data:
+        if not new_name:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Рабочее наименование объекта не может быть пустым.",
+            )
+        if new_name.lower() != old_name.strip().lower():
+            duplicate = (
+                await session.execute(
+                    select(Facility).where(
+                        func.lower(func.trim(Facility.name)) == new_name.lower(),
+                        Facility.id != facility.id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if duplicate is not None:
+                raise_duplicate_error(
+                    "DUPLICATE_FACILITY_NAME",
+                    f"Объект «{new_name}» уже существует.",
+                )
+
     old_snap = orm_snapshot(facility, FacilityOut)
     apply_patch_fields(facility, patch_data, skip={"rd_codes"})
+
+    if new_name and new_name != old_name:
+        await _cascade_rename_facility_object_name(session, facility.id, old_name, new_name)
+
     if payload.rd_codes is not None:
         existing_by_code = {rc.code.strip(): rc for rc in facility.rd_codes}
         next_rd_codes: list[FacilityRdCode] = []
@@ -215,6 +390,7 @@ async def update_facility(
                 existing_rc.title = rd.title.strip()
                 if rd.actual_revision:
                     existing_rc.actual_revision = rd.actual_revision.strip()
+                existing_rc.sub_object_name = rd.sub_object_name.strip()
                 existing_rc.contours = list(rd.contours)
                 next_rd_codes.append(existing_rc)
             else:
@@ -225,6 +401,7 @@ async def update_facility(
                         code=code_clean,
                         title=rd.title.strip(),
                         actual_revision=rd.actual_revision.strip() if rd.actual_revision else "",
+                        sub_object_name=rd.sub_object_name.strip(),
                         contours=list(rd.contours),
                     )
                 )
@@ -248,7 +425,13 @@ async def update_facility(
         old_data=old_diff,
         new_data=new_diff,
         ip_address=get_client_ip(request),
-        summary=f"Обновлён объект «{facility.name}» (v{facility.version})",
+        summary=(
+            f"Переименован объект «{old_name}» → «{facility.name}» (v{facility.version})"
+            if new_name and new_name != old_name
+            else f"Обновлён паспорт объекта «{facility.name}» (v{facility.version})"
+            if passport_changed
+            else f"Обновлён объект «{facility.name}» (v{facility.version})"
+        ),
     )
     await event_bus.emit_delta(
         session,
@@ -310,7 +493,7 @@ async def update_facility_svok(
     )
 
     seen_codes: set[str] = set()
-    normalized_items: list[tuple[str, str | None, str, str]] = []
+    normalized_items: list[tuple[str, str | None, str, str, str]] = []
     for item in payload.items:
         code_clean = item.code.strip()
         if not code_clean:
@@ -327,7 +510,13 @@ async def update_facility_svok(
         seen_codes.add(norm_key)
         prev_clean = item.previous_code.strip() if item.previous_code else None
         normalized_items.append(
-            (code_clean, prev_clean, item.title.strip(), item.actual_revision.strip())
+            (
+                code_clean,
+                prev_clean,
+                item.title.strip(),
+                item.actual_revision.strip(),
+                item.sub_object_name.strip(),
+            )
         )
 
     existing_by_code = {rc.code.strip(): rc for rc in facility.rd_codes}
@@ -335,7 +524,7 @@ async def update_facility_svok(
     renames: list[tuple[str, str]] = []
     new_rd_codes: list[FacilityRdCode] = []
 
-    for code_clean, prev_clean, title_clean, rev_clean in normalized_items:
+    for code_clean, prev_clean, title_clean, rev_clean, sub_obj_clean in normalized_items:
         source_rc = None
         if prev_clean and prev_clean in existing_by_code:
             source_rc = existing_by_code[prev_clean]
@@ -350,6 +539,7 @@ async def update_facility_svok(
             source_rc.code = code_clean
             source_rc.title = title_clean
             source_rc.actual_revision = rev_clean
+            source_rc.sub_object_name = sub_obj_clean
             new_rd_codes.append(source_rc)
         else:
             new_rd_codes.append(
@@ -359,6 +549,7 @@ async def update_facility_svok(
                     code=code_clean,
                     title=title_clean,
                     actual_revision=rev_clean,
+                    sub_object_name=sub_obj_clean,
                     contours=[],
                 )
             )

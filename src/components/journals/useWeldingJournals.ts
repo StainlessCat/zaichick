@@ -26,6 +26,7 @@ import {
 import { useResizableColumns } from '../../utils/useResizableColumns';
 import { applyTableColumnFiltersAndSort } from '../TableColumnFilterPopover';
 import { useAppContext, useSyncStatus } from '../../context';
+import { resolveFacilityDocumentNaming } from '../../utils/facilityPassport';
 import type {
   JournalExportModalState,
   JournalLineOption,
@@ -233,15 +234,28 @@ export function useWeldingJournals(props: WeldingJournalsViewProps) {
     return lines.filter((l) => l.objectName === selectedObjectName);
   }, [lines, selectedObjectName]);
 
-  // UUID выбранного объекта строительства для серверного экспорта
-  const selectedFacilityId = useMemo(() => {
+  // Активный объект и UUID для автозаполнения титульных реквизитов и серверного экспорта
+  const activeFacilityObj = useMemo(() => {
     if (!selectedObjectName || selectedObjectName === 'ALL') return undefined;
-    const fac = facilities.find((f) => f.name === selectedObjectName);
-    if (fac?.id && UUID_REGEX.test(fac.id)) {
-      return fac.id;
+    return facilities.find((f) => f.name === selectedObjectName);
+  }, [facilities, selectedObjectName]);
+
+  const selectedFacilityId = useMemo(() => {
+    if (activeFacilityObj?.id && UUID_REGEX.test(activeFacilityObj.id)) {
+      return activeFacilityObj.id;
     }
     return undefined;
-  }, [facilities, selectedObjectName]);
+  }, [activeFacilityObj]);
+
+  const effectiveTitleMeta = useMemo<JournalTitleMeta>(() => {
+    const naming = resolveFacilityDocumentNaming(activeFacilityObj);
+    return {
+      journalNumber: titleMeta.journalNumber,
+      customerName: titleMeta.customerName.trim() || naming.customerName || '',
+      contractorName: titleMeta.contractorName.trim() || naming.contractorName || '',
+      responsibleKeeper: titleMeta.responsibleKeeper,
+    };
+  }, [activeFacilityObj, titleMeta]);
 
   const rdOptions = useMemo<JournalRdOption[]>(() => {
     const map = new Map<string, JournalRdOption>();
@@ -813,10 +827,10 @@ export function useWeldingJournals(props: WeldingJournalsViewProps) {
           dateTo: dateTo || undefined,
           strict: !isDraftIncomplete,
           preferClientExport: isOfflineOrUnsynced || hasClientOnlyFilters,
-          journalNumber: titleMeta.journalNumber,
-          customerName: titleMeta.customerName,
-          contractorName: titleMeta.contractorName,
-          responsibleKeeper: titleMeta.responsibleKeeper,
+          journalNumber: effectiveTitleMeta.journalNumber,
+          customerName: effectiveTitleMeta.customerName,
+          contractorName: effectiveTitleMeta.contractorName,
+          responsibleKeeper: effectiveTitleMeta.responsibleKeeper,
         }
       );
 
@@ -864,7 +878,7 @@ export function useWeldingJournals(props: WeldingJournalsViewProps) {
     dateFrom,
     dateTo,
     hasClientOnlyFilters,
-    titleMeta,
+    effectiveTitleMeta,
     showToast,
   ]);
 
@@ -959,7 +973,7 @@ export function useWeldingJournals(props: WeldingJournalsViewProps) {
     handleConfirmModalExport,
     isMetaModalOpen,
     setIsMetaModalOpen,
-    titleMeta,
+    titleMeta: effectiveTitleMeta,
     handleSaveTitleMeta,
     currentRdCode,
     selectedLineKey,

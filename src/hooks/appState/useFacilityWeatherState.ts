@@ -58,6 +58,9 @@ export function useFacilityWeatherState({
   const [locationModalFacilityName, setLocationModalFacilityName] = useState<
     string | null
   >(null);
+  const [locationModalInitialTab, setLocationModalInitialTab] = useState<
+    'passport' | 'weather'
+  >('weather');
 
   // Метеосводка объекта
   const [siteWeather, setSiteWeather] = useState<{
@@ -247,6 +250,14 @@ export function useFacilityWeatherState({
     [recordUndoSnapshot, setSelectedObjectName, setSelectedRdCode]
   );
 
+  const openFacilityLocationModal = useCallback(
+    (facilityName: string, tab: 'passport' | 'weather' = 'weather') => {
+      setLocationModalInitialTab(tab);
+      setLocationModalFacilityName(facilityName);
+    },
+    []
+  );
+
   const activeLocationFacility: FacilityObject | null = useMemo(() => {
     if (!locationModalFacilityName) return null;
     return (
@@ -261,6 +272,9 @@ export function useFacilityWeatherState({
     setFacilityGeoOverrides,
     locationModalFacilityName,
     setLocationModalFacilityName,
+    locationModalInitialTab,
+    setLocationModalInitialTab,
+    openFacilityLocationModal,
     siteWeather,
     refreshSiteWeather,
     derivedFacilities,

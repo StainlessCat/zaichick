@@ -145,6 +145,7 @@ class IncomingControlActItem(Base):
     quantity: Mapped[float] = mapped_column(Float, nullable=False)
     unit: Mapped[str] = mapped_column(String(32), nullable=False, default="шт")
     secondary_qty_note: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    certificate_title: Mapped[str | None] = mapped_column(String(255), nullable=True)
     certificate_number: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     certificate_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     manufacturing_ntd: Mapped[str] = mapped_column(String(255), nullable=False, default="")

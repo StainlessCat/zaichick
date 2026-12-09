@@ -51,7 +51,7 @@ export const SvokImportPanel: React.FC<SvokImportPanelProps> = ({
             <span>Импорт шифров РД в СВОК · {fileName}</span>
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Проверьте распознанные столбцы «Шифр РД», «Наименование комплекта», «Актуальная ревизия» перед записью в базу.
+            Проверьте распознанные столбцы «Шифр РД», «Наименование комплекта», «Подобъект» и «Актуальная ревизия» перед записью в базу.
           </p>
         </div>
 
@@ -139,10 +139,11 @@ export const SvokImportPanel: React.FC<SvokImportPanelProps> = ({
           <thead className="bg-slate-100 text-slate-700 sticky top-0">
             <tr>
               <th className="py-2 px-3 font-semibold w-14">Стр.</th>
-              <th className="py-2 px-3 font-semibold w-36">Статус</th>
-              <th className="py-2 px-3 font-semibold w-[32%]">Шифр РД</th>
+              <th className="py-2 px-3 font-semibold w-32">Статус</th>
+              <th className="py-2 px-3 font-semibold w-[26%]">Шифр РД</th>
               <th className="py-2 px-3 font-semibold">Наименование комплекта</th>
-              <th className="py-2 px-3 font-semibold w-32">Ревизия</th>
+              <th className="py-2 px-3 font-semibold w-[22%]">Подобъект</th>
+              <th className="py-2 px-3 font-semibold w-28">Ревизия</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">
@@ -198,6 +199,9 @@ export const SvokImportPanel: React.FC<SvokImportPanelProps> = ({
                   </td>
                   <td className="py-2 px-3 text-slate-700">
                     {row.title || <span className="text-slate-400">—</span>}
+                  </td>
+                  <td className="py-2 px-3 text-slate-600">
+                    {row.subObjectName || <span className="text-slate-400">—</span>}
                   </td>
                   <td className="py-2 px-3 font-mono text-slate-700">
                     {row.actualRevision || <span className="text-slate-400">—</span>}

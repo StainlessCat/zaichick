@@ -35,6 +35,7 @@ function makeBaseAct(overrides: Partial<IncomingControlAct> = {}): IncomingContr
         geometry: 'DN 150 PN 25 МПа',
         quantity: 5,
         unit: 'шт',
+        certificateTitle: 'Паспорт',
         certificateNumber: '379-02',
         certificateDate: '2025-12-07',
         manufacturingNtd: 'ТУ 1496-004-48151375-2004',
@@ -59,7 +60,7 @@ describe('Form33Vsn012Sheet', () => {
     expect(html).toContain('>от<');
     expect(html).toContain('«20» июля 2026 г.');
 
-    // All 3 standard representatives have underlined slots even when empty
+    // All 3 standard representatives have role headings and ruled rows with left/right alignment
     expect(html).toContain('строительной организации');
     expect(html).toContain('службы контроля качества');
     expect(html).toContain('заказчика');
@@ -71,16 +72,16 @@ describe('Form33Vsn012Sheet', () => {
 
     // Point 1 exact structure, cases, and subcaptions
     expect(html).toContain('1. Осмотром геометрических размеров и маркировки');
-    expect(html).toContain(
-      '<span class="inline-flex flex-col shrink-0 align-baseline"><span class="leading-[13.5pt]">сопроводительной документацией</span><span class="text-center text-[7pt] leading-[1.1] pt-[1pt]">(сертификатами, паспортами)</span></span>'
-    );
+    expect(html).toContain('сопроводительной документацией');
+    expect(html).toContain('(сертификатами, паспортами)');
     expect(html).toContain('на изделия установлено, что');
     expect(html).toContain('по своим геометрическим размерам');
     expect(html).toContain(
       '(для труб указать диаметр, толщину стенки, мм, для отводов — угол изгиба, град. и т.д.)'
     );
     expect(html).toContain('и номеру технических условий, указанному на изделии,');
-    expect(html).toContain('проекту, рабочим чертежам №');
+    expect(html).toContain('проекту,');
+    expect(html).toContain('рабочим чертежам №');
     expect(html).toContain('и техническим условиям');
     expect(html).not.toContain('рабочие чертежи №');
 
@@ -94,9 +95,10 @@ describe('Form33Vsn012Sheet', () => {
     expect(html).toContain('соответствуют требованиям проекта');
     expect(html).toContain('и технических условий');
 
-    // Signature block without duplication or stray pipes
+    // Signature block without duplication, bottom-aligned, monochrome
     const builderTitleMatches = html.match(/Представитель\nстроительной организации/g) || [];
     expect(builderTitleMatches).toHaveLength(1);
+    expect(html).toContain('align-bottom');
     expect(html).toContain('(Фамилия И.О.)');
     expect(html).toContain('(подпись)');
     expect(html).toContain('(дата)');
@@ -123,6 +125,7 @@ describe('Form33Vsn012Sheet', () => {
           geometry: 'Ø159×12',
           quantity: 5,
           unit: 'шт',
+          certificateTitle: 'Паспорт',
           certificateNumber: '379-02',
           certificateDate: '2025-12-07',
           manufacturingNtd: 'ТУ 1496-004-48151375-2004',
@@ -146,5 +149,70 @@ describe('Form33Vsn012Sheet', () => {
     expect(html).not.toContain('ООО «Поставщик МТР»');
     expect(html).not.toContain('ТТН № 777');
     expect(html).not.toContain('поставщик');
+  });
+
+  it('omits manufacturer and rejectionReason while preserving serial numbers and bound № spaces', () => {
+    const act = makeBaseAct({
+      items: [
+        {
+          id: 'item-1',
+          lrvCode: 'ЗК-1',
+          rdCode: 'АГР221-Р-2233-ТХ',
+          productName: 'Задвижка клиновая DN 150',
+          geometry: 'DN 150',
+          quantity: 2,
+          unit: 'шт',
+          certificateTitle: 'Сертификат качества',
+          certificateNumber: '36',
+          certificateDate: '2026-06-15',
+          manufacturingNtd: 'ТУ 1496-004-48151375-2004',
+          manufacturer: 'АО «Тяжпромарматура»',
+          serialNumbers: ['14/1', '14/2'],
+          verdict: 'rejected',
+          rejectionReason: 'Сколы ЛКП на фланце',
+          sortOrder: 0,
+        },
+      ],
+    });
+
+    const html = renderToStaticMarkup(<Form33Vsn012Sheet act={act} />);
+
+    // Manufacturer & nonconformity description omitted in Form 3.3
+    expect(html).not.toContain('АО «Тяжпромарматура»');
+    expect(html).not.toContain('изготовитель');
+    expect(html).not.toContain('Сколы ЛКП на фланце');
+    expect(html).not.toContain('несоответствие:');
+
+    // Editable quality document name & bound non-breaking № + space
+    expect(html).toContain('Сертификат качества');
+    expect(html).toContain('<span class="whitespace-nowrap">№\u00A036</span>');
+
+    // Serial numbers preserved and wrapped with bound Зав. №
+    expect(html).toContain('<span class="whitespace-nowrap">Зав.\u00A0№\u00A014/1</span>');
+    expect(html).toContain('14/2');
+  });
+
+  it('renders representative position/org left-aligned and FIO right-aligned below the role heading', () => {
+    const act = makeBaseAct({
+      commissionMembers: [
+        {
+          roleLabel: 'Представитель субподрядчика',
+          position: 'Инженер ГСК ПИЛ ППС-21',
+          organization: 'АО "Ленгазспецстрой"',
+          fullName: 'Данилов И.С.',
+        },
+      ],
+    });
+
+    const html = renderToStaticMarkup(<Form33Vsn012Sheet act={act} />);
+
+    expect(html).toContain('строительной организации');
+    expect(html).toContain('Инженер ГСК ПИЛ ППС-21 АО &quot;Ленгазспецстрой&quot;');
+    expect(html).toContain('text-left');
+    expect(html).toContain('text-right whitespace-nowrap">Данилов И.С.');
+    // Role heading appears before the position/org block
+    expect(html.indexOf('строительной организации')).toBeLessThan(
+      html.indexOf('Инженер ГСК ПИЛ ППС-21')
+    );
   });
 });

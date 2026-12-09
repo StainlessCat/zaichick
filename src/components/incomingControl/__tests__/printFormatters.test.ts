@@ -6,8 +6,11 @@ import {
   formatDateLongRuPlain,
   formatDateShortRu,
   formatItemIdentParts,
+  formatNoValue,
   mapCommissionToSp392Slots,
   mapCommissionToVsn012Slots,
+  normalizeNoSignSpaces,
+  preventSingleWordAfterSentence,
   summarizeActQuantities,
 } from '../print/printFormatters';
 
@@ -117,7 +120,7 @@ describe('printFormatters', () => {
     expect(formatDateShortRu('2026-12-05')).toBe('05.12.2026');
   });
 
-  it('aggregates quantities, unique NTDs, and identification strings without LRV codes', () => {
+  it('aggregates quantities, unique NTDs, and identification strings with non-breaking №', () => {
     const items: IncomingControlActItem[] = [
       {
         id: '1',
@@ -153,7 +156,30 @@ describe('printFormatters', () => {
 
     expect(summarizeActQuantities(items)).toBe('60 м (4 шт)');
     expect(collectUniqueNtdList(items)).toBe('ГОСТ 8732-78; ТУ 14-3Р-55-2001; ГОСТ 8732-78');
-    expect(formatItemIdentParts(items[0])).toBe('Зав. № 01, 02; партия/пакет П-7; плавка 88412');
+    expect(formatItemIdentParts(items[0])).toBe(
+      'Зав.\u00A0№\u00A001, 02; партия/пакет П-7; плавка 88412'
+    );
     expect(formatItemIdentParts(items[1])).toBe('');
+  });
+
+  it('enforces non-breaking spaces after № and binds first two words after sentence period', () => {
+    expect(formatNoValue('36')).toBe('№\u00A036');
+    expect(formatNoValue('№14/1')).toBe('№\u00A014/1');
+    expect(formatNoValue('   ')).toBe('');
+
+    expect(normalizeNoSignSpaces('Куст №201, Паспорт № 36')).toBe(
+      'Куст №\u00A0201, Паспорт №\u00A036'
+    );
+
+    expect(
+      preventSingleWordAfterSentence(
+        'Куст скважин №201. Нефтегазосборные сети К201'
+      )
+    ).toBe('Куст скважин №\u00A0201. Нефтегазосборные\u00A0сети К201');
+
+    // Abbreviations and initials must not bind prematurely
+    expect(preventSingleWordAfterSentence('г. Уфа. Обустройство ДКС-2')).toBe(
+      'г. Уфа. Обустройство\u00A0ДКС-2'
+    );
   });
 });

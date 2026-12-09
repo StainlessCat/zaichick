@@ -24,7 +24,9 @@ interface IncomingControlActModalProps {
   lrvCatalog: LRVItem[];
   libraryDocuments: IncomingControlDocumentMeta[];
   responsiblePersons: ResponsiblePerson[];
+  acts?: IncomingControlAct[];
   headerDefaults: IncomingControlHeaderDefaults;
+  qualityDocTitleSuggestions?: string[];
   suggestNextNumber: (facilityId: string) => Promise<{ suggestedNumber: string; lastNumber?: string }>;
   onSaveHeaderDefaults: (
     facilityId: string,
@@ -62,7 +64,9 @@ export const IncomingControlActModal: React.FC<IncomingControlActModalProps> = (
   lrvCatalog,
   libraryDocuments,
   responsiblePersons,
+  acts,
   headerDefaults,
+  qualityDocTitleSuggestions,
   suggestNextNumber,
   onSaveHeaderDefaults,
   onUploadDocument,
@@ -78,6 +82,7 @@ export const IncomingControlActModal: React.FC<IncomingControlActModalProps> = (
     lrvCatalog,
     libraryDocuments,
     responsiblePersons,
+    acts,
     headerDefaults,
     suggestNextNumber,
     onSaveHeaderDefaults,
@@ -212,6 +217,7 @@ export const IncomingControlActModal: React.FC<IncomingControlActModalProps> = (
             matchedLrv={form.matchedLrv}
             facilityId={form.facilityId}
             productName={form.productName}
+            qualityDocTitleSuggestions={qualityDocTitleSuggestions}
             libraryDocuments={form.facilityDocuments}
             attachedDocIds={form.attachedDocIds}
             onAttachLibraryDoc={form.handleAttachLibraryDoc}
@@ -258,6 +264,7 @@ export const IncomingControlActModal: React.FC<IncomingControlActModalProps> = (
 
           <ActCommissionSection
             responsiblePersons={form.facilityResponsiblePersons}
+            autocompleteSources={form.responsibleAutocompleteSources}
             commissionMembers={form.commissionMembers}
             onChangeMembers={form.setCommissionMembers}
             conclusionText={form.conclusionText}

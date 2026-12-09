@@ -8,6 +8,7 @@ import { triggerBlobDownload } from '../../utils/excel/commonExcel';
 import {
   formatBatchAndBundle,
   formatCombinedNtd,
+  getIncomingControlActMissingFields,
   normalizeInspectionMode,
 } from './incomingControlHelpers';
 
@@ -103,29 +104,34 @@ export function exportIncomingControlJournalToXlsx(acts: IncomingControlAct[]): 
     'Сертификатов',
     'Документов и сканов',
     'Статус',
+    'Полнота данных',
     'Оформил',
   ];
 
-  const actsSummaryRows: Array<Array<string | number>> = acts.map((act) => [
-    act.actNumber,
-    act.actDate ? formatDateDDMMYY(act.actDate) : '',
-    normalizeInspectionMode(act.inspectionType),
-    IC_FORM_SHORT_LABELS[act.formType] || act.formType,
-    act.rdCode || act.items[0]?.rdCode || '',
-    act.supplierName || '',
-    act.contractOrWaybill || '',
-    act.orgMinistry || '',
-    act.orgTrust || '',
-    act.orgSmu || '',
-    act.orgSite || '',
-    act.constructionProject || '',
-    act.constructionObject || act.objectName,
-    act.pipelineBinding || '',
-    act.items.length,
-    act.documents.length + (act.supportingDocs?.length || 0),
-    STATUS_RU[act.recordStatus] || act.recordStatus,
-    act.createdByName || '',
-  ]);
+  const actsSummaryRows: Array<Array<string | number>> = acts.map((act) => {
+    const missing = getIncomingControlActMissingFields(act);
+    return [
+      act.actNumber,
+      act.actDate ? formatDateDDMMYY(act.actDate) : '',
+      normalizeInspectionMode(act.inspectionType),
+      IC_FORM_SHORT_LABELS[act.formType] || act.formType,
+      act.rdCode || act.items[0]?.rdCode || '',
+      act.supplierName || '',
+      act.contractOrWaybill || '',
+      act.orgMinistry || '',
+      act.orgTrust || '',
+      act.orgSmu || '',
+      act.orgSite || '',
+      act.constructionProject || '',
+      act.constructionObject || act.objectName,
+      act.pipelineBinding || '',
+      act.items.length,
+      act.documents.length + (act.supportingDocs?.length || 0),
+      STATUS_RU[act.recordStatus] || act.recordStatus,
+      missing.length > 0 ? `Не заполнены: ${missing.join(', ')}` : 'Заполнен',
+      act.createdByName || '',
+    ];
+  });
 
   const bytes = buildXlsxBinary([
     {
@@ -140,7 +146,7 @@ export function exportIncomingControlJournalToXlsx(acts: IncomingControlAct[]): 
       name: 'Реестр актов ВК',
       headers: actsSummaryHeaders,
       rows: actsSummaryRows,
-      columnWidths: [12, 12, 14, 14, 22, 24, 22, 24, 24, 24, 20, 26, 28, 22, 12, 16, 14, 22],
+      columnWidths: [12, 12, 14, 14, 22, 24, 22, 24, 24, 24, 20, 26, 28, 22, 12, 16, 14, 28, 22],
     },
   ]);
 

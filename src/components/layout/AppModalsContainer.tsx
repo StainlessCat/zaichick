@@ -35,6 +35,7 @@ import { OptimisticConflictModal } from '../OptimisticConflictModal';
 import { EMPTY_FACILITY_FALLBACK } from '../../hooks';
 import { FACILITY_LOCATION_PRESETS } from '../../data/seedData';
 import type { FacilityGeoOverride } from '../../hooks/useServerSync';
+import type { SaveFacilityPassportPayload } from '../../hooks/directories/useFacilityPassportActions';
 import { useAuth, useAppContext, useSyncStatus } from '../../context';
 import { getFacilitySvokCodeList } from '../../utils/svokValidation';
 
@@ -101,10 +102,15 @@ export interface AppModalsContainerProps {
     sourceFileName: string
   ) => void | Promise<void>;
 
-  // Facility Location Modal
+  // Facility Location & Passport Modal
   locationModalFacilityName: string | null;
+  locationModalInitialTab?: 'passport' | 'weather';
   onCloseLocationModal: () => void;
   activeLocationFacility: FacilityObject | null;
+  onSaveFacilityPassport?: (
+    facilityIdOrName: string,
+    payload: SaveFacilityPassportPayload
+  ) => Promise<{ ok: boolean; error?: string; facility?: FacilityObject }>;
   onSaveFacilityLocation: (
     facilityName: string,
     loc: FacilityGeoOverride
@@ -236,8 +242,10 @@ export const AppModalsContainer: React.FC<AppModalsContainerProps> = (props) => 
     onCloseImportExcel,
     onImportJoints,
     locationModalFacilityName,
+    locationModalInitialTab,
     onCloseLocationModal,
     activeLocationFacility,
+    onSaveFacilityPassport,
     onSaveFacilityLocation,
     onBulkUpdateJointsTemperaturesFromStation,
     isAuthenticated,
@@ -360,11 +368,14 @@ export const AppModalsContainer: React.FC<AppModalsContainerProps> = (props) => 
 
       <FacilityLocationModal
         isOpen={Boolean(locationModalFacilityName)}
+        initialTab={locationModalInitialTab}
         facility={activeLocationFacility}
         facilities={derivedFacilities}
         presets={FACILITY_LOCATION_PRESETS}
         joints={allJoints}
         customStations={activeLocationFacility?.customWeatherStations}
+        currentUser={currentUser}
+        onSavePassport={onSaveFacilityPassport}
         onSaveLocation={onSaveFacilityLocation}
         onBulkUpdateJoints={onBulkUpdateJointsTemperaturesFromStation}
         onClose={onCloseLocationModal}

@@ -15,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -38,6 +39,21 @@ class Facility(Base):
     external_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False, unique=True, index=True)
     short_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    full_name: Mapped[str] = mapped_column(
+        String(1024), nullable=False, default="", server_default=""
+    )
+    project_name: Mapped[str] = mapped_column(
+        String(512), nullable=False, default="", server_default=""
+    )
+    object_full_name: Mapped[str] = mapped_column(
+        String(512), nullable=False, default="", server_default=""
+    )
+    sub_object_name: Mapped[str] = mapped_column(
+        String(512), nullable=False, default="", server_default=""
+    )
+    organizations: Mapped[dict] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
     region: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -99,6 +115,9 @@ class FacilityRdCode(Base):
     title: Mapped[str] = mapped_column(String(512), nullable=False, default="")
     actual_revision: Mapped[str] = mapped_column(
         String(128), nullable=False, default="", server_default=""
+    )
+    sub_object_name: Mapped[str] = mapped_column(
+        String(512), nullable=False, default="", server_default=""
     )
     contours: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
 

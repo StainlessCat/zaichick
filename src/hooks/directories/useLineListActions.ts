@@ -819,6 +819,7 @@ export function useLineListActions(params: UseLineListActionsParams) {
         previousCode?: string;
         title: string;
         actualRevision: string;
+        subObjectName?: string;
       }>
     ): Promise<{ ok: boolean; error?: string }> => {
       if (!isAuthenticated || !currentUser.login) {

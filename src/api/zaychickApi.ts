@@ -4,6 +4,7 @@ import type {
   CircuitTestStatus,
   ColumnTemplate,
   FacilityObject,
+  FacilityOrganizationsMap,
   InspectorProfile,
   LRVItem,
   NdtLabRequest,
@@ -26,6 +27,7 @@ import {
   mapAuditLogDto,
   mapCircuitAssignmentResultDto,
   mapFacilityDto,
+  mapFacilityOrganizationsToApi,
   mapInspectorDto,
   mapJointDto,
   mapJointPatchToUpdatePayload,
@@ -105,6 +107,11 @@ export const zaychickApi = {
   async createFacility(payload: {
     name: string;
     shortName?: string;
+    fullName?: string;
+    projectName?: string;
+    objectFullName?: string;
+    subObjectName?: string;
+    organizations?: Partial<FacilityOrganizationsMap>;
     region?: string;
     latitude?: number;
     longitude?: number;
@@ -118,6 +125,13 @@ export const zaychickApi = {
       body: JSON.stringify({
         name: payload.name,
         short_name: payload.shortName || payload.name,
+        ...(payload.fullName !== undefined ? { full_name: payload.fullName } : {}),
+        ...(payload.projectName !== undefined ? { project_name: payload.projectName } : {}),
+        ...(payload.objectFullName !== undefined ? { object_full_name: payload.objectFullName } : {}),
+        ...(payload.subObjectName !== undefined ? { sub_object_name: payload.subObjectName } : {}),
+        ...(payload.organizations !== undefined
+          ? { organizations: mapFacilityOrganizationsToApi(payload.organizations) }
+          : {}),
         region: payload.region || '',
         latitude: payload.latitude ?? null,
         longitude: payload.longitude ?? null,
@@ -134,6 +148,13 @@ export const zaychickApi = {
     facilityId: string,
     payload: {
       version: number;
+      name?: string;
+      shortName?: string;
+      fullName?: string;
+      projectName?: string;
+      objectFullName?: string;
+      subObjectName?: string;
+      organizations?: Partial<FacilityOrganizationsMap>;
       region?: string;
       latitude?: number;
       longitude?: number;
@@ -145,28 +166,47 @@ export const zaychickApi = {
         code: string;
         title: string;
         actualRevision?: string;
+        subObjectName?: string;
         contours: string[];
       }>;
     }
   ): Promise<FacilityObject> {
+    const body: Record<string, unknown> = {
+      version: payload.version,
+    };
+    if (payload.name !== undefined) body.name = payload.name;
+    if (payload.shortName !== undefined) body.short_name = payload.shortName;
+    if (payload.fullName !== undefined) body.full_name = payload.fullName;
+    if (payload.projectName !== undefined) body.project_name = payload.projectName;
+    if (payload.objectFullName !== undefined) body.object_full_name = payload.objectFullName;
+    if (payload.subObjectName !== undefined) body.sub_object_name = payload.subObjectName;
+    if (payload.organizations !== undefined) {
+      body.organizations = mapFacilityOrganizationsToApi(payload.organizations);
+    }
+    if (payload.region !== undefined) body.region = payload.region;
+    if (payload.latitude !== undefined) body.latitude = payload.latitude;
+    if (payload.longitude !== undefined) body.longitude = payload.longitude;
+    if (payload.weatherStation !== undefined) body.weather_station = payload.weatherStation;
+    if (payload.weatherStationId !== undefined) body.weather_station_id = payload.weatherStationId;
+    if (payload.weatherStationDistanceKm !== undefined) {
+      body.weather_station_distance_km = payload.weatherStationDistanceKm;
+    }
+    if (payload.weatherStationSource !== undefined) {
+      body.weather_station_source = payload.weatherStationSource;
+    }
+    if (payload.rdCodes !== undefined) {
+      body.rd_codes = payload.rdCodes.map((r) => ({
+        code: r.code,
+        title: r.title,
+        actual_revision: r.actualRevision || '',
+        sub_object_name: r.subObjectName || '',
+        contours: r.contours || [],
+      }));
+    }
+
     const dto = await apiRequest<Record<string, unknown>>(`/api/facilities/${facilityId}`, {
       method: 'PATCH',
-      body: JSON.stringify({
-        version: payload.version,
-        region: payload.region,
-        latitude: payload.latitude,
-        longitude: payload.longitude,
-        weather_station: payload.weatherStation,
-        weather_station_id: payload.weatherStationId,
-        weather_station_distance_km: payload.weatherStationDistanceKm,
-        weather_station_source: payload.weatherStationSource,
-        rd_codes: payload.rdCodes?.map((r) => ({
-          code: r.code,
-          title: r.title,
-          actual_revision: r.actualRevision || '',
-          contours: r.contours || [],
-        })),
-      }),
+      body: JSON.stringify(body),
     });
     return mapFacilityDto(dto);
   },
@@ -180,6 +220,7 @@ export const zaychickApi = {
         previousCode?: string;
         title: string;
         actualRevision: string;
+        subObjectName?: string;
       }>;
     }
   ): Promise<FacilityObject> {
@@ -194,6 +235,7 @@ export const zaychickApi = {
             previous_code: item.previousCode ? item.previousCode.trim() : null,
             title: item.title.trim(),
             actual_revision: item.actualRevision.trim(),
+            sub_object_name: (item.subObjectName || '').trim(),
           })),
         }),
       }

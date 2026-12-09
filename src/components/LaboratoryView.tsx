@@ -190,6 +190,7 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
   } = useLabResourcesState({
     facilityId: activeFacilityId,
     facilityName: activeFacilityName,
+    facility: activeFacility,
     isAuthenticated: auth.isAuthenticated,
   });
 

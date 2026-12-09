@@ -1,9 +1,12 @@
 import { humanizeAuditEntry } from '../../utils/auditHumanizer';
+import { createEmptyOrgRequisites } from '../../utils/facilityPassport';
 import type {
   AuditLogEntry,
   CustomWeatherStation,
   DepartmentCode,
   FacilityObject,
+  FacilityOrganizationRequisites,
+  FacilityOrganizationsMap,
   RecordStatus,
   SystemRole,
   UserAccount,
@@ -132,6 +135,90 @@ export function mapUserDtoToAccount(dto: Record<string, unknown>): UserAccount {
   };
 }
 
+function mapOrgRequisitesDto(raw: unknown): FacilityOrganizationRequisites {
+  const empty = createEmptyOrgRequisites();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return empty;
+  const r = raw as Record<string, unknown>;
+  const pick = (snake: string, camel: string): string =>
+    String(r[snake] ?? r[camel] ?? '').trim();
+  return {
+    fullName: pick('full_name', 'fullName'),
+    shortName: pick('short_name', 'shortName'),
+    inn: pick('inn', 'inn'),
+    kpp: pick('kpp', 'kpp'),
+    ogrn: pick('ogrn', 'ogrn'),
+    legalAddress: pick('legal_address', 'legalAddress'),
+    actualAddress: pick('actual_address', 'actualAddress'),
+    phone: pick('phone', 'phone'),
+    email: pick('email', 'email'),
+    directorPosition: pick('director_position', 'directorPosition'),
+    directorName: pick('director_name', 'directorName'),
+    authorityBasis: pick('authority_basis', 'authorityBasis'),
+    representativePosition: pick('representative_position', 'representativePosition'),
+    representativeName: pick('representative_name', 'representativeName'),
+    representativeOrder: pick('representative_order', 'representativeOrder'),
+    sroName: pick('sro_name', 'sroName'),
+    sroOgrn: pick('sro_ogrn', 'sroOgrn'),
+    sroRegNumber: pick('sro_reg_number', 'sroRegNumber'),
+    bankName: pick('bank_name', 'bankName'),
+    bik: pick('bik', 'bik'),
+    settlementAccount: pick('settlement_account', 'settlementAccount'),
+    corrAccount: pick('corr_account', 'corrAccount'),
+  };
+}
+
+export function mapFacilityOrganizationsFromDto(raw: unknown): FacilityOrganizationsMap {
+  const rec =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  return {
+    customer: mapOrgRequisitesDto(rec.customer),
+    contractor: mapOrgRequisitesDto(rec.contractor),
+    designer: mapOrgRequisitesDto(rec.designer),
+    customerSk: mapOrgRequisitesDto(rec.customer_sk ?? rec.customerSk),
+  };
+}
+
+function mapOrgRequisitesToApi(org?: Partial<FacilityOrganizationRequisites>): Record<string, string> {
+  const s = (v: unknown) => String(v ?? '').trim();
+  return {
+    full_name: s(org?.fullName),
+    short_name: s(org?.shortName),
+    inn: s(org?.inn),
+    kpp: s(org?.kpp),
+    ogrn: s(org?.ogrn),
+    legal_address: s(org?.legalAddress),
+    actual_address: s(org?.actualAddress),
+    phone: s(org?.phone),
+    email: s(org?.email),
+    director_position: s(org?.directorPosition),
+    director_name: s(org?.directorName),
+    authority_basis: s(org?.authorityBasis),
+    representative_position: s(org?.representativePosition),
+    representative_name: s(org?.representativeName),
+    representative_order: s(org?.representativeOrder),
+    sro_name: s(org?.sroName),
+    sro_ogrn: s(org?.sroOgrn),
+    sro_reg_number: s(org?.sroRegNumber),
+    bank_name: s(org?.bankName),
+    bik: s(org?.bik),
+    settlement_account: s(org?.settlementAccount),
+    corr_account: s(org?.corrAccount),
+  };
+}
+
+export function mapFacilityOrganizationsToApi(
+  orgs?: Partial<FacilityOrganizationsMap>
+): Record<string, Record<string, string>> {
+  return {
+    customer: mapOrgRequisitesToApi(orgs?.customer),
+    contractor: mapOrgRequisitesToApi(orgs?.contractor),
+    designer: mapOrgRequisitesToApi(orgs?.designer),
+    customer_sk: mapOrgRequisitesToApi(orgs?.customerSk),
+  };
+}
+
 export function mapFacilityDto(dto: Record<string, unknown>): FacilityObject {
   const rdCodesRaw = Array.isArray(dto.rd_codes) ? dto.rd_codes : [];
   const customStationsRaw = Array.isArray(dto.custom_weather_stations)
@@ -158,11 +245,17 @@ export function mapFacilityDto(dto: Record<string, unknown>): FacilityObject {
       source: 'custom',
     };
   });
+
   return {
     id: String(dto.id || ''),
     version: Number(dto.version ?? 1),
     name: String(dto.name || ''),
     shortName: String(dto.short_name || dto.name || ''),
+    fullName: dto.full_name ? String(dto.full_name) : '',
+    projectName: dto.project_name ? String(dto.project_name) : '',
+    objectFullName: dto.object_full_name ? String(dto.object_full_name) : '',
+    subObjectName: dto.sub_object_name ? String(dto.sub_object_name) : '',
+    organizations: mapFacilityOrganizationsFromDto(dto.organizations),
     region: String(dto.region || ''),
     latitude: Number(dto.latitude ?? 66.53),
     longitude: Number(dto.longitude ?? 66.6),
@@ -190,6 +283,7 @@ export function mapFacilityDto(dto: Record<string, unknown>): FacilityObject {
         code: String(r.code || ''),
         title: String(r.title || ''),
         actualRevision: String(r.actual_revision || ''),
+        subObjectName: String(r.sub_object_name || ''),
         contours: Array.isArray(r.contours) ? r.contours.map(String) : [],
       };
     }),
