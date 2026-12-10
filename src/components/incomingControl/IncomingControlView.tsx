@@ -498,7 +498,11 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
         }}
       />
 
-      <IncomingControlPrintModal act={printingAct} onClose={() => setPrintingAct(null)} />
+      <IncomingControlPrintModal
+        act={printingAct}
+        facilities={facilities}
+        onClose={() => setPrintingAct(null)}
+      />
 
       <IncomingControlDocPreviewModal
         isOpen={Boolean(previewDocsState)}

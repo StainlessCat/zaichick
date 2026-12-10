@@ -23,12 +23,15 @@ import {
   WeldingType,
 } from '../../types/welding';
 import {
-  appendMaterialToRecommendedList,
   buildTechCardCopyDraft,
+  collectEnteredWeldingMaterialSuggestions,
   createEmptyTechCardDraft,
   formatPreheatConditionLabel,
+  getTechCardElementBounds,
   getTechCardElementCombinations,
   hasTechCardLayerMaterials,
+  saveTechCardMaterialHistory,
+  syncTechCardSummaryBoundsFromElements,
   validateTechCardDraft,
 } from '../../utils/weldingTechUtils';
 import {
@@ -240,21 +243,24 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       if (filterDiameterMm.trim()) {
         const d = Number(filterDiameterMm.replace(',', '.'));
         if (!Number.isNaN(d) && d > 0) {
-          const dMin = tc.minDiameterMm ?? 0;
-          const dMax = tc.maxDiameterMm ?? 9999;
-          if (d < dMin || d > dMax) return false;
+          const b = getTechCardElementBounds(tc);
+          const inElem1 = d >= b.elem1MinDiameterMm && d <= b.elem1MaxDiameterMm;
+          const inElem2 = d >= b.elem2MinDiameterMm && d <= b.elem2MaxDiameterMm;
+          if (!inElem1 && !inElem2) return false;
         }
       }
 
       if (filterWallThicknessMm.trim()) {
         const s = Number(filterWallThicknessMm.replace(',', '.'));
         if (!Number.isNaN(s) && s > 0) {
-          const sMin = tc.minWallThicknessMm ?? 0;
-          const sMax = Math.max(
-            tc.maxWallThicknessMm ?? 9999,
-            tc.maxJoinedWallThicknessMm ?? 0
-          );
-          if (s < sMin || s > sMax) return false;
+          const b = getTechCardElementBounds(tc);
+          const inElem1 = s >= b.elem1MinWallThicknessMm && s <= b.elem1MaxWallThicknessMm;
+          const inElem2 = s >= b.elem2MinWallThicknessMm && s <= b.elem2MaxWallThicknessMm;
+          const inJoined =
+            tc.maxJoinedWallThicknessMm != null &&
+            s >= tc.minWallThicknessMm &&
+            s <= tc.maxJoinedWallThicknessMm;
+          if (!inElem1 && !inElem2 && !inJoined) return false;
         }
       }
 
@@ -300,8 +306,10 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       });
     } else if (item) {
       const combinations = getTechCardElementCombinations(item);
+      const bounds = getTechCardElementBounds(item);
       setTcForm({
         ...item,
+        ...bounds,
         jointKind: item.jointKind || 'Стыковое',
         elementCombination: combinations[0],
         elementCombinations: combinations,
@@ -358,7 +366,10 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
   const addPreheatRule = () => {
     setTcForm((prev) => {
       const last = prev.preheatRules[prev.preheatRules.length - 1];
-      const nextMin = last ? Number((last.ambientMaxC + 0.1).toFixed(1)) : -40;
+      const nextMin =
+        last && last.ambientMaxC !== null && !Number.isNaN(last.ambientMaxC)
+          ? Number((last.ambientMaxC + 0.1).toFixed(1))
+          : -40;
       const nextMax = last ? Math.max(nextMin + 10, 50) : 50;
       const newRule: PreheatRegimeRule = {
         ambientMinC: nextMin,
@@ -379,17 +390,6 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
     setTcForm((prev) => ({
       ...prev,
       preheatRules: prev.preheatRules.filter((_, i) => i !== idx),
-    }));
-  };
-
-  const handleAppendMaterialFromDirectory = (brandAndDiameter: string) => {
-    if (!brandAndDiameter) return;
-    setTcForm((prev) => ({
-      ...prev,
-      recommendedMaterials: appendMaterialToRecommendedList(
-        prev.recommendedMaterials,
-        brandAndDiameter
-      ),
     }));
   };
 
@@ -418,7 +418,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       : undefined;
     const resolvedFacilityId =
       currentObjectScope.facilityId ?? matchedFacility?.id ?? tcForm.facilityId ?? null;
-    const payload: TechCardItem = {
+    const rawPayload: TechCardItem = {
       ...tcForm,
       facilityId: resolvedFacilityId,
       objectName: resolvedObjectName,
@@ -463,6 +463,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         conditionLabel: formatPreheatConditionLabel(r),
       })),
     };
+    const payload = syncTechCardSummaryBoundsFromElements(rawPayload);
 
     setIsSaving(true);
     try {
@@ -471,6 +472,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         setModalError(res.error || 'Не удалось сохранить технологическую карту.');
         return;
       }
+      saveTechCardMaterialHistory(payload);
       setTcModal({ isOpen: false, item: null, copiedFromId: '', copiedFromNumber: '' });
       setConfirmModalDelete(false);
     } catch (err) {
@@ -482,14 +484,10 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
     }
   };
 
-  const sortedMaterialsForPicker = useMemo(() => {
-    return [...materials].sort((a, b) => {
-      if (a.status !== b.status) {
-        return a.status === 'Допущен в производство' ? -1 : 1;
-      }
-      return a.brandAndDiameter.localeCompare(b.brandAndDiameter, 'ru');
-    });
-  }, [materials]);
+  const materialSuggestions = useMemo(
+    () => collectEnteredWeldingMaterialSuggestions(uniqueCheckPool),
+    [uniqueCheckPool]
+  );
 
   const docsModalCard = useMemo(
     () => (docsModalCardId ? uniqueCheckPool.find((tc) => tc.id === docsModalCardId) || null : null),
@@ -810,23 +808,50 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                     </div>
 
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-                      <div>
-                        <div className="text-[10px] text-slate-500">Диаметры</div>
-                        <div className="font-mono tabular-nums font-bold text-[#1e3799]">
-                          Ø {tc.minDiameterMm}–{tc.maxDiameterMm} мм
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-[10px] text-slate-500">Толщина S</div>
-                        <div className="font-mono tabular-nums font-bold text-[#1e3799]">
-                          {tc.minWallThicknessMm}–{tc.maxWallThicknessMm} мм
-                          {tc.maxJoinedWallThicknessMm ? (
-                            <span className="block text-[10px] font-normal text-slate-600">
-                              Sn макс ≤ {tc.maxJoinedWallThicknessMm} мм
-                            </span>
-                          ) : null}
-                        </div>
-                      </div>
+                      {(() => {
+                        const bounds = getTechCardElementBounds(tc);
+                        const diffDiam =
+                          bounds.elem1MinDiameterMm !== bounds.elem2MinDiameterMm ||
+                          bounds.elem1MaxDiameterMm !== bounds.elem2MaxDiameterMm;
+                        const diffWall =
+                          bounds.elem1MinWallThicknessMm !== bounds.elem2MinWallThicknessMm ||
+                          bounds.elem1MaxWallThicknessMm !== bounds.elem2MaxWallThicknessMm;
+                        return (
+                          <>
+                            <div>
+                              <div className="text-[10px] text-slate-500">Диаметры</div>
+                              {diffDiam ? (
+                                <div className="font-mono tabular-nums font-bold text-[#1e3799] text-[11px]">
+                                  <div>Э1: Ø {bounds.elem1MinDiameterMm}–{bounds.elem1MaxDiameterMm} мм</div>
+                                  <div>Э2: Ø {bounds.elem2MinDiameterMm}–{bounds.elem2MaxDiameterMm} мм</div>
+                                </div>
+                              ) : (
+                                <div className="font-mono tabular-nums font-bold text-[#1e3799]">
+                                  Ø {bounds.elem1MinDiameterMm}–{bounds.elem1MaxDiameterMm} мм
+                                </div>
+                              )}
+                            </div>
+                            <div>
+                              <div className="text-[10px] text-slate-500">Толщина S</div>
+                              {diffWall ? (
+                                <div className="font-mono tabular-nums font-bold text-[#1e3799] text-[11px]">
+                                  <div>Э1: {bounds.elem1MinWallThicknessMm}–{bounds.elem1MaxWallThicknessMm} мм</div>
+                                  <div>Э2: {bounds.elem2MinWallThicknessMm}–{bounds.elem2MaxWallThicknessMm} мм</div>
+                                </div>
+                              ) : (
+                                <div className="font-mono tabular-nums font-bold text-[#1e3799]">
+                                  {bounds.elem1MinWallThicknessMm}–{bounds.elem1MaxWallThicknessMm} мм
+                                </div>
+                              )}
+                              {tc.maxJoinedWallThicknessMm && !diffWall ? (
+                                <span className="block text-[10px] font-normal text-slate-600 font-mono tabular-nums">
+                                  Sn макс ≤ {tc.maxJoinedWallThicknessMm} мм
+                                </span>
+                              ) : null}
+                            </div>
+                          </>
+                        );
+                      })()}
                       <div className="col-span-2">
                         <div className="text-[10px] text-slate-500">Сочетания элементов</div>
                         <div
@@ -868,6 +893,18 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                           {tc.recommendedMaterials || (hasTechCardLayerMaterials(tc) ? 'Заданы по слоям' : '—')}
                         </span>
                       </div>
+                      {(tc.minElectrodeDiameterMm != null || tc.maxElectrodeDiameterMm != null) && (
+                        <div className="text-[11px]">
+                          <span className="text-slate-500">Диаметр электродов: </span>
+                          <span className="font-mono tabular-nums font-semibold text-slate-800">
+                            {tc.minElectrodeDiameterMm != null && tc.maxElectrodeDiameterMm != null
+                              ? `${tc.minElectrodeDiameterMm}–${tc.maxElectrodeDiameterMm} мм`
+                              : tc.minElectrodeDiameterMm != null
+                                ? `от ${tc.minElectrodeDiameterMm} мм`
+                                : `до ${tc.maxElectrodeDiameterMm} мм`}
+                          </span>
+                        </div>
+                      )}
                       {hasTechCardLayerMaterials(tc) && (
                         <div className="pl-2.5 border-l border-slate-200 space-y-0.5 text-[11px]">
                           {tc.rootPassMaterials && (
@@ -922,10 +959,19 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                               className="px-3 py-1.5 bg-sky-50/40 flex items-center justify-between gap-2 text-[11px]"
                             >
                               <span className="text-slate-700 font-mono tabular-nums">
-                                T возд.: от{' '}
-                                {rule.ambientMinC > 0 ? `+${rule.ambientMinC}` : rule.ambientMinC} °C{' '}
-                                до{' '}
-                                {rule.ambientMaxC > 0 ? `+${rule.ambientMaxC}` : rule.ambientMaxC} °C
+                                {rule.ambientMinC !== null && rule.ambientMinC !== undefined ? (
+                                  <>
+                                    T возд.: от{' '}
+                                    {rule.ambientMinC > 0 ? `+${rule.ambientMinC}` : rule.ambientMinC} °C{' '}
+                                    до{' '}
+                                    {rule.ambientMaxC > 0 ? `+${rule.ambientMaxC}` : rule.ambientMaxC} °C
+                                  </>
+                                ) : (
+                                  <>
+                                    T возд.: ниже{' '}
+                                    {rule.ambientMaxC > 0 ? `+${rule.ambientMaxC}` : rule.ambientMaxC} °C
+                                  </>
+                                )}
                               </span>
                               <span
                                 className={`font-mono tabular-nums font-bold px-2 py-0.5 rounded ${
@@ -955,7 +1001,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         setTcForm={setTcForm}
         setTcModal={setTcModal}
         techCards={techCards}
-        sortedMaterialsForPicker={sortedMaterialsForPicker}
+        materialSuggestions={materialSuggestions}
         modalError={modalError}
         isSaving={isSaving}
         setIsSaving={setIsSaving}
@@ -965,7 +1011,6 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         onClose={closeTcModal}
         onSubmit={handleTcSubmit}
         onApplyTemplateInModal={handleApplyTemplateInModal}
-        onAppendMaterialFromDirectory={handleAppendMaterialFromDirectory}
         onUpdatePreheatRule={updatePreheatRule}
         onAddPreheatRule={addPreheatRule}
         onRemovePreheatRule={removePreheatRule}

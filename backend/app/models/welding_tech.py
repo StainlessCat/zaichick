@@ -237,10 +237,20 @@ class TechCard(Base):
     max_diameter_mm: Mapped[float] = mapped_column(Float, nullable=False, default=9999.0)
     min_wall_thickness_mm: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     max_wall_thickness_mm: Mapped[float] = mapped_column(Float, nullable=False, default=999.0)
+    elem1_min_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    elem1_max_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    elem1_min_wall_thickness_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    elem1_max_wall_thickness_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    elem2_min_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    elem2_max_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    elem2_min_wall_thickness_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    elem2_max_wall_thickness_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     recommended_materials: Mapped[str] = mapped_column(Text, nullable=False, default="")
     root_pass_materials: Mapped[str | None] = mapped_column(Text, nullable=True)
     fill_pass_materials: Mapped[str | None] = mapped_column(Text, nullable=True)
     cap_pass_materials: Mapped[str | None] = mapped_column(Text, nullable=True)
+    min_electrode_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
+    max_electrode_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     min_welders_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     element_combinations: Mapped[list[str] | None] = mapped_column(
@@ -337,7 +347,10 @@ class TechCardPreheatRule(Base):
 
     __tablename__ = "tech_card_preheat_rules"
     __table_args__ = (
-        CheckConstraint("ambient_max_c >= ambient_min_c", name="ambient_range_valid"),
+        CheckConstraint(
+            "ambient_min_c IS NULL OR ambient_max_c >= ambient_min_c",
+            name="ambient_range_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -349,7 +362,7 @@ class TechCardPreheatRule(Base):
         nullable=False,
         index=True,
     )
-    ambient_min_c: Mapped[float] = mapped_column(Float, nullable=False)
+    ambient_min_c: Mapped[float | None] = mapped_column(Float, nullable=True)
     ambient_max_c: Mapped[float] = mapped_column(Float, nullable=False)
     min_preheat_temp_c: Mapped[float] = mapped_column(Float, nullable=False)
     max_preheat_temp_c: Mapped[float | None] = mapped_column(Float, nullable=True)

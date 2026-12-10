@@ -263,27 +263,58 @@ export function evaluateJointTechCardCompliance(params: {
   const s1 = Number(joint.elem1WallThickness ?? joint.wallThickness) || 0;
   const s2 = Number(joint.elem2WallThickness ?? joint.wallThickness) || 0;
   if (s1 > 0 || s2 > 0) {
-    const sMin = techCard.minWallThicknessMm ?? 0;
-    const sMax = techCard.maxWallThicknessMm ?? 999;
-    const snMax =
-      techCard.maxJoinedWallThicknessMm !== null &&
-      techCard.maxJoinedWallThicknessMm !== undefined
-        ? Math.max(sMax, techCard.maxJoinedWallThicknessMm)
-        : sMax;
-    const minSide = s1 > 0 && s2 > 0 ? Math.min(s1, s2) : Math.max(s1, s2);
-    const maxSide = Math.max(s1, s2);
+    const hasPerElemWalls =
+      techCard.elem1MinWallThicknessMm != null ||
+      techCard.elem1MaxWallThicknessMm != null ||
+      techCard.elem2MinWallThicknessMm != null ||
+      techCard.elem2MaxWallThicknessMm != null;
 
-    if (minSide < sMin || minSide > sMax || maxSide > snMax) {
-      const rangeText =
-        techCard.maxJoinedWallThicknessMm && techCard.maxJoinedWallThicknessMm > sMax
-          ? `${sMin}–${sMax} мм, Sn макс ≤ ${techCard.maxJoinedWallThicknessMm} мм`
-          : `${sMin}–${sMax} мм`;
-      warnings.push({
-        id: 'tc-wall-asymmetric',
-        code: 'wall_thickness',
-        title: 'Толщины стенок выходят за диапазон ТК',
-        message: `Фактические толщины S1=${s1} мм / S2=${s2} мм выходят за область ${techCard.number}: ${rangeText}.`,
-      });
+    if (hasPerElemWalls) {
+      const e1Min = techCard.elem1MinWallThicknessMm ?? techCard.minWallThicknessMm ?? 0;
+      const e1Max = techCard.elem1MaxWallThicknessMm ?? techCard.maxWallThicknessMm ?? 999;
+      const e2Min = techCard.elem2MinWallThicknessMm ?? techCard.minWallThicknessMm ?? 0;
+      const e2Max =
+        techCard.elem2MaxWallThicknessMm ??
+        techCard.maxJoinedWallThicknessMm ??
+        techCard.maxWallThicknessMm ??
+        999;
+      const fitsDirect =
+        (s1 <= 0 || (s1 >= e1Min && s1 <= e1Max)) &&
+        (s2 <= 0 || (s2 >= e2Min && s2 <= e2Max));
+      const fitsSwapped =
+        (s1 <= 0 || (s1 >= e2Min && s1 <= e2Max)) &&
+        (s2 <= 0 || (s2 >= e1Min && s2 <= e1Max));
+      if (!fitsDirect && !fitsSwapped) {
+        warnings.push({
+          id: 'tc-wall-asymmetric',
+          code: 'wall_thickness',
+          title: 'Толщины стенок выходят за диапазон ТК',
+          message: `Фактические толщины S1=${s1} мм / S2=${s2} мм выходят за область ${techCard.number}: Эл.1 ${e1Min}–${e1Max} мм, Эл.2 ${e2Min}–${e2Max} мм.`,
+        });
+      }
+    } else {
+      const sMin = techCard.minWallThicknessMm ?? 0;
+      const sMax = techCard.maxWallThicknessMm ?? 999;
+      const snMax =
+        techCard.maxJoinedWallThicknessMm !== null &&
+        techCard.maxJoinedWallThicknessMm !== undefined
+          ? Math.max(sMax, techCard.maxJoinedWallThicknessMm)
+          : sMax;
+      const minSide = s1 > 0 && s2 > 0 ? Math.min(s1, s2) : Math.max(s1, s2);
+      const maxSide = Math.max(s1, s2);
+
+      if (minSide < sMin || minSide > sMax || maxSide > snMax) {
+        const rangeText =
+          techCard.maxJoinedWallThicknessMm && techCard.maxJoinedWallThicknessMm > sMax
+            ? `${sMin}–${sMax} мм, Sn макс ≤ ${techCard.maxJoinedWallThicknessMm} мм`
+            : `${sMin}–${sMax} мм`;
+        warnings.push({
+          id: 'tc-wall-asymmetric',
+          code: 'wall_thickness',
+          title: 'Толщины стенок выходят за диапазон ТК',
+          message: `Фактические толщины S1=${s1} мм / S2=${s2} мм выходят за область ${techCard.number}: ${rangeText}.`,
+        });
+      }
     }
   }
 
@@ -509,6 +540,26 @@ export function evaluateJointTechCardCompliance(params: {
       id: 'rem-layer-materials',
       label: 'Материалы по слоям',
       value: layerParts.join(' · '),
+      emphasis: 'normal',
+    });
+  }
+
+  if (
+    techCard.minElectrodeDiameterMm != null ||
+    techCard.maxElectrodeDiameterMm != null
+  ) {
+    const minEl = techCard.minElectrodeDiameterMm;
+    const maxEl = techCard.maxElectrodeDiameterMm;
+    const elText =
+      minEl != null && maxEl != null
+        ? `Ø ${minEl}–${maxEl} мм`
+        : minEl != null
+          ? `от Ø ${minEl} мм`
+          : `до Ø ${maxEl} мм`;
+    reminders.push({
+      id: 'rem-electrode-diameter',
+      label: 'Электроды',
+      value: elText,
       emphasis: 'normal',
     });
   }

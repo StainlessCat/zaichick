@@ -13,10 +13,13 @@ import {
   JointKind,
   PreheatRegimeRule,
   TechCardItem,
-  WeldingMaterialCertificate,
   WeldingType,
 } from '../../types/welding';
-import { getTechCardElementCombinations } from '../../utils/weldingTechUtils';
+import {
+  getTechCardElementBounds,
+  getTechCardElementCombinations,
+  syncTechCardSummaryBoundsFromElements,
+} from '../../utils/weldingTechUtils';
 import {
   ELEMENT_COMBINATION_OPTIONS,
   isTechCardPersistedUuid,
@@ -52,7 +55,7 @@ export interface TechCardEditModalProps {
   tcForm: TechCardItem;
   setTcForm: React.Dispatch<React.SetStateAction<TechCardItem>>;
   techCards: TechCardItem[];
-  sortedMaterialsForPicker: WeldingMaterialCertificate[];
+  materialSuggestions: string[];
   modalError: string;
   isSaving: boolean;
   setIsSaving: React.Dispatch<React.SetStateAction<boolean>>;
@@ -62,7 +65,6 @@ export interface TechCardEditModalProps {
   onClose: () => void;
   onSubmit: (e: React.FormEvent) => void;
   onApplyTemplateInModal: (sourceId: string) => void;
-  onAppendMaterialFromDirectory: (brandAndDiameter: string) => void;
   onUpdatePreheatRule: (idx: number, patch: Partial<PreheatRegimeRule>) => void;
   onAddPreheatRule: () => void;
   onRemovePreheatRule: (idx: number) => void;
@@ -77,13 +79,23 @@ function parseOptionalNumber(raw: string): number | null {
   return Number.isNaN(n) ? null : n;
 }
 
+type ElementDimKey =
+  | 'elem1MinDiameterMm'
+  | 'elem1MaxDiameterMm'
+  | 'elem1MinWallThicknessMm'
+  | 'elem1MaxWallThicknessMm'
+  | 'elem2MinDiameterMm'
+  | 'elem2MaxDiameterMm'
+  | 'elem2MinWallThicknessMm'
+  | 'elem2MaxWallThicknessMm';
+
 export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
   tcModal,
   setTcModal,
   tcForm,
   setTcForm,
   techCards,
-  sortedMaterialsForPicker,
+  materialSuggestions,
   modalError,
   isSaving,
   setIsSaving,
@@ -93,7 +105,6 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
   onClose: closeTcModal,
   onSubmit: handleTcSubmit,
   onApplyTemplateInModal: handleApplyTemplateInModal,
-  onAppendMaterialFromDirectory: handleAppendMaterialFromDirectory,
   onUpdatePreheatRule: updatePreheatRule,
   onAddPreheatRule: addPreheatRule,
   onRemovePreheatRule: removePreheatRule,
@@ -117,6 +128,8 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
   const docsCount =
     tcModal.item?.documentsCount ?? tcModal.item?.documents?.length ?? 0;
 
+  const isAngularJoint = tcForm.jointKind === 'Угловое';
+
   const toggleElementCombination = (comb: ElementCombination) => {
     setTcForm((prev) => {
       const current = getTechCardElementCombinations(prev);
@@ -132,6 +145,43 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
         elementCombination: next[0],
         elementCombinations: next,
       };
+    });
+  };
+
+  const updateElementDim = (key: ElementDimKey, rawValue: string) => {
+    const parsed = parseOptionalNumber(rawValue);
+    setTcForm((prev) => {
+      const nextDraft: TechCardItem = {
+        ...prev,
+        [key]: parsed,
+      };
+      const allPresent =
+        nextDraft.elem1MinDiameterMm != null &&
+        nextDraft.elem1MaxDiameterMm != null &&
+        nextDraft.elem1MinWallThicknessMm != null &&
+        nextDraft.elem1MaxWallThicknessMm != null &&
+        nextDraft.elem2MinDiameterMm != null &&
+        nextDraft.elem2MaxDiameterMm != null &&
+        nextDraft.elem2MinWallThicknessMm != null &&
+        nextDraft.elem2MaxWallThicknessMm != null;
+      return allPresent ? syncTechCardSummaryBoundsFromElements(nextDraft) : nextDraft;
+    });
+  };
+
+  const copyElement1ToElement2 = () => {
+    setTcForm((prev) => {
+      const b = getTechCardElementBounds(prev);
+      return syncTechCardSummaryBoundsFromElements({
+        ...prev,
+        elem1MinDiameterMm: b.elem1MinDiameterMm,
+        elem1MaxDiameterMm: b.elem1MaxDiameterMm,
+        elem1MinWallThicknessMm: b.elem1MinWallThicknessMm,
+        elem1MaxWallThicknessMm: b.elem1MaxWallThicknessMm,
+        elem2MinDiameterMm: b.elem1MinDiameterMm,
+        elem2MaxDiameterMm: b.elem1MaxDiameterMm,
+        elem2MinWallThicknessMm: b.elem1MinWallThicknessMm,
+        elem2MaxWallThicknessMm: b.elem1MaxWallThicknessMm,
+      });
     });
   };
 
@@ -397,107 +447,160 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Мин. диаметр, мм
-                  </label>
-                  <input
-                    type="number"
-                    min={10}
-                    max={2520}
-                    value={tcForm.minDiameterMm}
-                    onChange={(e) =>
-                      setTcForm((prev) => ({
-                        ...prev,
-                        minDiameterMm: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
-                  />
+              {/* Раздельные диаметр и толщина стенки для Элемента 1 и Элемента 2 */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-[#1e3799]">
+                      Элемент 1{isAngularJoint ? ' *' : ''}
+                    </span>
+                    <span className="text-[10px] text-slate-500">
+                      Основной элемент / магистраль
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                        Диаметр от, мм
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={10}
+                        max={2520}
+                        value={tcForm.elem1MinDiameterMm ?? ''}
+                        onChange={(e) => updateElementDim('elem1MinDiameterMm', e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                        Диаметр до, мм
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={10}
+                        max={2520}
+                        value={tcForm.elem1MaxDiameterMm ?? ''}
+                        onChange={(e) => updateElementDim('elem1MaxDiameterMm', e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                        Толщина S₁ от, мм
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={1}
+                        max={150}
+                        value={tcForm.elem1MinWallThicknessMm ?? ''}
+                        onChange={(e) =>
+                          updateElementDim('elem1MinWallThicknessMm', e.target.value)
+                        }
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                        Толщина S₁ до, мм
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={1}
+                        max={150}
+                        value={tcForm.elem1MaxWallThicknessMm ?? ''}
+                        onChange={(e) =>
+                          updateElementDim('elem1MaxWallThicknessMm', e.target.value)
+                        }
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Макс. диаметр, мм
-                  </label>
-                  <input
-                    type="number"
-                    min={10}
-                    max={2520}
-                    value={tcForm.maxDiameterMm}
-                    onChange={(e) =>
-                      setTcForm((prev) => ({
-                        ...prev,
-                        maxDiameterMm: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Мин. S, мм
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min={1}
-                    max={150}
-                    value={tcForm.minWallThicknessMm}
-                    onChange={(e) =>
-                      setTcForm((prev) => ({
-                        ...prev,
-                        minWallThicknessMm: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium text-slate-700 mb-1">
-                    Макс. S, мм
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min={1}
-                    max={150}
-                    value={tcForm.maxWallThicknessMm}
-                    onChange={(e) =>
-                      setTcForm((prev) => ({
-                        ...prev,
-                        maxWallThicknessMm: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label
-                    className="block font-medium text-slate-700 mb-1"
-                    title="Максимальная номинальная толщина присоединяемой детали СДТ / ЗРА"
-                  >
-                    Sn макс, мм
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min={1}
-                    max={200}
-                    value={tcForm.maxJoinedWallThicknessMm ?? ''}
-                    placeholder="—"
-                    onChange={(e) =>
-                      setTcForm((prev) => ({
-                        ...prev,
-                        maxJoinedWallThicknessMm: parseOptionalNumber(e.target.value),
-                      }))
-                    }
-                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
-                  />
+
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-[#1e3799]">
+                      Элемент 2{isAngularJoint ? ' *' : ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={copyElement1ToElement2}
+                      className="text-[10px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
+                    >
+                      Скопировать из Эл. 1
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                        Диаметр от, мм
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={10}
+                        max={2520}
+                        value={tcForm.elem2MinDiameterMm ?? ''}
+                        onChange={(e) => updateElementDim('elem2MinDiameterMm', e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                        Диаметр до, мм
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        min={10}
+                        max={2520}
+                        value={tcForm.elem2MaxDiameterMm ?? ''}
+                        onChange={(e) => updateElementDim('elem2MaxDiameterMm', e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                        Толщина S₂ от, мм
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={1}
+                        max={150}
+                        value={tcForm.elem2MinWallThicknessMm ?? ''}
+                        onChange={(e) =>
+                          updateElementDim('elem2MinWallThicknessMm', e.target.value)
+                        }
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-600 mb-0.5">
+                        Толщина S₂ до, мм
+                      </label>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min={1}
+                        max={150}
+                        value={tcForm.elem2MaxWallThicknessMm ?? ''}
+                        onChange={(e) =>
+                          updateElementDim('elem2MaxWallThicknessMm', e.target.value)
+                        }
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">
                     Группа и марки сталей
@@ -549,13 +652,35 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                     className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
                   />
                 </div>
+                <div>
+                  <label
+                    className="block font-medium text-slate-700 mb-1"
+                    title="Максимальная номинальная толщина присоединяемой детали СДТ / ЗРА"
+                  >
+                    Sn макс, мм
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={1}
+                    max={200}
+                    value={tcForm.maxJoinedWallThicknessMm ?? ''}
+                    placeholder="—"
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        maxJoinedWallThicknessMm: parseOptionalNumber(e.target.value),
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md font-mono tabular-nums"
+                  />
+                </div>
               </div>
 
               <TechCardLayerMaterialsSection
                 tcForm={tcForm}
                 setTcForm={setTcForm}
-                sortedMaterialsForPicker={sortedMaterialsForPicker}
-                onAppendMaterialFromDirectory={handleAppendMaterialFromDirectory}
+                materialSuggestions={materialSuggestions}
               />
             </>
           )}

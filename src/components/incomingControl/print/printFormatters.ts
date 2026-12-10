@@ -390,3 +390,105 @@ export function mapCommissionToVsn012Slots(
     extraMembers,
   };
 }
+
+export function resolveSvokRdTitleForAct(
+  rdCode: string | null | undefined,
+  act: Pick<
+    import('../../../types/incomingControl').IncomingControlAct,
+    'facilityId' | 'objectName'
+  >,
+  facilities: import('../../../types/welding').FacilityObject[] = [],
+  svokEntries?: import('../../../utils/svokValidation').SvokRdEntry[]
+): string {
+  const normCode = String(rdCode || '').trim().toLowerCase();
+  if (!normCode) return '';
+
+  if (Array.isArray(svokEntries) && svokEntries.length > 0) {
+    const entry = svokEntries.find(
+      (e) => String(e.code || '').trim().toLowerCase() === normCode && e.title?.trim()
+    );
+    if (entry?.title?.trim()) return entry.title.trim();
+  }
+
+  const targetFacId = String(act.facilityId || '').trim().toLowerCase();
+  const targetObjName = String(act.objectName || '').trim().toLowerCase();
+
+  const prioritized = facilities.filter((f) => {
+    const fId = String(f.id || '').trim().toLowerCase();
+    const fName = String(f.name || '').trim().toLowerCase();
+    return (targetFacId && fId === targetFacId) || (targetObjName && fName === targetObjName);
+  });
+  const searchPool = prioritized.length > 0 ? [...prioritized, ...facilities] : facilities;
+
+  for (const fac of searchPool) {
+    for (const rc of fac.rdCodes || []) {
+      if (String(rc.code || '').trim().toLowerCase() === normCode && rc.title?.trim()) {
+        return rc.title.trim();
+      }
+    }
+  }
+  return '';
+}
+
+export function collectForm21Block2Documents(
+  act: Pick<
+    import('../../../types/incomingControl').IncomingControlAct,
+    'items' | 'supportingDocs' | 'documents'
+  >,
+  docTypeLabels: Record<string, string>
+): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (title: string, rawNumber?: string | null, rawDate?: string | null) => {
+    const cleanTitle = title.trim();
+    const cleanNum = String(rawNumber || '').trim().replace(/^№[ \t\u00A0]*/u, '');
+    const cleanDate = String(rawDate || '').trim();
+    if (!cleanTitle && !cleanNum && !cleanDate) return;
+
+    const dedupKey = `${cleanTitle.toLowerCase()}::${cleanNum.toLowerCase()}::${cleanDate}`;
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+
+    const formatted = [
+      cleanNum ? `${cleanTitle} №\u00A0${cleanNum}` : cleanTitle,
+      cleanDate ? `от ${formatDateShortRu(cleanDate)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (formatted) result.push(formatted);
+  };
+
+  for (const item of act.items || []) {
+    const hasDocMeta =
+      Boolean(item.certificateTitle?.trim()) ||
+      Boolean(item.certificateNumber?.trim()) ||
+      Boolean(item.certificateDate?.trim());
+    if (!hasDocMeta) continue;
+    pushUnique(
+      item.certificateTitle?.trim() || 'Сертификат / паспорт качества',
+      item.certificateNumber,
+      item.certificateDate
+    );
+  }
+
+  for (const sd of act.supportingDocs || []) {
+    pushUnique(
+      sd.title?.trim() || 'Сопроводительный документ',
+      sd.number,
+      sd.date
+    );
+  }
+
+  for (const doc of act.documents || []) {
+    const fallbackType = docTypeLabels[doc.docType] || doc.docType || 'Прилагаемый документ';
+    pushUnique(
+      doc.title?.trim() || fallbackType,
+      doc.docNumber,
+      doc.docDate
+    );
+  }
+
+  return result;
+}
+

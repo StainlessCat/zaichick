@@ -75,6 +75,16 @@ def _validate_tech_card_ranges(
     preheat_rules: list | None = None,
     max_joined_s: float | None = None,
     thermal_weather_regime: dict | None = None,
+    elem1_min_d: float | None = None,
+    elem1_max_d: float | None = None,
+    elem1_min_s: float | None = None,
+    elem1_max_s: float | None = None,
+    elem2_min_d: float | None = None,
+    elem2_max_d: float | None = None,
+    elem2_min_s: float | None = None,
+    elem2_max_s: float | None = None,
+    min_electrode_d: float | None = None,
+    max_electrode_d: float | None = None,
 ) -> None:
     if min_d > max_d:
         raise HTTPException(
@@ -85,6 +95,35 @@ def _validate_tech_card_ranges(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Минимальная толщина стенки не может превышать максимальную толщину.",
+        )
+    if elem1_min_d is not None and elem1_max_d is not None and elem1_min_d > elem1_max_d:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Минимальный диаметр Элемента 1 не может превышать максимальный.",
+        )
+    if elem1_min_s is not None and elem1_max_s is not None and elem1_min_s > elem1_max_s:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Минимальная толщина стенки Элемента 1 не может превышать максимальную.",
+        )
+    if elem2_min_d is not None and elem2_max_d is not None and elem2_min_d > elem2_max_d:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Минимальный диаметр Элемента 2 не может превышать максимальный.",
+        )
+    if elem2_min_s is not None and elem2_max_s is not None and elem2_min_s > elem2_max_s:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Минимальная толщина стенки Элемента 2 не может превышать максимальную.",
+        )
+    if (
+        min_electrode_d is not None
+        and max_electrode_d is not None
+        and min_electrode_d > max_electrode_d
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Минимальный диаметр электродов не может превышать максимальный.",
         )
     if max_joined_s is not None and max_joined_s < min_s:
         raise HTTPException(
@@ -101,7 +140,7 @@ def _validate_tech_card_ranges(
             )
     if preheat_rules:
         for rule in preheat_rules:
-            if rule.ambient_min_c > rule.ambient_max_c:
+            if rule.ambient_min_c is not None and rule.ambient_min_c > rule.ambient_max_c:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail="В режиме подогрева нижний предел температуры воздуха не может превышать верхний.",
@@ -234,6 +273,16 @@ async def create_tech_card(
         payload.preheat_rules,
         max_joined_s=payload.max_joined_wall_thickness_mm,
         thermal_weather_regime=thermal_dict,
+        elem1_min_d=payload.elem1_min_diameter_mm,
+        elem1_max_d=payload.elem1_max_diameter_mm,
+        elem1_min_s=payload.elem1_min_wall_thickness_mm,
+        elem1_max_s=payload.elem1_max_wall_thickness_mm,
+        elem2_min_d=payload.elem2_min_diameter_mm,
+        elem2_max_d=payload.elem2_max_diameter_mm,
+        elem2_min_s=payload.elem2_min_wall_thickness_mm,
+        elem2_max_s=payload.elem2_max_wall_thickness_mm,
+        min_electrode_d=payload.min_electrode_diameter_mm,
+        max_electrode_d=payload.max_electrode_diameter_mm,
     )
 
     primary_comb, comb_list = _normalize_element_combinations(
@@ -267,6 +316,14 @@ async def create_tech_card(
         min_wall_thickness_mm=payload.min_wall_thickness_mm,
         max_wall_thickness_mm=payload.max_wall_thickness_mm,
         max_joined_wall_thickness_mm=payload.max_joined_wall_thickness_mm,
+        elem1_min_diameter_mm=payload.elem1_min_diameter_mm,
+        elem1_max_diameter_mm=payload.elem1_max_diameter_mm,
+        elem1_min_wall_thickness_mm=payload.elem1_min_wall_thickness_mm,
+        elem1_max_wall_thickness_mm=payload.elem1_max_wall_thickness_mm,
+        elem2_min_diameter_mm=payload.elem2_min_diameter_mm,
+        elem2_max_diameter_mm=payload.elem2_max_diameter_mm,
+        elem2_min_wall_thickness_mm=payload.elem2_min_wall_thickness_mm,
+        elem2_max_wall_thickness_mm=payload.elem2_max_wall_thickness_mm,
         recommended_materials=payload.recommended_materials,
         root_pass_materials=(
             payload.root_pass_materials.strip()
@@ -283,6 +340,8 @@ async def create_tech_card(
             if payload.cap_pass_materials and payload.cap_pass_materials.strip()
             else None
         ),
+        min_electrode_diameter_mm=payload.min_electrode_diameter_mm,
+        max_electrode_diameter_mm=payload.max_electrode_diameter_mm,
         min_welders_count=payload.min_welders_count,
         required_opo_groups=(
             [g.model_dump() for g in payload.required_opo_groups]
@@ -447,6 +506,16 @@ async def update_tech_card(
         payload.preheat_rules,
         max_joined_s=next_max_joined_s,
         thermal_weather_regime=next_thermal,
+        elem1_min_d=patch_data["elem1_min_diameter_mm"] if "elem1_min_diameter_mm" in patch_data else tc.elem1_min_diameter_mm,
+        elem1_max_d=patch_data["elem1_max_diameter_mm"] if "elem1_max_diameter_mm" in patch_data else tc.elem1_max_diameter_mm,
+        elem1_min_s=patch_data["elem1_min_wall_thickness_mm"] if "elem1_min_wall_thickness_mm" in patch_data else tc.elem1_min_wall_thickness_mm,
+        elem1_max_s=patch_data["elem1_max_wall_thickness_mm"] if "elem1_max_wall_thickness_mm" in patch_data else tc.elem1_max_wall_thickness_mm,
+        elem2_min_d=patch_data["elem2_min_diameter_mm"] if "elem2_min_diameter_mm" in patch_data else tc.elem2_min_diameter_mm,
+        elem2_max_d=patch_data["elem2_max_diameter_mm"] if "elem2_max_diameter_mm" in patch_data else tc.elem2_max_diameter_mm,
+        elem2_min_s=patch_data["elem2_min_wall_thickness_mm"] if "elem2_min_wall_thickness_mm" in patch_data else tc.elem2_min_wall_thickness_mm,
+        elem2_max_s=patch_data["elem2_max_wall_thickness_mm"] if "elem2_max_wall_thickness_mm" in patch_data else tc.elem2_max_wall_thickness_mm,
+        min_electrode_d=patch_data["min_electrode_diameter_mm"] if "min_electrode_diameter_mm" in patch_data else tc.min_electrode_diameter_mm,
+        max_electrode_d=patch_data["max_electrode_diameter_mm"] if "max_electrode_diameter_mm" in patch_data else tc.max_electrode_diameter_mm,
     )
 
     if "element_combinations" in patch_data or "element_combination" in patch_data:

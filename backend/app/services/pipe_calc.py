@@ -322,15 +322,16 @@ def validate_preheat_temperature(
     ambient_c = float(ambient_temp_c)
     matched_rule = None
     for r in preheat_rules:
-        r_min = float(r.ambient_min_c)
+        r_min = float(r.ambient_min_c) if r.ambient_min_c is not None else None
         r_max = float(r.ambient_max_c)
-        if r_min <= ambient_c <= r_max:
+        if (r_min is None or ambient_c >= r_min) and ambient_c <= r_max:
             matched_rule = r
             break
     if matched_rule is None:
+        first_min = preheat_rules[0].ambient_min_c
         matched_rule = (
             preheat_rules[0]
-            if ambient_c < float(preheat_rules[0].ambient_min_c)
+            if first_min is None or ambient_c < float(first_min)
             else preheat_rules[-1]
         )
 

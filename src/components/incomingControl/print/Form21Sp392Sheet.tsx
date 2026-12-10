@@ -3,26 +3,38 @@ import {
   IC_DOC_TYPE_LABELS,
   type IncomingControlAct,
 } from '../../../types/incomingControl';
+import type { FacilityObject } from '../../../types/welding';
+import type { SvokRdEntry } from '../../../utils/svokValidation';
 import {
   formatCombinedNtd,
   normalizeInspectionMode,
 } from '../incomingControlHelpers';
 import {
+  collectForm21Block2Documents,
   collectUniqueNtdList,
   formatDateLongRu,
   formatDateShortRu,
   formatItemIdentParts,
   mapCommissionToSp392Slots,
+  resolveSvokRdTitleForAct,
   summarizeActQuantities,
 } from './printFormatters';
 
 interface Form21Sp392SheetProps {
   act: IncomingControlAct;
+  facilities?: FacilityObject[];
+  svokEntries?: SvokRdEntry[];
 }
 
-export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
+export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
+  act,
+  facilities = [],
+  svokEntries,
+}) => {
   const firstItem = act.items[0];
   const rdCode = (act.rdCode || firstItem?.rdCode || '').trim();
+  const svokRdTitle = resolveSvokRdTitleForAct(rdCode, act, facilities, svokEntries);
+  const siteSectionText = svokRdTitle || act.pipelineBinding?.trim() || '';
   const productName = firstItem?.productName?.trim() || '';
   const geometry = firstItem?.geometry?.trim() || '';
   const productFull = [productName, geometry].filter(Boolean).join(', ');
@@ -57,6 +69,8 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
       .join(', ') ||
     slotByKey.get('subcontractor')?.member?.organization?.trim() ||
     '';
+
+  const block2Docs = collectForm21Block2Documents(act, IC_DOC_TYPE_LABELS);
 
   const attachmentLines: string[] = [
     ...(act.supportingDocs || []).map((sd) =>
@@ -179,7 +193,7 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
           </span>
           <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
             <span className="ntd-ruled-lines px-1.5 min-h-[13.5pt] italic">
-              {act.pipelineBinding?.trim() || '\u00A0'}
+              {siteSectionText || '\u00A0'}
             </span>
             <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
               (привязка, км/ПК)
@@ -244,11 +258,8 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
                   item.secondaryQtyNote ? ` (${item.secondaryQtyNote})` : ''
                 }`,
                 item.manufacturer ? `завод-изготовитель: ${item.manufacturer}` : '',
-                ntd ? `НТД: ${ntd}` : '',
+                ntd || '',
                 ident || '',
-                item.verdict === 'rejected'
-                  ? `не соответствует${item.rejectionReason ? ` (${item.rejectionReason})` : ''}`
-                  : 'соответствует',
               ]
                 .filter(Boolean)
                 .join('; ');
@@ -290,7 +301,17 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({ act }) => {
               ? 'имеется с замечаниями, отражёнными в настоящем акте'
               : 'имеется в полном комплекте'}
           </span>
-          .
+          {block2Docs.length > 0 ? (
+            <>
+              {': '}
+              <span className="border-b border-black pb-[0.5px] italic">
+                {block2Docs.join('; ')}
+              </span>
+              .
+            </>
+          ) : (
+            '.'
+          )}
         </div>
 
         <div className="ntd-ruled-lines min-h-[13.5pt]">

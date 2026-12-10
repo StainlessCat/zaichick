@@ -126,4 +126,83 @@ describe('Form21Sp392Sheet', () => {
     expect(fioColPos).toBeGreaterThan(sigColPos);
     expect(dateColPos).toBeGreaterThan(fioColPos);
   });
+
+  it('substitutes SVOK RD title for site section, omits NTD prefix and item verdict, and lists documents in Block 2', () => {
+    const actWithDocs = makeForm21Act({
+      pipelineBinding: 'ПК 12+00',
+      supportingDocs: [
+        {
+          id: 'sd-1',
+          title: 'Накладная ТТН',
+          number: '441',
+          date: '2026-08-12',
+        },
+      ],
+      documents: [
+        {
+          id: 'doc-1',
+          facilityId: 'fac-1',
+          scope: 'ACT_LOCAL',
+          docType: 'FACTORY_CERT',
+          title: 'Паспорт качества завода',
+          docNumber: 'ПК-99',
+          docDate: '2026-07-30',
+          originalFilename: 'passport.pdf',
+          mimeType: 'application/pdf',
+          fileSizeBytes: 1024,
+          sha256Hash: 'abc123',
+          linkedActsCount: 1,
+        },
+      ],
+    });
+
+    const html = renderToStaticMarkup(
+      <Form21Sp392Sheet
+        act={actWithDocs}
+        facilities={[
+          {
+            id: 'fac-1',
+            name: 'КС Ярынская',
+            shortName: 'КС Ярынская',
+            region: 'ЯНАО',
+            latitude: 66.5,
+            longitude: 66.6,
+            rdCodes: [
+              {
+                code: '0092.45.14-ТЗ',
+                title: 'Технологические трубопроводы площадки КС Ярынская',
+                contours: [],
+              },
+            ],
+          },
+        ]}
+      />
+    );
+
+    // 1. SVOK RD title substituted into "для строительства на участке" while keeping "(привязка, км/ПК)"
+    expect(html).toContain('Технологические трубопроводы площадки КС Ярынская');
+    expect(html).toContain('(привязка, км/ПК)');
+
+    // 2. NTD prefix "НТД:" removed and item verdict removed from passports list block
+    const docsListStart = html.indexOf('Документы о качестве (паспорта, сертификаты):');
+    const point1Start = html.indexOf('1. Осмотром геометрических размеров');
+    const docsListSlice = html.slice(docsListStart, point1Start);
+    expect(docsListSlice).toContain('ГОСТ 8732-78');
+    expect(docsListSlice).not.toContain('НТД:');
+    expect(docsListSlice).not.toContain('соответствует');
+    expect(docsListSlice).not.toContain('не соответствует');
+
+    // 3. Block 2 enumerates names, numbers and dates of certificates and attached docs
+    const point2Start = html.indexOf('2. Сопроводительная документация');
+    const point3Start = html.indexOf('3. Заключение комиссии:');
+    const point2Slice = html.slice(point2Start, point3Start);
+    expect(point2Slice).toContain('881-К');
+    expect(point2Slice).toContain('01.08.2026');
+    expect(point2Slice).toContain('Накладная ТТН');
+    expect(point2Slice).toContain('441');
+    expect(point2Slice).toContain('12.08.2026');
+    expect(point2Slice).toContain('Паспорт качества завода');
+    expect(point2Slice).toContain('ПК-99');
+    expect(point2Slice).toContain('30.07.2026');
+  });
 });

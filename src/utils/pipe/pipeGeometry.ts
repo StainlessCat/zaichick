@@ -444,9 +444,13 @@ export function validatePreheatTemperature(
 
   const matchedRule =
     techCard.preheatRules.find(
-      (r) => ambientC >= r.ambientMinC && ambientC <= r.ambientMaxC
+      (r) =>
+        (r.ambientMinC === null || r.ambientMinC === undefined || ambientC >= r.ambientMinC) &&
+        ambientC <= r.ambientMaxC
     ) ||
-    (ambientC < techCard.preheatRules[0].ambientMinC
+    (techCard.preheatRules[0].ambientMinC === null ||
+    techCard.preheatRules[0].ambientMinC === undefined ||
+    ambientC < techCard.preheatRules[0].ambientMinC
       ? techCard.preheatRules[0]
       : techCard.preheatRules[techCard.preheatRules.length - 1]);
 

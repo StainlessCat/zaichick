@@ -298,7 +298,7 @@ class WelderNdtQuotaOut(BaseModel):
 
 
 class PreheatRuleIn(BaseModel):
-    ambient_min_c: float
+    ambient_min_c: float | None = None
     ambient_max_c: float
     min_preheat_temp_c: float = Field(ge=0.0, le=800.0)
     max_preheat_temp_c: float | None = Field(default=None, ge=0.0, le=800.0)
@@ -377,10 +377,20 @@ class TechCardCreate(BaseModel):
     min_wall_thickness_mm: float = Field(default=0.0, ge=0.0)
     max_wall_thickness_mm: float = Field(default=999.0, ge=0.0)
     max_joined_wall_thickness_mm: float | None = Field(default=None, ge=0.0, le=200.0)
+    elem1_min_diameter_mm: float | None = Field(default=None, ge=0.0)
+    elem1_max_diameter_mm: float | None = Field(default=None, ge=0.0)
+    elem1_min_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    elem1_max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    elem2_min_diameter_mm: float | None = Field(default=None, ge=0.0)
+    elem2_max_diameter_mm: float | None = Field(default=None, ge=0.0)
+    elem2_min_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    elem2_max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
     recommended_materials: str = ""
     root_pass_materials: str | None = Field(default=None, max_length=1000)
     fill_pass_materials: str | None = Field(default=None, max_length=1000)
     cap_pass_materials: str | None = Field(default=None, max_length=1000)
+    min_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
+    max_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     min_welders_count: int | None = Field(default=None, ge=1, le=20)
     required_opo_groups: list[NaksOpoGroupScope] | None = None
     required_supervisor_level: str | None = Field(default=None, max_length=64)
@@ -415,10 +425,20 @@ class TechCardUpdate(BaseModel):
     min_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
     max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
     max_joined_wall_thickness_mm: float | None = Field(default=None, ge=0.0, le=200.0)
+    elem1_min_diameter_mm: float | None = Field(default=None, ge=0.0)
+    elem1_max_diameter_mm: float | None = Field(default=None, ge=0.0)
+    elem1_min_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    elem1_max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    elem2_min_diameter_mm: float | None = Field(default=None, ge=0.0)
+    elem2_max_diameter_mm: float | None = Field(default=None, ge=0.0)
+    elem2_min_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
+    elem2_max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
     recommended_materials: str | None = None
     root_pass_materials: str | None = Field(default=None, max_length=1000)
     fill_pass_materials: str | None = Field(default=None, max_length=1000)
     cap_pass_materials: str | None = Field(default=None, max_length=1000)
+    min_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
+    max_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     min_welders_count: int | None = Field(default=None, ge=1, le=20)
     required_opo_groups: list[NaksOpoGroupScope] | None = None
     required_supervisor_level: str | None = Field(default=None, max_length=64)
@@ -455,10 +475,20 @@ class TechCardOut(BaseModel):
     min_wall_thickness_mm: float
     max_wall_thickness_mm: float
     max_joined_wall_thickness_mm: float | None = None
+    elem1_min_diameter_mm: float | None = None
+    elem1_max_diameter_mm: float | None = None
+    elem1_min_wall_thickness_mm: float | None = None
+    elem1_max_wall_thickness_mm: float | None = None
+    elem2_min_diameter_mm: float | None = None
+    elem2_max_diameter_mm: float | None = None
+    elem2_min_wall_thickness_mm: float | None = None
+    elem2_max_wall_thickness_mm: float | None = None
     recommended_materials: str
     root_pass_materials: str | None = None
     fill_pass_materials: str | None = None
     cap_pass_materials: str | None = None
+    min_electrode_diameter_mm: float | None = None
+    max_electrode_diameter_mm: float | None = None
     min_welders_count: int | None = None
     required_opo_groups: list[NaksOpoGroupScope] | None = None
     required_supervisor_level: str | None = None

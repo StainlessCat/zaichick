@@ -323,4 +323,45 @@ describe('Tech Card extended auto-matching, preheat corridors, and compliance', 
     });
     expect(twoWelders.warnings.some((w) => w.code === 'min_welders')).toBe(false);
   });
+
+  it('matches open lower ambient preheat rule ("ниже -30") and emits electrode diameter reminder', () => {
+    const openLowerCard: TechCardItem = {
+      ...baseCard,
+      minElectrodeDiameterMm: 2.5,
+      maxElectrodeDiameterMm: 4.0,
+      preheatRules: [
+        {
+          ambientMinC: null,
+          ambientMaxC: -30,
+          minPreheatTempC: 150,
+          maxPreheatTempC: 200,
+          conditionLabel: 'При T возд. ниже -30 °C: подогрев +150…+200 °C',
+        },
+        {
+          ambientMinC: -29.9,
+          ambientMaxC: 50,
+          minPreheatTempC: 60,
+          maxPreheatTempC: 100,
+          conditionLabel: 'При T возд. от -29.9 °C до +50 °C: подогрев +60…+100 °C',
+        },
+      ],
+    };
+
+    const coldRes = validatePreheatTemperature('170', '-38', openLowerCard);
+    expect(coldRes.isValid).toBe(true);
+    expect(coldRes.requiredMinC).toBe(150);
+
+    const coldUnder = validatePreheatTemperature('100', '-38', openLowerCard);
+    expect(coldUnder.isValid).toBe(false);
+
+    const complianceRes = evaluateJointTechCardCompliance({
+      joint: sampleJoint,
+      techCard: openLowerCard,
+      welders: [welderWithNaks],
+    });
+    const electrodeRem = complianceRes.reminders.find(
+      (r) => r.id === 'rem-electrode-diameter'
+    );
+    expect(electrodeRem?.value).toContain('2.5–4 мм');
+  });
 });

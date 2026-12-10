@@ -2,16 +2,19 @@ import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
 import type { IncomingControlAct } from '../../types/incomingControl';
+import type { FacilityObject } from '../../types/welding';
 import { Form21Sp392Sheet } from './print/Form21Sp392Sheet';
 import { Form33Vsn012Sheet } from './print/Form33Vsn012Sheet';
 
 interface IncomingControlPrintModalProps {
   act: IncomingControlAct | null;
+  facilities?: FacilityObject[];
   onClose: () => void;
 }
 
 export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps> = ({
   act,
+  facilities = [],
   onClose,
 }) => {
   useEffect(() => {
@@ -69,7 +72,11 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
       </div>
 
       <div className="ic-print-scroll min-h-0 flex-1 overflow-y-auto p-6">
-        {isForm33 ? <Form33Vsn012Sheet act={act} /> : <Form21Sp392Sheet act={act} />}
+        {isForm33 ? (
+          <Form33Vsn012Sheet act={act} />
+        ) : (
+          <Form21Sp392Sheet act={act} facilities={facilities} />
+        )}
       </div>
 
       <style>{`

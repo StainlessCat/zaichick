@@ -897,10 +897,50 @@ export function mapTechCardDto(dto: Record<string, unknown>): TechCardItem {
       dto.max_joined_wall_thickness_mm !== null && dto.max_joined_wall_thickness_mm !== undefined
         ? Number(dto.max_joined_wall_thickness_mm)
         : null,
+    elem1MinDiameterMm:
+      dto.elem1_min_diameter_mm !== null && dto.elem1_min_diameter_mm !== undefined
+        ? Number(dto.elem1_min_diameter_mm)
+        : null,
+    elem1MaxDiameterMm:
+      dto.elem1_max_diameter_mm !== null && dto.elem1_max_diameter_mm !== undefined
+        ? Number(dto.elem1_max_diameter_mm)
+        : null,
+    elem1MinWallThicknessMm:
+      dto.elem1_min_wall_thickness_mm !== null && dto.elem1_min_wall_thickness_mm !== undefined
+        ? Number(dto.elem1_min_wall_thickness_mm)
+        : null,
+    elem1MaxWallThicknessMm:
+      dto.elem1_max_wall_thickness_mm !== null && dto.elem1_max_wall_thickness_mm !== undefined
+        ? Number(dto.elem1_max_wall_thickness_mm)
+        : null,
+    elem2MinDiameterMm:
+      dto.elem2_min_diameter_mm !== null && dto.elem2_min_diameter_mm !== undefined
+        ? Number(dto.elem2_min_diameter_mm)
+        : null,
+    elem2MaxDiameterMm:
+      dto.elem2_max_diameter_mm !== null && dto.elem2_max_diameter_mm !== undefined
+        ? Number(dto.elem2_max_diameter_mm)
+        : null,
+    elem2MinWallThicknessMm:
+      dto.elem2_min_wall_thickness_mm !== null && dto.elem2_min_wall_thickness_mm !== undefined
+        ? Number(dto.elem2_min_wall_thickness_mm)
+        : null,
+    elem2MaxWallThicknessMm:
+      dto.elem2_max_wall_thickness_mm !== null && dto.elem2_max_wall_thickness_mm !== undefined
+        ? Number(dto.elem2_max_wall_thickness_mm)
+        : null,
     recommendedMaterials: String(dto.recommended_materials || ''),
     rootPassMaterials: dto.root_pass_materials ? String(dto.root_pass_materials) : undefined,
     fillPassMaterials: dto.fill_pass_materials ? String(dto.fill_pass_materials) : undefined,
     capPassMaterials: dto.cap_pass_materials ? String(dto.cap_pass_materials) : undefined,
+    minElectrodeDiameterMm:
+      dto.min_electrode_diameter_mm !== null && dto.min_electrode_diameter_mm !== undefined
+        ? Number(dto.min_electrode_diameter_mm)
+        : null,
+    maxElectrodeDiameterMm:
+      dto.max_electrode_diameter_mm !== null && dto.max_electrode_diameter_mm !== undefined
+        ? Number(dto.max_electrode_diameter_mm)
+        : null,
     minWeldersCount:
       dto.min_welders_count !== null && dto.min_welders_count !== undefined
         ? Number(dto.min_welders_count)
@@ -920,7 +960,10 @@ export function mapTechCardDto(dto: Record<string, unknown>): TechCardItem {
     preheatRules: rulesRaw.map((r) => {
       const rec = r as Record<string, unknown>;
       return {
-        ambientMinC: Number(rec.ambient_min_c ?? -60),
+        ambientMinC:
+          rec.ambient_min_c !== null && rec.ambient_min_c !== undefined
+            ? Number(rec.ambient_min_c)
+            : null,
         ambientMaxC: Number(rec.ambient_max_c ?? 50),
         minPreheatTempC: Number(rec.min_preheat_temp_c ?? 0),
         maxPreheatTempC:
@@ -1058,10 +1101,20 @@ export function mapTechCardToPayload(
       !Number.isNaN(Number(tc.maxJoinedWallThicknessMm))
         ? Number(tc.maxJoinedWallThicknessMm)
         : null,
+    elem1_min_diameter_mm: asNullableFloat(tc.elem1MinDiameterMm),
+    elem1_max_diameter_mm: asNullableFloat(tc.elem1MaxDiameterMm),
+    elem1_min_wall_thickness_mm: asNullableFloat(tc.elem1MinWallThicknessMm),
+    elem1_max_wall_thickness_mm: asNullableFloat(tc.elem1MaxWallThicknessMm),
+    elem2_min_diameter_mm: asNullableFloat(tc.elem2MinDiameterMm),
+    elem2_max_diameter_mm: asNullableFloat(tc.elem2MaxDiameterMm),
+    elem2_min_wall_thickness_mm: asNullableFloat(tc.elem2MinWallThicknessMm),
+    elem2_max_wall_thickness_mm: asNullableFloat(tc.elem2MaxWallThicknessMm),
     recommended_materials: tc.recommendedMaterials || '',
     root_pass_materials: asNullableStr(tc.rootPassMaterials),
     fill_pass_materials: asNullableStr(tc.fillPassMaterials),
     cap_pass_materials: asNullableStr(tc.capPassMaterials),
+    min_electrode_diameter_mm: asNullableFloat(tc.minElectrodeDiameterMm),
+    max_electrode_diameter_mm: asNullableFloat(tc.maxElectrodeDiameterMm),
     min_welders_count:
       tc.minWeldersCount !== null &&
       tc.minWeldersCount !== undefined &&
@@ -1139,7 +1192,12 @@ export function mapTechCardToPayload(
             }))
         : null,
     preheat_rules: (tc.preheatRules || []).map((r) => ({
-      ambient_min_c: Number(r.ambientMinC),
+      ambient_min_c:
+        r.ambientMinC !== null &&
+        r.ambientMinC !== undefined &&
+        !Number.isNaN(Number(r.ambientMinC))
+          ? Number(r.ambientMinC)
+          : null,
       ambient_max_c: Number(r.ambientMaxC),
       min_preheat_temp_c: Number(r.minPreheatTempC),
       max_preheat_temp_c:

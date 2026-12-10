@@ -43,12 +43,28 @@ export function formatPreheatConditionLabel(
     'ambientMinC' | 'ambientMaxC' | 'minPreheatTempC' | 'maxPreheatTempC'
   >
 ): string {
-  const minStr = rule.ambientMinC > 0 ? `+${rule.ambientMinC}` : `${rule.ambientMinC}`;
-  const maxStr = rule.ambientMaxC > 0 ? `+${rule.ambientMaxC}` : `${rule.ambientMaxC}`;
-  const isAllWeather = rule.ambientMinC <= -55 && rule.ambientMaxC >= 45;
-  const ambientPrefix = isAllWeather
-    ? 'Независимо от T возд.'
-    : `При T возд. от ${minStr} °C до ${maxStr} °C`;
+  const hasMin =
+    rule.ambientMinC !== null &&
+    rule.ambientMinC !== undefined &&
+    !Number.isNaN(rule.ambientMinC);
+  const maxVal = Number(rule.ambientMaxC);
+  const maxStr = Number.isNaN(maxVal)
+    ? '—'
+    : maxVal > 0
+      ? `+${maxVal}`
+      : `${maxVal}`;
+
+  let ambientPrefix: string;
+  if (!hasMin) {
+    ambientPrefix = `При T возд. ниже ${maxStr} °C`;
+  } else {
+    const minVal = Number(rule.ambientMinC);
+    const minStr = minVal > 0 ? `+${minVal}` : `${minVal}`;
+    const isAllWeather = !Number.isNaN(maxVal) && minVal <= -55 && maxVal >= 45;
+    ambientPrefix = isAllWeather
+      ? 'Независимо от T возд.'
+      : `При T возд. от ${minStr} °C до ${maxStr} °C`;
+  }
 
   if (rule.minPreheatTempC > 0) {
     if (
@@ -61,6 +77,58 @@ export function formatPreheatConditionLabel(
     return `${ambientPrefix}: подогрев ≥ +${rule.minPreheatTempC} °C`;
   }
   return `${ambientPrefix}: подогрев не требуется`;
+}
+
+export interface TechCardElementBounds {
+  elem1MinDiameterMm: number;
+  elem1MaxDiameterMm: number;
+  elem1MinWallThicknessMm: number;
+  elem1MaxWallThicknessMm: number;
+  elem2MinDiameterMm: number;
+  elem2MaxDiameterMm: number;
+  elem2MinWallThicknessMm: number;
+  elem2MaxWallThicknessMm: number;
+}
+
+export function getTechCardElementBounds(tc: TechCardItem): TechCardElementBounds {
+  return {
+    elem1MinDiameterMm: tc.elem1MinDiameterMm ?? tc.minDiameterMm,
+    elem1MaxDiameterMm: tc.elem1MaxDiameterMm ?? tc.maxDiameterMm,
+    elem1MinWallThicknessMm: tc.elem1MinWallThicknessMm ?? tc.minWallThicknessMm,
+    elem1MaxWallThicknessMm: tc.elem1MaxWallThicknessMm ?? tc.maxWallThicknessMm,
+    elem2MinDiameterMm: tc.elem2MinDiameterMm ?? tc.minDiameterMm,
+    elem2MaxDiameterMm: tc.elem2MaxDiameterMm ?? tc.maxDiameterMm,
+    elem2MinWallThicknessMm: tc.elem2MinWallThicknessMm ?? tc.minWallThicknessMm,
+    elem2MaxWallThicknessMm:
+      tc.elem2MaxWallThicknessMm ?? tc.maxJoinedWallThicknessMm ?? tc.maxWallThicknessMm,
+  };
+}
+
+export function syncTechCardSummaryBoundsFromElements(tc: TechCardItem): TechCardItem {
+  const b = getTechCardElementBounds(tc);
+  const minD = Math.min(b.elem1MinDiameterMm, b.elem2MinDiameterMm);
+  const maxD = Math.max(b.elem1MaxDiameterMm, b.elem2MaxDiameterMm);
+  const minS = Math.min(b.elem1MinWallThicknessMm, b.elem2MinWallThicknessMm);
+  const maxS = Math.max(b.elem1MaxWallThicknessMm, b.elem2MaxWallThicknessMm);
+  return {
+    ...tc,
+    elem1MinDiameterMm: b.elem1MinDiameterMm,
+    elem1MaxDiameterMm: b.elem1MaxDiameterMm,
+    elem1MinWallThicknessMm: b.elem1MinWallThicknessMm,
+    elem1MaxWallThicknessMm: b.elem1MaxWallThicknessMm,
+    elem2MinDiameterMm: b.elem2MinDiameterMm,
+    elem2MaxDiameterMm: b.elem2MaxDiameterMm,
+    elem2MinWallThicknessMm: b.elem2MinWallThicknessMm,
+    elem2MaxWallThicknessMm: b.elem2MaxWallThicknessMm,
+    minDiameterMm: minD,
+    maxDiameterMm: maxD,
+    minWallThicknessMm: minS,
+    maxWallThicknessMm: maxS,
+    maxJoinedWallThicknessMm:
+      b.elem2MaxWallThicknessMm !== b.elem1MaxWallThicknessMm
+        ? Math.max(b.elem1MaxWallThicknessMm, b.elem2MaxWallThicknessMm)
+        : tc.maxJoinedWallThicknessMm ?? null,
+  };
 }
 
 export interface TechCardObjectScope {
@@ -200,10 +268,20 @@ export function createEmptyTechCardDraft(objectScope?: TechCardObjectScope): Tec
     minWallThicknessMm: 4,
     maxWallThicknessMm: 16,
     maxJoinedWallThicknessMm: null,
+    elem1MinDiameterMm: 57,
+    elem1MaxDiameterMm: 325,
+    elem1MinWallThicknessMm: 4,
+    elem1MaxWallThicknessMm: 16,
+    elem2MinDiameterMm: 57,
+    elem2MaxDiameterMm: 325,
+    elem2MinWallThicknessMm: 4,
+    elem2MaxWallThicknessMm: 16,
     recommendedMaterials: '',
     rootPassMaterials: '',
     fillPassMaterials: '',
     capPassMaterials: '',
+    minElectrodeDiameterMm: null,
+    maxElectrodeDiameterMm: null,
     minWeldersCount: null,
     requiredOpoGroups: [],
     requiredSupervisorLevel: '',
@@ -312,10 +390,24 @@ export function buildTechCardCopyDraft(
     minWallThicknessMm: source.minWallThicknessMm ?? 4,
     maxWallThicknessMm: source.maxWallThicknessMm ?? 16,
     maxJoinedWallThicknessMm: source.maxJoinedWallThicknessMm ?? null,
+    elem1MinDiameterMm: source.elem1MinDiameterMm ?? source.minDiameterMm ?? 57,
+    elem1MaxDiameterMm: source.elem1MaxDiameterMm ?? source.maxDiameterMm ?? 325,
+    elem1MinWallThicknessMm: source.elem1MinWallThicknessMm ?? source.minWallThicknessMm ?? 4,
+    elem1MaxWallThicknessMm: source.elem1MaxWallThicknessMm ?? source.maxWallThicknessMm ?? 16,
+    elem2MinDiameterMm: source.elem2MinDiameterMm ?? source.minDiameterMm ?? 57,
+    elem2MaxDiameterMm: source.elem2MaxDiameterMm ?? source.maxDiameterMm ?? 325,
+    elem2MinWallThicknessMm: source.elem2MinWallThicknessMm ?? source.minWallThicknessMm ?? 4,
+    elem2MaxWallThicknessMm:
+      source.elem2MaxWallThicknessMm ??
+      source.maxJoinedWallThicknessMm ??
+      source.maxWallThicknessMm ??
+      16,
     recommendedMaterials: source.recommendedMaterials || '',
     rootPassMaterials: source.rootPassMaterials || '',
     fillPassMaterials: source.fillPassMaterials || '',
     capPassMaterials: source.capPassMaterials || '',
+    minElectrodeDiameterMm: source.minElectrodeDiameterMm ?? null,
+    maxElectrodeDiameterMm: source.maxElectrodeDiameterMm ?? null,
     minWeldersCount: source.minWeldersCount ?? null,
     requiredOpoGroups: Array.isArray(source.requiredOpoGroups)
       ? source.requiredOpoGroups.map((g) => ({
@@ -381,24 +473,120 @@ export function validateTechCardDraft(
     return 'Выберите хотя бы одно сочетание свариваемых элементов.';
   }
 
-  if (
-    Number.isNaN(draft.minDiameterMm) ||
-    Number.isNaN(draft.maxDiameterMm) ||
-    draft.minDiameterMm < 10 ||
-    draft.maxDiameterMm > 2520 ||
-    draft.minDiameterMm > draft.maxDiameterMm
-  ) {
-    return 'Минимальный диаметр должен быть от 10 мм и не превышать максимальный диаметр (до 2520 мм).';
+  const hasExplicitElemFields =
+    draft.elem1MinDiameterMm !== undefined ||
+    draft.elem1MaxDiameterMm !== undefined ||
+    draft.elem1MinWallThicknessMm !== undefined ||
+    draft.elem1MaxWallThicknessMm !== undefined ||
+    draft.elem2MinDiameterMm !== undefined ||
+    draft.elem2MaxDiameterMm !== undefined ||
+    draft.elem2MinWallThicknessMm !== undefined ||
+    draft.elem2MaxWallThicknessMm !== undefined;
+
+  if (hasExplicitElemFields || draft.jointKind === 'Угловое') {
+    const e1MinD = draft.elem1MinDiameterMm;
+    const e1MaxD = draft.elem1MaxDiameterMm;
+    const e1MinS = draft.elem1MinWallThicknessMm;
+    const e1MaxS = draft.elem1MaxWallThicknessMm;
+    const e2MinD = draft.elem2MinDiameterMm;
+    const e2MaxD = draft.elem2MaxDiameterMm;
+    const e2MinS = draft.elem2MinWallThicknessMm;
+    const e2MaxS = draft.elem2MaxWallThicknessMm;
+
+    if (
+      e1MinD == null ||
+      e1MaxD == null ||
+      Number.isNaN(e1MinD) ||
+      Number.isNaN(e1MaxD) ||
+      e1MinD < 10 ||
+      e1MaxD > 2520 ||
+      e1MinD > e1MaxD
+    ) {
+      return 'Элемент 1: укажите корректный диаметр от 10 до 2520 мм (мин. не превышает макс.).';
+    }
+    if (
+      e1MinS == null ||
+      e1MaxS == null ||
+      Number.isNaN(e1MinS) ||
+      Number.isNaN(e1MaxS) ||
+      e1MinS < 1 ||
+      e1MaxS > 150 ||
+      e1MinS > e1MaxS
+    ) {
+      return 'Элемент 1: укажите корректную толщину стенки от 1 до 150 мм (мин. не превышает макс.).';
+    }
+    if (
+      e2MinD == null ||
+      e2MaxD == null ||
+      Number.isNaN(e2MinD) ||
+      Number.isNaN(e2MaxD) ||
+      e2MinD < 10 ||
+      e2MaxD > 2520 ||
+      e2MinD > e2MaxD
+    ) {
+      return 'Элемент 2: укажите корректный диаметр от 10 до 2520 мм (мин. не превышает макс.).';
+    }
+    if (
+      e2MinS == null ||
+      e2MaxS == null ||
+      Number.isNaN(e2MinS) ||
+      Number.isNaN(e2MaxS) ||
+      e2MinS < 1 ||
+      e2MaxS > 150 ||
+      e2MinS > e2MaxS
+    ) {
+      return 'Элемент 2: укажите корректную толщину стенки от 1 до 150 мм (мин. не превышает макс.).';
+    }
+  } else {
+    if (
+      Number.isNaN(draft.minDiameterMm) ||
+      Number.isNaN(draft.maxDiameterMm) ||
+      draft.minDiameterMm < 10 ||
+      draft.maxDiameterMm > 2520 ||
+      draft.minDiameterMm > draft.maxDiameterMm
+    ) {
+      return 'Минимальный диаметр должен быть от 10 мм и не превышать максимальный диаметр (до 2520 мм).';
+    }
+
+    if (
+      Number.isNaN(draft.minWallThicknessMm) ||
+      Number.isNaN(draft.maxWallThicknessMm) ||
+      draft.minWallThicknessMm < 1 ||
+      draft.maxWallThicknessMm > 150 ||
+      draft.minWallThicknessMm > draft.maxWallThicknessMm
+    ) {
+      return 'Минимальная толщина стенки должна быть от 1 мм и не превышать максимальную толщину (до 150 мм).';
+    }
   }
 
   if (
-    Number.isNaN(draft.minWallThicknessMm) ||
-    Number.isNaN(draft.maxWallThicknessMm) ||
-    draft.minWallThicknessMm < 1 ||
-    draft.maxWallThicknessMm > 150 ||
-    draft.minWallThicknessMm > draft.maxWallThicknessMm
+    draft.minElectrodeDiameterMm !== null &&
+    draft.minElectrodeDiameterMm !== undefined &&
+    (Number.isNaN(draft.minElectrodeDiameterMm) ||
+      draft.minElectrodeDiameterMm < 0.5 ||
+      draft.minElectrodeDiameterMm > 50)
   ) {
-    return 'Минимальная толщина стенки должна быть от 1 мм и не превышать максимальную толщину (до 150 мм).';
+    return 'Минимальный диаметр электродов должен быть в пределах 0.5…50 мм.';
+  }
+
+  if (
+    draft.maxElectrodeDiameterMm !== null &&
+    draft.maxElectrodeDiameterMm !== undefined &&
+    (Number.isNaN(draft.maxElectrodeDiameterMm) ||
+      draft.maxElectrodeDiameterMm < 0.5 ||
+      draft.maxElectrodeDiameterMm > 50)
+  ) {
+    return 'Максимальный диаметр электродов должен быть в пределах 0.5…50 мм.';
+  }
+
+  if (
+    draft.minElectrodeDiameterMm !== null &&
+    draft.minElectrodeDiameterMm !== undefined &&
+    draft.maxElectrodeDiameterMm !== null &&
+    draft.maxElectrodeDiameterMm !== undefined &&
+    draft.minElectrodeDiameterMm > draft.maxElectrodeDiameterMm
+  ) {
+    return `Минимальный диаметр электродов (${draft.minElectrodeDiameterMm} мм) не может превышать максимальный (${draft.maxElectrodeDiameterMm} мм).`;
   }
 
   if (
@@ -447,14 +635,22 @@ export function validateTechCardDraft(
   for (let i = 0; i < draft.preheatRules.length; i++) {
     const r = draft.preheatRules[i];
     if (
-      Number.isNaN(r.ambientMinC) ||
+      r.ambientMaxC === null ||
+      r.ambientMaxC === undefined ||
       Number.isNaN(r.ambientMaxC) ||
+      r.minPreheatTempC === null ||
+      r.minPreheatTempC === undefined ||
       Number.isNaN(r.minPreheatTempC)
     ) {
       return `Заполните числовые значения в строке режима подогрева №${i + 1}.`;
     }
-    if (r.ambientMinC > r.ambientMaxC) {
-      return `В строке режима подогрева №${i + 1} нижний предел температуры воздуха (${r.ambientMinC} °C) превышает верхний (${r.ambientMaxC} °C).`;
+    if (r.ambientMinC !== null && r.ambientMinC !== undefined) {
+      if (Number.isNaN(r.ambientMinC)) {
+        return `Укажите корректный нижний предел температуры воздуха в строке режима подогрева №${i + 1}.`;
+      }
+      if (r.ambientMinC > r.ambientMaxC) {
+        return `В строке режима подогрева №${i + 1} нижний предел температуры воздуха (${r.ambientMinC} °C) превышает верхний (${r.ambientMaxC} °C).`;
+      }
     }
     if (r.minPreheatTempC < 0 || r.minPreheatTempC > 600) {
       return `В строке режима подогрева №${i + 1} укажите температуру подогрева от 0 до 600 °C.`;
@@ -486,7 +682,7 @@ export function appendMaterialToRecommendedList(
   if (!trimmed) return cleanAdd;
 
   const existingParts = trimmed
-    .split(/\s*\/\s*|\s*;\s*/)
+    .split(/\s+\/\s+|\s*;\s*/)
     .map((p) => p.trim().toLowerCase())
     .filter(Boolean);
   if (
@@ -639,3 +835,96 @@ export function computeTechUsageCounts(
 
   return { techCardCounts, welderCounts, materialCounts };
 }
+
+const TC_MATERIAL_HISTORY_STORAGE_KEY = 'zaychick:tech_card_material_history';
+
+function extractMaterialTokens(raw?: string | null): string[] {
+  if (!raw || !raw.trim()) return [];
+  return raw
+    .split(/\s+\/\s+|\s*;\s*|\r?\n/)
+    .map((part) =>
+      part
+        .replace(/^(Корень|Заполнение|Облицовка)\s*:\s*/iu, '')
+        .trim()
+    )
+    .filter(Boolean);
+}
+
+export function loadSavedTechCardMaterialHistory(): string[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(TC_MATERIAL_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.map((x) => String(x).trim()).filter(Boolean)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTechCardMaterialHistory(
+  tc: Pick<
+    TechCardItem,
+    'recommendedMaterials' | 'rootPassMaterials' | 'fillPassMaterials' | 'capPassMaterials'
+  >
+): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  const fresh = [
+    ...extractMaterialTokens(tc.recommendedMaterials),
+    ...extractMaterialTokens(tc.rootPassMaterials),
+    ...extractMaterialTokens(tc.fillPassMaterials),
+    ...extractMaterialTokens(tc.capPassMaterials),
+  ];
+  if (fresh.length === 0) return;
+  const map = new Map<string, string>();
+  for (const token of [...loadSavedTechCardMaterialHistory(), ...fresh]) {
+    const key = token.toLowerCase();
+    if (!map.has(key)) map.set(key, token);
+  }
+  try {
+    window.localStorage.setItem(
+      TC_MATERIAL_HISTORY_STORAGE_KEY,
+      JSON.stringify(Array.from(map.values()).slice(0, 200))
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function collectEnteredWeldingMaterialSuggestions(
+  techCards: Array<
+    Pick<
+      TechCardItem,
+      'recommendedMaterials' | 'rootPassMaterials' | 'fillPassMaterials' | 'capPassMaterials'
+    >
+  >,
+  extraHistory: string[] = loadSavedTechCardMaterialHistory()
+): string[] {
+  const seen = new Map<string, string>();
+  const add = (token: string) => {
+    const clean = token.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.set(key, clean);
+    }
+  };
+
+  for (const tc of techCards) {
+    for (const token of extractMaterialTokens(tc.recommendedMaterials)) add(token);
+    for (const token of extractMaterialTokens(tc.rootPassMaterials)) add(token);
+    for (const token of extractMaterialTokens(tc.fillPassMaterials)) add(token);
+    for (const token of extractMaterialTokens(tc.capPassMaterials)) add(token);
+  }
+
+  for (const token of extraHistory) {
+    add(token);
+  }
+
+  return Array.from(seen.values()).sort((a, b) =>
+    a.localeCompare(b, 'ru', { sensitivity: 'base' })
+  );
+}
+

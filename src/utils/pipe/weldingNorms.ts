@@ -324,18 +324,41 @@ export function findMatchingTechCard(
     }
 
     if (wall1 > 0) {
-      const sMin = tc.minWallThicknessMm ?? 0;
-      const sMax = tc.maxWallThicknessMm ?? 999;
-      const snMax =
-        tc.maxJoinedWallThicknessMm !== null && tc.maxJoinedWallThicknessMm !== undefined
-          ? Math.max(sMax, tc.maxJoinedWallThicknessMm)
-          : sMax;
-      const minSide = Math.min(wall1, wall2);
-      const maxSide = Math.max(wall1, wall2);
-      if (minSide >= sMin && minSide <= sMax && maxSide >= sMin && maxSide <= snMax) {
-        score += 30;
-      } else if (wall1 >= sMin && wall1 <= sMax) {
-        score += 18;
+      const hasPerElemWalls =
+        tc.elem1MinWallThicknessMm != null ||
+        tc.elem1MaxWallThicknessMm != null ||
+        tc.elem2MinWallThicknessMm != null ||
+        tc.elem2MaxWallThicknessMm != null;
+      if (hasPerElemWalls) {
+        const e1Min = tc.elem1MinWallThicknessMm ?? tc.minWallThicknessMm ?? 0;
+        const e1Max = tc.elem1MaxWallThicknessMm ?? tc.maxWallThicknessMm ?? 999;
+        const e2Min = tc.elem2MinWallThicknessMm ?? tc.minWallThicknessMm ?? 0;
+        const e2Max =
+          tc.elem2MaxWallThicknessMm ??
+          tc.maxJoinedWallThicknessMm ??
+          tc.maxWallThicknessMm ??
+          999;
+        const fitsDirect = wall1 >= e1Min && wall1 <= e1Max && wall2 >= e2Min && wall2 <= e2Max;
+        const fitsSwapped = wall1 >= e2Min && wall1 <= e2Max && wall2 >= e1Min && wall2 <= e1Max;
+        if (fitsDirect || fitsSwapped) {
+          score += 30;
+        } else if ((wall1 >= e1Min && wall1 <= e1Max) || (wall1 >= e2Min && wall1 <= e2Max)) {
+          score += 18;
+        }
+      } else {
+        const sMin = tc.minWallThicknessMm ?? 0;
+        const sMax = tc.maxWallThicknessMm ?? 999;
+        const snMax =
+          tc.maxJoinedWallThicknessMm !== null && tc.maxJoinedWallThicknessMm !== undefined
+            ? Math.max(sMax, tc.maxJoinedWallThicknessMm)
+            : sMax;
+        const minSide = Math.min(wall1, wall2);
+        const maxSide = Math.max(wall1, wall2);
+        if (minSide >= sMin && minSide <= sMax && maxSide >= sMin && maxSide <= snMax) {
+          score += 30;
+        } else if (wall1 >= sMin && wall1 <= sMax) {
+          score += 18;
+        }
       }
     }
 

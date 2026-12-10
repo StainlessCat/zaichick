@@ -633,7 +633,7 @@ export interface WelderProfile {
  * Правило выбора минимальной температуры подогрева по ТК в зависимости от температуры воздуха
  */
 export interface PreheatRegimeRule {
-  ambientMinC: number; // Нижний предел T возд., °C
+  ambientMinC: number | null; // Нижний предел T возд., °C (null = ниже верхнего предела)
   ambientMaxC: number; // Верхний предел T возд., °C
   minPreheatTempC: number; // Мин. требуемая температура подогрева, °C (0 = не требуется)
   maxPreheatTempC?: number | null; // Макс. допустимая температура подогрева, °C (коридор подогрева)
@@ -725,10 +725,20 @@ export interface TechCardItem {
   minWallThicknessMm: number; // Мин. толщина стенки, мм
   maxWallThicknessMm: number; // Макс. толщина стенки, мм
   maxJoinedWallThicknessMm?: number | null; // Предельная номинальная толщина присоединяемой детали Sn макс, мм
+  elem1MinDiameterMm?: number | null; // Мин. диаметр Элемента 1, мм
+  elem1MaxDiameterMm?: number | null; // Макс. диаметр Элемента 1, мм
+  elem1MinWallThicknessMm?: number | null; // Мин. толщина стенки Элемента 1, мм
+  elem1MaxWallThicknessMm?: number | null; // Макс. толщина стенки Элемента 1, мм
+  elem2MinDiameterMm?: number | null; // Мин. диаметр Элемента 2, мм
+  elem2MaxDiameterMm?: number | null; // Макс. диаметр Элемента 2, мм
+  elem2MinWallThicknessMm?: number | null; // Мин. толщина стенки Элемента 2, мм
+  elem2MaxWallThicknessMm?: number | null; // Макс. толщина стенки Элемента 2, мм
   recommendedMaterials: string; // Применяемые сварочные материалы (сводно)
   rootPassMaterials?: string; // Сварочные материалы на корневой слой (опционально)
   fillPassMaterials?: string; // Сварочные материалы на заполняющие слои (опционально)
   capPassMaterials?: string; // Сварочные материалы на облицовочный слой (опционально)
+  minElectrodeDiameterMm?: number | null; // Мин. допустимый диаметр (толщина) электрода, мм
+  maxElectrodeDiameterMm?: number | null; // Макс. допустимый диаметр (толщина) электрода, мм
   minWeldersCount?: number | null; // Минимальное количество сварщиков на стык
   requiredOpoGroups?: NaksOpoGroupScope[]; // Требуемые пункты ОПО НАКС (напр. НГДО п. 3)
   requiredSupervisorLevel?: string; // Требуемый уровень специалистов сварочного производства

@@ -3,11 +3,13 @@ import {
   appendMaterialToRecommendedList,
   buildSummaryFromLayerMaterials,
   buildTechCardCopyDraft,
+  collectEnteredWeldingMaterialSuggestions,
   computeTechUsageCounts,
   createEmptyTechCardDraft,
   filterTechCardsByObject,
   formatPreheatConditionLabel,
   formatWeldingMaterialLabel,
+  getTechCardElementBounds,
   resolveTechCardForJoint,
   suggestUniqueTechCardNumber,
   validateTechCardDraft,
@@ -304,5 +306,130 @@ describe('weldingTechUtils', () => {
         electrodeLengthMm: 350,
       })
     ).toBe('УОНИ-13/55 · Ø3 мм · L=350 мм');
+  });
+
+  it('supports open lower ambient bound ("ниже -30") and signed negative preheat validation', () => {
+    expect(
+      formatPreheatConditionLabel({
+        ambientMinC: null,
+        ambientMaxC: -30,
+        minPreheatTempC: 150,
+      })
+    ).toBe('При T возд. ниже -30 °C: подогрев ≥ +150 °C');
+
+    // Open lower bound with valid ambientMaxC = -30 passes validation
+    expect(
+      validateTechCardDraft(
+        {
+          ...sampleTechCard,
+          preheatRules: [
+            {
+              ambientMinC: null,
+              ambientMaxC: -30,
+              minPreheatTempC: 150,
+              conditionLabel: '',
+            },
+          ],
+        },
+        [],
+        null
+      )
+    ).toBeNull();
+
+    // Negative signed interval -50 <= -30 is valid
+    expect(
+      validateTechCardDraft(
+        {
+          ...sampleTechCard,
+          preheatRules: [
+            {
+              ambientMinC: -50,
+              ambientMaxC: -30,
+              minPreheatTempC: 150,
+              conditionLabel: '',
+            },
+          ],
+        },
+        [],
+        null
+      )
+    ).toBeNull();
+
+    // Negative signed interval -20 > -30 is rejected
+    expect(
+      validateTechCardDraft(
+        {
+          ...sampleTechCard,
+          preheatRules: [
+            {
+              ambientMinC: -20,
+              ambientMaxC: -30,
+              minPreheatTempC: 150,
+              conditionLabel: '',
+            },
+          ],
+        },
+        [],
+        null
+      )
+    ).toContain('нижний предел');
+  });
+
+  it('validates Element 1 / Element 2 dimensions (including Угловое) and electrode diameter range', () => {
+    const angularOk: TechCardItem = {
+      ...sampleTechCard,
+      jointKind: 'Угловое',
+      elem1MinDiameterMm: 219,
+      elem1MaxDiameterMm: 325,
+      elem1MinWallThicknessMm: 8,
+      elem1MaxWallThicknessMm: 14,
+      elem2MinDiameterMm: 57,
+      elem2MaxDiameterMm: 108,
+      elem2MinWallThicknessMm: 4,
+      elem2MaxWallThicknessMm: 8,
+      minElectrodeDiameterMm: 2.0,
+      maxElectrodeDiameterMm: 4.0,
+    };
+    expect(validateTechCardDraft(angularOk, [], null)).toBeNull();
+    expect(getTechCardElementBounds(angularOk).elem2MaxWallThicknessMm).toBe(8);
+
+    // Invalid Element 2 wall thickness on Угловое
+    expect(
+      validateTechCardDraft(
+        { ...angularOk, elem2MinWallThicknessMm: 12, elem2MaxWallThicknessMm: 8 },
+        [],
+        null
+      )
+    ).toContain('Элемент 2');
+
+    // Invalid electrode diameter range (min > max)
+    expect(
+      validateTechCardDraft(
+        { ...angularOk, minElectrodeDiameterMm: 4.0, maxElectrodeDiameterMm: 2.5 },
+        [],
+        null
+      )
+    ).toContain('диаметр электродов');
+  });
+
+  it('collectEnteredWeldingMaterialSuggestions aggregates unique material names across cards and history', () => {
+    const suggestions = collectEnteredWeldingMaterialSuggestions(
+      [
+        {
+          recommendedMaterials: 'Св-08Г2С Ø2.0 / УОНИ-13/55 Ø3.0',
+          rootPassMaterials: 'LB-52U Ø2.6',
+          fillPassMaterials: 'ОК 53.70 Ø3.2; УОНИ-13/55 Ø3.0',
+          capPassMaterials: '',
+        },
+      ],
+      ['Fox EV 50 Ø3.2', 'lb-52u ø2.6']
+    );
+    expect(suggestions).toContain('Св-08Г2С Ø2.0');
+    expect(suggestions).toContain('УОНИ-13/55 Ø3.0');
+    expect(suggestions).toContain('LB-52U Ø2.6');
+    expect(suggestions).toContain('ОК 53.70 Ø3.2');
+    expect(suggestions).toContain('Fox EV 50 Ø3.2');
+    // Deduplicated case-insensitively
+    expect(suggestions.filter((s) => s.toLowerCase() === 'lb-52u ø2.6')).toHaveLength(1);
   });
 });
