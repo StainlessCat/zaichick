@@ -70,6 +70,7 @@ class FacilityOrganizationRequisites(BaseModel):
     representative_name: str = Field(default="", max_length=255)
     representative_order: str = Field(default="", max_length=255)
     sro_name: str = Field(default="", max_length=512)
+    sro_inn: str = Field(default="", max_length=32)
     sro_ogrn: str = Field(default="", max_length=32)
     sro_reg_number: str = Field(default="", max_length=128)
     bank_name: str = Field(default="", max_length=255)
@@ -152,6 +153,7 @@ class FacilityCreate(BaseModel):
     sub_object_name: str = Field(default="", max_length=512)
     organizations: FacilityOrganizationsMap = Field(default_factory=FacilityOrganizationsMap)
     region: str = Field(default="", max_length=255)
+    address: str = Field(default="", max_length=512)
     latitude: float | None = None
     longitude: float | None = None
     weather_station: str | None = None
@@ -171,6 +173,7 @@ class FacilityUpdate(BaseModel):
     sub_object_name: str | None = Field(default=None, max_length=512)
     organizations: FacilityOrganizationsMap | None = None
     region: str | None = None
+    address: str | None = Field(default=None, max_length=512)
     latitude: float | None = None
     longitude: float | None = None
     weather_station: str | None = None
@@ -192,6 +195,7 @@ class FacilityOut(BaseModel):
     sub_object_name: str = ""
     organizations: dict[str, Any] = Field(default_factory=dict)
     region: str
+    address: str = ""
     latitude: float | None = None
     longitude: float | None = None
     weather_station: str | None = None

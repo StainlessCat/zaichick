@@ -71,6 +71,7 @@ async def list_facilities(
                 Facility.object_full_name.ilike(pat),
                 Facility.sub_object_name.ilike(pat),
                 Facility.region.ilike(pat),
+                Facility.address.ilike(pat),
             )
         )
     all_rows = list((await session.execute(stmt.order_by(Facility.name.asc()))).scalars().all())
@@ -153,6 +154,7 @@ async def create_facility(
         sub_object_name=payload.sub_object_name.strip(),
         organizations=orgs_dump,
         region=payload.region.strip(),
+        address=payload.address.strip(),
         latitude=payload.latitude,
         longitude=payload.longitude,
         weather_station=payload.weather_station,
@@ -346,7 +348,7 @@ async def update_facility(
             detail="Редактирование наименований объекта и реквизитов организаций доступно исключительно суперадмину.",
         )
 
-    for str_field in ("name", "short_name", "full_name", "project_name", "object_full_name", "sub_object_name"):
+    for str_field in ("name", "short_name", "full_name", "project_name", "object_full_name", "sub_object_name", "address"):
         if str_field in patch_data and isinstance(patch_data[str_field], str):
             patch_data[str_field] = patch_data[str_field].strip()
 

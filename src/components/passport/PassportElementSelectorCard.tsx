@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Eye,
   RotateCcw,
+  Scissors,
   Search,
   X,
 } from 'lucide-react';
@@ -20,9 +21,15 @@ import {
   LRV_ELEMENT_TYPE_OPTIONS,
   mmToInchDiameter,
   normalizeDecimalInput,
+  parseDecimalNumber,
   resolveLrvConnectionType,
   resolveLrvItemCategory,
 } from '../../utils/weldingLogic';
+import {
+  computeBasePipeSpoolUsage,
+  getNextPipeSpoolNumber,
+  parseSpoolFactoryNumber,
+} from '../../utils/pipe/pipeSpool';
 import {
   applyTraceabilitySuggestionToElement,
   buildElementTraceabilitySuggestions,
@@ -69,6 +76,7 @@ function filterTraceabilityOptions(
         ? 'ЛРВ'
         : 'История',
     meta: s.meta,
+    danger: Boolean(s.isExhausted),
     data: s,
   }));
 }
@@ -309,6 +317,34 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
   const batchOptions = useMemo(
     () => filterTraceabilityOptions(traceability.batchNumber, batchNumber),
     [traceability.batchNumber, batchNumber]
+  );
+
+  const isPipeElement = selectedCategory === 'Труба';
+  const parsedPipeSpool = useMemo(
+    () => parseSpoolFactoryNumber(factoryNumber),
+    [factoryNumber]
+  );
+  const pipeSpoolUsage = useMemo(() => {
+    if (!isPipeElement || !parsedPipeSpool.baseFactoryNumber) return null;
+    return computeBasePipeSpoolUsage(
+      parsedPipeSpool.baseFactoryNumber,
+      form,
+      allJoints
+    );
+  }, [isPipeElement, parsedPipeSpool.baseFactoryNumber, form, allJoints]);
+
+  const pipeLenNum = parseDecimalNumber(lengthVal);
+  const minPipeLenM = diam > 0 ? 2 * (diam / 1000) : 0;
+  const isPipeTooLong =
+    isPipeElement && pipeLenNum !== undefined && pipeLenNum > 12;
+  const isPipeTooShort =
+    isPipeElement &&
+    pipeLenNum !== undefined &&
+    pipeLenNum > 0 &&
+    diam > 0 &&
+    pipeLenNum < minPipeLenM - 1e-6;
+  const isSpoolTotalExceeded = Boolean(
+    pipeSpoolUsage && pipeSpoolUsage.totalLengthM > 12 + 1e-6
   );
 
   const handleSelectTraceability = (
@@ -749,9 +785,34 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
       <div className="pt-2 border-t border-slate-200 space-y-2">
         <div className="grid grid-cols-12 gap-2">
           <div className="col-span-7">
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Заводской номер
-            </label>
+            <div className="flex items-center justify-between gap-1 mb-1">
+              <label className="block text-[11px] font-bold text-slate-700">
+                Заводской номер
+              </label>
+              {isPipeElement && !disabled && factoryNumber.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextSpool = getNextPipeSpoolNumber(
+                      factoryNumber,
+                      allJoints,
+                      form
+                    );
+                    if (!nextSpool) return;
+                    setForm((prev) =>
+                      isFirst
+                        ? { ...prev, elem1FactoryNumber: nextSpool }
+                        : { ...prev, elem2FactoryNumber: nextSpool }
+                    );
+                  }}
+                  title="Присвоить номер катушки (/1, /2…)"
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-sky-200 bg-sky-50 text-[10px] font-semibold text-[#1e3799] hover:bg-sky-100 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Scissors className="w-2.5 h-2.5" />
+                  <span>Катушка</span>
+                </button>
+              )}
+            </div>
             <SmartAutocompleteInput<TraceabilitySuggestion>
               value={factoryNumber}
               onChangeText={(nextText) =>
@@ -767,7 +828,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
               options={factoryOptions}
               placeholder={`Зав. № детали ${slot}`}
               ariaLabel={`Заводской номер Элемента ${slot}`}
-              emptyText="Нет сохранённых заводских номеров"
+              emptyText="Нет заводских номеров в актах ВК"
               clearTitle="Очистить заводской номер"
               dropdownClassName="w-72"
               clearable
@@ -795,8 +856,10 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
                 }
                 placeholder={isFirst ? 'Напр.: 11.8' : 'Напр.: 0.35'}
                 aria-label={`Длина Элемента ${slot}`}
-                className={`w-full pl-2.5 pr-6 py-1.5 bg-white border border-[#1e3799]/50 rounded text-xs font-mono tabular-nums font-semibold focus:outline-none focus:ring-1 focus:ring-[#1e3799] ${
-                  mismatchTextClass || 'text-slate-900'
+                className={`w-full pl-2.5 pr-6 py-1.5 bg-white border rounded text-xs font-mono tabular-nums font-semibold focus:outline-none focus:ring-1 focus:ring-[#1e3799] ${
+                  isPipeTooLong || isPipeTooShort || isSpoolTotalExceeded
+                    ? 'border-amber-500 text-amber-900'
+                    : `border-[#1e3799]/50 ${mismatchTextClass || 'text-slate-900'}`
                 }`}
               />
               {!disabled && lengthVal && (
@@ -819,6 +882,52 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
             </div>
           </div>
         </div>
+
+        {isPipeElement &&
+          (isPipeTooLong ||
+            isPipeTooShort ||
+            isSpoolTotalExceeded ||
+            (pipeSpoolUsage &&
+              (parsedPipeSpool.isSpool || pipeSpoolUsage.spoolCount > 0))) && (
+            <div className="space-y-1 text-[10px]">
+              {isPipeTooLong && (
+                <div className="flex items-center gap-1 text-amber-800 font-medium">
+                  <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" />
+                  <span>Длина трубы превышает 12 м</span>
+                </div>
+              )}
+              {isPipeTooShort && (
+                <div className="flex items-center gap-1 text-amber-800 font-medium">
+                  <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" />
+                  <span>
+                    Длина трубы меньше 2D ({minPipeLenM.toFixed(2)} м при Ø{diam} мм)
+                  </span>
+                </div>
+              )}
+              {pipeSpoolUsage &&
+                (parsedPipeSpool.isSpool ||
+                  pipeSpoolUsage.spoolCount > 0 ||
+                  isSpoolTotalExceeded) && (
+                  <div
+                    className={`flex items-center gap-1 font-mono tabular-nums ${
+                      isSpoolTotalExceeded
+                        ? 'text-red-700 font-semibold'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {isSpoolTotalExceeded && (
+                      <AlertTriangle className="w-3 h-3 shrink-0 text-red-600" />
+                    )}
+                    <span>
+                      Труба {pipeSpoolUsage.baseFactoryNumber}: сумма катушек{' '}
+                      {pipeSpoolUsage.totalLengthM.toFixed(2)} / 12 м
+                      {!isSpoolTotalExceeded &&
+                        ` · остаток ${pipeSpoolUsage.remainingLengthM.toFixed(2)} м`}
+                    </span>
+                  </div>
+                )}
+            </div>
+          )}
 
         {/* Прослеживаемость материалов: Сертификат, плавка, партия */}
         <div className="grid grid-cols-3 gap-2 pt-1 border-t border-dashed border-slate-200">

@@ -7,6 +7,7 @@ export interface SmartAutocompleteOption<T = unknown> {
   label: string;
   meta?: string;
   accentLabel?: string;
+  danger?: boolean;
   data?: T;
 }
 
@@ -277,17 +278,29 @@ export function SmartAutocompleteInput<T = unknown>({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline gap-1.5 min-w-0">
-                      <span className="font-mono tabular-nums text-[11px] font-semibold truncate">
+                      <span
+                        className={`font-mono tabular-nums text-[11px] font-semibold truncate ${
+                          opt.danger ? 'text-red-600' : ''
+                        }`}
+                      >
                         {opt.label}
                       </span>
                       {opt.accentLabel && (
-                        <span className="text-[10px] font-medium text-[#1e3799] shrink-0">
+                        <span
+                          className={`text-[10px] font-medium shrink-0 ${
+                            opt.danger ? 'text-red-600' : 'text-[#1e3799]'
+                          }`}
+                        >
                           {opt.accentLabel}
                         </span>
                       )}
                     </div>
                     {opt.meta && (
-                      <div className="text-[10px] text-slate-500 truncate mt-0.5">
+                      <div
+                        className={`text-[10px] truncate mt-0.5 ${
+                          opt.danger ? 'text-red-500' : 'text-slate-500'
+                        }`}
+                      >
                         {opt.meta}
                       </div>
                     )}

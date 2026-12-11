@@ -177,14 +177,11 @@ export const RegistryToolbar: React.FC<RegistryToolbarProps> = ({
             type="button"
             variant="secondary"
             onClick={onOpenSubmitLabRequestModal}
-            className={isIndustrial ? "border-slate-300 bg-white text-slate-800 hover:bg-slate-50 font-semibold" : "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100 font-semibold"}
+            className={`whitespace-nowrap shrink-0 ${isIndustrial ? "border-slate-300 bg-white text-slate-800 hover:bg-slate-50 font-semibold" : "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100 font-semibold"}`}
             title="Направить заявку в Лабораторию НК по стыкам с заполненной датой сварки и клеймом сварщика без замечаний"
           >
             <Radiation className={isIndustrial ? "w-3.5 h-3.5 text-[#1e3799]" : "w-3.5 h-3.5 text-amber-600"} />
-            <span>
-              Направить заявку в ЛНК
-              {selectedJointIds.length > 0 ? ` · ${selectedJointIds.length}` : ''}
-            </span>
+            <span>Направить заявку в ЛНК</span>
           </Button>
         )}
 

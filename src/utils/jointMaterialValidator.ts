@@ -2,6 +2,7 @@ import { WeldJoint, LRVItem } from '../types/welding';
 import { MaterialItemWithControl, MaterialBatchAct } from '../types/materialControl';
 import { normalizeDate, formatDateDisplay } from './materialControlLogic';
 import { ValidationIssue } from './dataIntegrityGuard';
+import { extractBasePipeFactoryNumber } from './pipe/pipeSpool';
 
 /**
  * Находит подходящую партию материала по коду ЛРВ, наименованию или серийному номеру
@@ -31,11 +32,15 @@ export function findMatchingBatchForElement(
     return { material };
   }
 
-  // 2. Если передан серийный номер, ищем конкретную партию
+  // 2. Если передан серийный номер (в т.ч. катушка вида 35-10168/1), ищем конкретную партию
   if (serialNumber) {
     const cleanSerial = serialNumber.trim().toLowerCase();
+    const baseSerial = extractBasePipeFactoryNumber(serialNumber).toLowerCase();
     const batchWithSerial = material.batches.find((b) =>
-      b.serialNumbers?.some((s) => s.toLowerCase() === cleanSerial)
+      b.serialNumbers?.some((s) => {
+        const sn = s.trim().toLowerCase();
+        return sn === cleanSerial || (baseSerial && sn === baseSerial);
+      })
     );
     if (batchWithSerial) {
       return { material, batch: batchWithSerial };

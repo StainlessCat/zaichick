@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Eye,
   Loader2,
@@ -18,6 +19,10 @@ import { formatApiErrorForUser } from '../../utils/apiErrorTranslator';
 import { findMatchingLibraryDocs } from '../../utils/incomingControlDocMatching';
 import { resolveEffectiveLrvFields } from '../../utils/materialControlLogic';
 import { DEFAULT_QUALITY_DOC_TITLES } from '../../utils/qualityDocTitleHistory';
+import {
+  parseSerialNumbersWithRanges,
+  validatePieceSerialNumbersSummary,
+} from './incomingControlHelpers';
 
 export interface CertificateDraft {
   key: string;
@@ -46,6 +51,7 @@ const INPUT_CLS =
 
 interface ActCertificatesSectionProps {
   certificates: CertificateDraft[];
+  actDate?: string;
   matchedLrv: LRVItem | null;
   facilityId: string;
   productName: string;
@@ -73,6 +79,7 @@ interface ActCertificatesSectionProps {
 
 export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
   certificates,
+  actDate,
   matchedLrv,
   facilityId,
   productName,
@@ -177,6 +184,18 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
           const unattachedScan =
             matchingScans.find((d) => !attachedDocIds.includes(d.id)) || null;
           const isUploadingThis = uploadingCertKey === cert.key;
+          const isCertDateAfterAct = Boolean(
+            cert.certificateDate && actDate && cert.certificateDate > actDate
+          );
+          const expandedSerials = parseSerialNumbersWithRanges(
+            cert.serialNumbersText
+          );
+          const certQtyNum = parseFloat(String(cert.quantity || '').replace(',', '.'));
+          const isPieceSerialMismatch =
+            cert.unit === 'шт' &&
+            Number.isFinite(certQtyNum) &&
+            certQtyNum > 0 &&
+            Math.abs(expandedSerials.length - certQtyNum) > 1e-6;
 
           return (
             <div
@@ -259,8 +278,18 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                     onChange={(e) =>
                       onChangeCertificate(cert.key, { certificateDate: e.target.value })
                     }
-                    className={`${INPUT_CLS} px-2 tabular-nums`}
+                    className={`${INPUT_CLS} px-2 tabular-nums ${
+                      isCertDateAfterAct
+                        ? 'border-rose-400 bg-rose-50/60 text-rose-900 focus:border-rose-500 focus:ring-rose-200'
+                        : ''
+                    }`}
                   />
+                  {isCertDateAfterAct && (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-rose-700">
+                      <AlertTriangle className="w-3 h-3 shrink-0 text-rose-600" />
+                      <span>Дата сертификата не может быть позже даты акта входного контроля</span>
+                    </p>
+                  )}
                 </div>
 
                 <div className="md:col-span-3">
@@ -465,6 +494,17 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                 <div className="md:col-span-6">
                   <div className={LABEL_ROW_CLS}>
                     <label className={LABEL_TEXT_CLS}>Заводские номера</label>
+                    {expandedSerials.length > 0 && (
+                      <span
+                        className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                          isPieceSerialMismatch
+                            ? 'text-amber-700 font-semibold'
+                            : 'text-slate-500'
+                        }`}
+                      >
+                        Распознано: {expandedSerials.length}
+                      </span>
+                    )}
                   </div>
                   <input
                     type="text"
@@ -472,9 +512,19 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                     onChange={(e) =>
                       onChangeCertificate(cert.key, { serialNumbersText: e.target.value })
                     }
-                    placeholder="Через запятую: 1024, 1025, 1026"
-                    className={`${INPUT_CLS} font-mono`}
+                    placeholder="Через запятую или диапазон: 101-105, 108"
+                    className={`${INPUT_CLS} font-mono ${
+                      isPieceSerialMismatch ? 'border-amber-400' : ''
+                    }`}
                   />
+                  {isPieceSerialMismatch && (
+                    <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-amber-800">
+                      <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" />
+                      <span>
+                        Указано {expandedSerials.length} зав. № при количестве {certQtyNum} шт.
+                      </span>
+                    </p>
+                  )}
                 </div>
 
                 <div className="md:col-span-3">
@@ -530,6 +580,21 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
           );
         })}
       </div>
+
+      {(() => {
+        const pieceSummary = validatePieceSerialNumbersSummary(certificates);
+        if (!pieceSummary.hasPieceItems || !pieceSummary.hasCountMismatch) {
+          return null;
+        }
+        return (
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+            <span>
+              Количество заводских номеров для штучных изделий ({pieceSummary.totalPieceSerials}) не соответствует общему количеству изделий в акте ({pieceSummary.totalPieceQty} шт.).
+            </span>
+          </div>
+        );
+      })()}
     </section>
   );
 };

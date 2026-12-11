@@ -40,6 +40,38 @@ export const FACILITY_ORG_ROLE_META: Record<
   },
 };
 
+/**
+ * Форматирует российский номер телефона в вид +7(XXX)XXX-XX-XX.
+ * Пример: 8129967889 -> +7(812)996-78-89
+ */
+export function formatRuPhoneNumber(raw: string): string {
+  const input = String(raw || '');
+  const digits = input.replace(/\D/g, '');
+  if (!digits) return '';
+
+  let localDigits = digits;
+  if (/^\s*\+7/.test(input)) {
+    localDigits = digits.slice(1);
+  } else if (digits.length >= 11 && (digits[0] === '7' || digits[0] === '8')) {
+    localDigits = digits.slice(1);
+  }
+  localDigits = localDigits.slice(0, 10);
+
+  if (!localDigits) return '';
+
+  let out = `+7(${localDigits.slice(0, 3)}`;
+  if (localDigits.length > 3) {
+    out += `)${localDigits.slice(3, 6)}`;
+  }
+  if (localDigits.length > 6) {
+    out += `-${localDigits.slice(6, 8)}`;
+  }
+  if (localDigits.length > 8) {
+    out += `-${localDigits.slice(8, 10)}`;
+  }
+  return out;
+}
+
 export function createEmptyOrgRequisites(): FacilityOrganizationRequisites {
   return {
     fullName: '',
@@ -58,6 +90,7 @@ export function createEmptyOrgRequisites(): FacilityOrganizationRequisites {
     representativeName: '',
     representativeOrder: '',
     sroName: '',
+    sroInn: '',
     sroOgrn: '',
     sroRegNumber: '',
     bankName: '',
@@ -89,7 +122,11 @@ export function normalizeOrgRequisites(
     ogrn: String(raw.ogrn || '').trim(),
     legalAddress: String(raw.legalAddress || '').trim(),
     actualAddress: String(raw.actualAddress || '').trim(),
-    phone: String(raw.phone || '').trim(),
+    phone: (() => {
+      const rawPhone = String(raw.phone || '').trim();
+      const digits = rawPhone.replace(/\D/g, '');
+      return digits.length >= 10 ? formatRuPhoneNumber(rawPhone) : rawPhone;
+    })(),
     email: String(raw.email || '').trim(),
     directorPosition: String(raw.directorPosition || '').trim(),
     directorName: String(raw.directorName || '').trim(),
@@ -98,6 +135,7 @@ export function normalizeOrgRequisites(
     representativeName: String(raw.representativeName || '').trim(),
     representativeOrder: String(raw.representativeOrder || '').trim(),
     sroName: String(raw.sroName || '').trim(),
+    sroInn: String(raw.sroInn || '').trim(),
     sroOgrn: String(raw.sroOgrn || '').trim(),
     sroRegNumber: String(raw.sroRegNumber || '').trim(),
     bankName: String(raw.bankName || '').trim(),
@@ -271,9 +309,14 @@ export function formatOrganizationRequisitesText(
         .join(' ')}${org.representativeOrder ? `, ${org.representativeOrder}` : ''}`
     );
   }
-  if (org.sroName || org.sroRegNumber) {
+  if (org.sroName || org.sroInn || org.sroOgrn || org.sroRegNumber) {
     lines.push(
-      `СРО: ${[org.sroName, org.sroOgrn ? `ОГРН ${org.sroOgrn}` : '', org.sroRegNumber]
+      `СРО: ${[
+        org.sroName,
+        org.sroInn ? `ИНН ${org.sroInn}` : '',
+        org.sroOgrn ? `ОГРН ${org.sroOgrn}` : '',
+        org.sroRegNumber,
+      ]
         .filter(Boolean)
         .join(', ')}`
     );

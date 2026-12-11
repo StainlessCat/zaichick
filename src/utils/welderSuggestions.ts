@@ -9,7 +9,6 @@ import {
 } from './weldingLogic';
 
 export interface WelderFieldSuggestions {
-  foremen: string[];
   qualificationGrades: string[];
   weldingExperiences: string[];
   attestationCenters: string[];
@@ -67,7 +66,6 @@ function toSortedArray(values: Set<string>): string[] {
 export function collectWelderFieldSuggestions(
   welders: WelderProfile[]
 ): WelderFieldSuggestions {
-  const foremen = new Set<string>();
   const qualificationGrades = new Set<string>(WELDER_QUALIFICATION_GRADES);
   const weldingExperiences = new Set<string>();
   const attestationCenters = new Set<string>();
@@ -75,7 +73,6 @@ export function collectWelderFieldSuggestions(
   const opoPoints = new Set<string>();
 
   for (const w of welders) {
-    addNonEmpty(foremen, w.crewForeman);
     addNonEmpty(qualificationGrades, w.qualificationGrade);
     addNonEmpty(weldingExperiences, w.weldingExperience);
     addNonEmpty(attestationAreas, w.attestationArea);
@@ -90,7 +87,6 @@ export function collectWelderFieldSuggestions(
   }
 
   return {
-    foremen: toSortedArray(foremen),
     qualificationGrades: toSortedArray(qualificationGrades),
     weldingExperiences: toSortedArray(weldingExperiences),
     attestationCenters: toSortedArray(attestationCenters),
@@ -134,6 +130,11 @@ export function applyWelderTemplate(
             ? [...col.electrodeCoatingTypes]
             : undefined,
           weldingPositions: col.weldingPositions ? [...col.weldingPositions] : undefined,
+          weldingPositionsByDetail: col.weldingPositionsByDetail
+            ? Object.fromEntries(
+                Object.entries(col.weldingPositionsByDetail).map(([k, v]) => [k, [...v]])
+              )
+            : undefined,
           jointRootTypes: col.jointRootTypes ? [...col.jointRootTypes] : undefined,
           rodAxisPositions: col.rodAxisPositions ? [...col.rodAxisPositions] : undefined,
           rebarJointTypes: col.rebarJointTypes ? [...col.rebarJointTypes] : undefined,
@@ -165,7 +166,6 @@ export function applyWelderTemplate(
 
   return {
     ...currentForm,
-    crewForeman: sourceWelder.crewForeman || currentForm.crewForeman,
     qualificationGrade:
       sourceWelder.qualificationGrade || currentForm.qualificationGrade,
     attestationArea:

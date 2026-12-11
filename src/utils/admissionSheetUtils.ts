@@ -254,52 +254,40 @@ export function syncLegacyAdmissionSheetFields(welder: WelderProfile): WelderPro
 }
 
 /**
- * Создаёт заготовку нового Допускного листа с предзаполнением данных из карточки сварщика и объекта.
+ * Создаёт чистую заготовку нового Допускного листа без предварительно заполненных полей и кнопок.
  */
 export function createEmptyAdmissionSheet(
-  welder?: WelderProfile,
-  defaultObjectName = ''
+  _welder?: WelderProfile,
+  _defaultObjectName = ''
 ): WelderAdmissionSheet {
-  const preferredCert =
-    (welder?.naksCerts || []).find((c) => c.isGazpromAttested) ||
-    (welder?.naksCerts || [])[0];
-
   return {
     id: `dl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     number: '',
-    date: new Date().toISOString().slice(0, 10),
-    objectName: defaultObjectName,
-    naksCertNumber: preferredCert?.certNumber || welder?.certNumber || '',
-    weldingType: preferredCert?.weldingType || welder?.allowedMethods?.[0] || 'РД',
-    ntdAndTechCards:
-      'СТО Газпром 15-1.1-002-2023 изм. 1; СТО Газпром 15-1.5-006-2023 изм. 1',
+    date: '',
+    objectName: '',
+    naksCertNumber: '',
+    weldingType: '' as import('../types/welding').WeldingType,
+    ntdAndTechCards: '',
     kssStamps: '',
     kssMaterialGrade: '',
-    kssDetailType: 'Т',
-    kssSeamType: 'СШ',
-    kssWeldLayers: 'К, Зп, О',
+    kssDetailType: '',
+    kssSeamType: '',
+    kssWeldLayers: '',
     kssDiameterMm: undefined,
     kssWallThicknessMm: undefined,
-    kssJointType: 'С; ос(бп)',
-    kssPosition: 'В1',
+    kssJointType: '',
+    kssPosition: '',
     kssEquipment: '',
     kssElectrodes: '',
     kssFillerWire: '',
     kssShieldingGas: '',
     kssNotes: '',
-    controlNtd: 'СТО Газпром 15-1.3-004-2023 изм. 1',
-    controlResults: [
-      {
-        kssStamp: 'ДС-1',
-        vikResult: 'удовлетворительно',
-        rkResult: 'удовлетворительно',
-        uzkResult: 'удовлетворительно',
-      },
-    ],
-    scopeWeldingType: preferredCert?.weldingType || welder?.allowedMethods?.[0] || 'РД',
-    scopeElementCombinations: ['Т+Т', 'Т+СДТ', 'СДТ+СДТ', 'Т+ЗРА'],
-    scopeSeamTypes: ['СШ'],
-    scopeWeldLayers: ['К', 'П', 'Зп', 'О'],
+    controlNtd: '',
+    controlResults: [],
+    scopeWeldingType: '' as import('../types/welding').WeldingType,
+    scopeElementCombinations: [],
+    scopeSeamTypes: [],
+    scopeWeldLayers: [],
     scopeSteelGroups: [],
     scopeMaterialsText: '',
     scopeElectrodeCoatings: [],
@@ -308,10 +296,10 @@ export function createEmptyAdmissionSheet(
     scopeMinDiameterMm: undefined,
     scopeMaxDiameterMm: undefined,
     scopePositions: [],
-    scopeJointRootTypes: ['ос (бп)', 'ос (сп)', 'дс (зк)'],
+    scopeJointRootTypes: [],
     scopeEquipmentText: '',
-    maxWallThicknessRatio: 2.0,
-    requireInnerRootBackweldDn1000: true,
+    maxWallThicknessRatio: undefined,
+    requireInnerRootBackweldDn1000: false,
     approverTitle: '',
     approverName: '',
     contractorRepTitle: '',

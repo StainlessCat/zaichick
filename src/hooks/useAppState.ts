@@ -5,6 +5,7 @@ import type {
   FacilityObject,
   LRVItem,
   ProjectLineItem,
+  ResponsibleForeman,
   TechCardItem,
   TestCircuit,
   UserAccount,
@@ -190,6 +191,7 @@ export function useAppState() {
   );
   const [weldingMaterials, setWeldingMaterials] =
     useState<WeldingMaterialCertificate[]>(INITIAL_WELDING_MATERIALS);
+  const [responsibleForemen, setResponsibleForemen] = useState<ResponsibleForeman[]>([]);
 
   // 1. Декомпозированный хук шаблонов колонок и их ширин
   const columnsLayout = useColumnsLayoutState();
@@ -339,6 +341,8 @@ export function useAppState() {
     setTechCards,
     weldingMaterials,
     setWeldingMaterials,
+    responsibleForemen,
+    setResponsibleForemen,
     facilityGeoOverrides: facilityWeather.facilityGeoOverrides,
     setFacilityGeoOverrides: facilityWeather.setFacilityGeoOverrides,
     locationModalFacilityName: facilityWeather.locationModalFacilityName,

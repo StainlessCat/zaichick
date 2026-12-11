@@ -7,6 +7,7 @@ import type {
 import {
   FACILITY_ORG_ROLE_META,
   formatOrganizationRequisitesText,
+  formatRuPhoneNumber,
 } from '../../utils/facilityPassport';
 
 export interface FacilityOrganizationCardProps {
@@ -193,12 +194,19 @@ export const FacilityOrganizationCard: React.FC<FacilityOrganizationCardProps> =
           <div>
             <label className={LABEL_CLS}>Телефон</label>
             <input
-              type="text"
+              type="tel"
+              inputMode="tel"
               readOnly={!canEdit}
               value={value.phone}
-              onChange={(e) => patchField('phone', e.target.value)}
-              placeholder="+7 (___) ___-__-__"
-              className={inputClass()}
+              onChange={(e) => patchField('phone', formatRuPhoneNumber(e.target.value))}
+              onBlur={(e) => {
+                const formatted = formatRuPhoneNumber(e.target.value);
+                if (formatted && formatted !== e.target.value) {
+                  patchField('phone', formatted);
+                }
+              }}
+              placeholder="+7(___)___-__-__"
+              className={inputClass('font-mono tabular-nums')}
             />
           </div>
           <div>
@@ -298,8 +306,8 @@ export const FacilityOrganizationCard: React.FC<FacilityOrganizationCardProps> =
         <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
           Сведения о СРО
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-          <div className="sm:col-span-6">
+        <div className="space-y-2.5">
+          <div>
             <label className={LABEL_CLS}>Наименование СРО</label>
             <input
               type="text"
@@ -310,27 +318,40 @@ export const FacilityOrganizationCard: React.FC<FacilityOrganizationCardProps> =
               className={inputClass()}
             />
           </div>
-          <div className="sm:col-span-3">
-            <label className={LABEL_CLS}>ОГРН СРО</label>
-            <input
-              type="text"
-              readOnly={!canEdit}
-              value={value.sroOgrn}
-              onChange={(e) => patchField('sroOgrn', e.target.value)}
-              placeholder="ОГРН СРО"
-              className={inputClass('font-mono tabular-nums')}
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label className={LABEL_CLS}>Номер выписки СРО</label>
-            <input
-              type="text"
-              readOnly={!canEdit}
-              value={value.sroRegNumber}
-              onChange={(e) => patchField('sroRegNumber', e.target.value)}
-              placeholder="№ выписки / дата"
-              className={inputClass('font-mono')}
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label className={LABEL_CLS}>ИНН СРО</label>
+              <input
+                type="text"
+                readOnly={!canEdit}
+                value={value.sroInn}
+                onChange={(e) => patchField('sroInn', e.target.value)}
+                placeholder="10 цифр"
+                className={inputClass('font-mono tabular-nums')}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>ОГРН СРО</label>
+              <input
+                type="text"
+                readOnly={!canEdit}
+                value={value.sroOgrn}
+                onChange={(e) => patchField('sroOgrn', e.target.value)}
+                placeholder="ОГРН СРО"
+                className={inputClass('font-mono tabular-nums')}
+              />
+            </div>
+            <div>
+              <label className={LABEL_CLS}>Номер выписки СРО</label>
+              <input
+                type="text"
+                readOnly={!canEdit}
+                value={value.sroRegNumber}
+                onChange={(e) => patchField('sroRegNumber', e.target.value)}
+                placeholder="№ выписки / дата"
+                className={inputClass('font-mono')}
+              />
+            </div>
           </div>
         </div>
       </div>

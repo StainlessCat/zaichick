@@ -9,6 +9,7 @@ import type {
   LrvUnit,
   NaksAttestationScopeColumn,
   ProjectLineItem,
+  ResponsibleForeman,
   TechCardItem,
   WelderAdmissionSheet,
   WelderDocumentMeta,
@@ -626,6 +627,20 @@ export function mapWelderDto(dto: Record<string, unknown>): WelderProfile {
               maxDiameterMm: num(col.max_diameter_mm, col.maxDiameterMm),
               isRebarDiameter: Boolean(col.is_rebar_diameter ?? col.isRebarDiameter),
               weldingPositions: arr(col.welding_positions, col.weldingPositions),
+              weldingPositionsByDetail: (() => {
+                const rawMap =
+                  col.welding_positions_by_detail ?? col.weldingPositionsByDetail;
+                if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) {
+                  return undefined;
+                }
+                const entries = Object.entries(rawMap as Record<string, unknown>)
+                  .map(([k, v]) => [
+                    String(k).trim(),
+                    Array.isArray(v) ? v.map(String).filter(Boolean) : [],
+                  ] as const)
+                  .filter(([k, v]) => Boolean(k) && v.length > 0);
+                return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+              })(),
               jointRootTypes: arr(col.joint_root_types, col.jointRootTypes),
               rodAxisPositions: arr(col.rod_axis_positions, col.rodAxisPositions),
               rebarJointTypes: arr(col.rebar_joint_types, col.rebarJointTypes),
@@ -795,6 +810,11 @@ export function mapWelderToPayload(
                 col.weldingPositions && col.weldingPositions.length > 0
                   ? col.weldingPositions
                   : null,
+              welding_positions_by_detail:
+                col.weldingPositionsByDetail &&
+                Object.keys(col.weldingPositionsByDetail).length > 0
+                  ? col.weldingPositionsByDetail
+                  : null,
               joint_root_types:
                 col.jointRootTypes && col.jointRootTypes.length > 0 ? col.jointRootTypes : null,
               rod_axis_positions:
@@ -931,8 +951,23 @@ export function mapTechCardDto(dto: Record<string, unknown>): TechCardItem {
         : null,
     recommendedMaterials: String(dto.recommended_materials || ''),
     rootPassMaterials: dto.root_pass_materials ? String(dto.root_pass_materials) : undefined,
+    rootPassElectrodeDiameterMm:
+      dto.root_pass_electrode_diameter_mm !== null &&
+      dto.root_pass_electrode_diameter_mm !== undefined
+        ? Number(dto.root_pass_electrode_diameter_mm)
+        : null,
     fillPassMaterials: dto.fill_pass_materials ? String(dto.fill_pass_materials) : undefined,
+    fillPassElectrodeDiameterMm:
+      dto.fill_pass_electrode_diameter_mm !== null &&
+      dto.fill_pass_electrode_diameter_mm !== undefined
+        ? Number(dto.fill_pass_electrode_diameter_mm)
+        : null,
     capPassMaterials: dto.cap_pass_materials ? String(dto.cap_pass_materials) : undefined,
+    capPassElectrodeDiameterMm:
+      dto.cap_pass_electrode_diameter_mm !== null &&
+      dto.cap_pass_electrode_diameter_mm !== undefined
+        ? Number(dto.cap_pass_electrode_diameter_mm)
+        : null,
     minElectrodeDiameterMm:
       dto.min_electrode_diameter_mm !== null && dto.min_electrode_diameter_mm !== undefined
         ? Number(dto.min_electrode_diameter_mm)
@@ -1045,6 +1080,7 @@ export function mapTechCardDto(dto: Record<string, unknown>): TechCardItem {
           const rec = s as Record<string, unknown>;
           return {
             role: String(rec.role || ''),
+            position: rec.position ? String(rec.position) : undefined,
             organization: String(rec.organization || ''),
             fullName: String(rec.full_name || ''),
             signedDate: rec.signed_date ? String(rec.signed_date) : undefined,
@@ -1111,8 +1147,11 @@ export function mapTechCardToPayload(
     elem2_max_wall_thickness_mm: asNullableFloat(tc.elem2MaxWallThicknessMm),
     recommended_materials: tc.recommendedMaterials || '',
     root_pass_materials: asNullableStr(tc.rootPassMaterials),
+    root_pass_electrode_diameter_mm: asNullableFloat(tc.rootPassElectrodeDiameterMm),
     fill_pass_materials: asNullableStr(tc.fillPassMaterials),
+    fill_pass_electrode_diameter_mm: asNullableFloat(tc.fillPassElectrodeDiameterMm),
     cap_pass_materials: asNullableStr(tc.capPassMaterials),
+    cap_pass_electrode_diameter_mm: asNullableFloat(tc.capPassElectrodeDiameterMm),
     min_electrode_diameter_mm: asNullableFloat(tc.minElectrodeDiameterMm),
     max_electrode_diameter_mm: asNullableFloat(tc.maxElectrodeDiameterMm),
     min_welders_count:
@@ -1186,6 +1225,7 @@ export function mapTechCardToPayload(
             .filter((s) => s.role && s.role.trim())
             .map((s) => ({
               role: s.role.trim(),
+              position: asNullableStr(s.position),
               organization: (s.organization || '').trim(),
               full_name: (s.fullName || '').trim(),
               signed_date: asNullableStr(s.signedDate),
@@ -1281,6 +1321,32 @@ export function mapInspectorDto(dto: Record<string, unknown>): InspectorProfile 
     fullName: String(dto.full_name || ''),
     certLevel: String(dto.cert_level || ''),
     labName: String(dto.lab_name || ''),
+  };
+}
+
+export function mapResponsibleForemanDto(dto: Record<string, unknown>): ResponsibleForeman {
+  return {
+    id: String(dto.id || ''),
+    version: Number(dto.version ?? 1),
+    fullName: String(dto.full_name || ''),
+    naksLevel: String(dto.naks_level || ''),
+    certNumber: String(dto.cert_number || ''),
+    certDate: dto.cert_date ? String(dto.cert_date) : '',
+    recordStatus: asRecordStatus(dto.record_status),
+    createdById: dto.created_by_id ? String(dto.created_by_id) : null,
+  };
+}
+
+export function mapResponsibleForemanToPayload(
+  f: ResponsibleForeman,
+  includeVersion = false
+): Record<string, unknown> {
+  return {
+    ...(includeVersion ? { version: f.version ?? 1 } : {}),
+    full_name: f.fullName.trim(),
+    naks_level: (f.naksLevel || '').trim(),
+    cert_number: (f.certNumber || '').trim(),
+    cert_date: asIsoDateOrNull(f.certDate),
   };
 }
 

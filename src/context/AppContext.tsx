@@ -6,6 +6,7 @@ import {
   LRVItem,
   NdtLabRequest,
   ProjectLineItem,
+  ResponsibleForeman,
   TechCardItem,
   TestCircuit,
   WelderProfile,
@@ -39,6 +40,8 @@ export interface AppContextValue {
   setTechCards: React.Dispatch<React.SetStateAction<TechCardItem[]>>;
   weldingMaterials: WeldingMaterialCertificate[];
   setWeldingMaterials: React.Dispatch<React.SetStateAction<WeldingMaterialCertificate[]>>;
+  responsibleForemen: ResponsibleForeman[];
+  setResponsibleForemen: React.Dispatch<React.SetStateAction<ResponsibleForeman[]>>;
   facilityGeoOverrides: Record<string, FacilityGeoOverride>;
   setFacilityGeoOverrides: React.Dispatch<React.SetStateAction<Record<string, FacilityGeoOverride>>>;
   auditLogs: AuditLogEntry[];
@@ -92,6 +95,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({
       valueProps.welders,
       valueProps.techCards,
       valueProps.weldingMaterials,
+      valueProps.responsibleForemen,
       valueProps.facilityGeoOverrides,
       valueProps.auditLogs,
       valueProps.labRequests,

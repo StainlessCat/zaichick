@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useContext, useMemo } from 'react';
 import {
   Flame,
   Lock,
@@ -38,6 +38,9 @@ import { classifyJointElements, findMatchingTechCard } from '../../utils/pipe/we
 import { WelderStampCombobox } from './WelderStampCombobox';
 import { PassportWelderAdmissionSummary } from './PassportWelderAdmissionSummary';
 import { PassportTechCardSummary } from './PassportTechCardSummary';
+import { SmartAutocompleteInput, type SmartAutocompleteOption } from './SmartAutocompleteInput';
+import { AppContext } from '../../context/AppContext';
+import type { ResponsibleForeman } from '../../types/welding';
 
 export const WELDING_TYPE_OPTIONS: WeldingType[] = [
   'РАД',
@@ -78,6 +81,50 @@ export interface PassportWeldingTabProps {
   handleWelder2Change: (newStamp: string) => void;
   handleBrigadeStampChange: (newStamp: string) => void;
 }
+
+const ResponsiblePersonField: React.FC<{
+  value: string;
+  onChange: (nextVal: string) => void;
+}> = ({ value, onChange }) => {
+  const appCtx = useContext(AppContext);
+  const foremen: ResponsibleForeman[] = appCtx?.responsibleForemen ?? [];
+
+  const options = useMemo<SmartAutocompleteOption[]>(() => {
+    const q = value.trim().toLowerCase();
+    return foremen
+      .filter((f) => {
+        if (!q) return true;
+        return (
+          f.fullName.toLowerCase().includes(q) ||
+          (f.naksLevel || '').toLowerCase().includes(q) ||
+          (f.certNumber || '').toLowerCase().includes(q)
+        );
+      })
+      .map((f) => ({
+        key: f.id,
+        value: f.fullName,
+        label: f.fullName,
+        accentLabel: f.naksLevel || undefined,
+        meta: f.certNumber
+          ? `Уд. № ${f.certNumber}${f.certDate ? ` от ${formatDateDDMMYY(f.certDate)}` : ''}`
+          : undefined,
+      }));
+  }, [foremen, value]);
+
+  return (
+    <SmartAutocompleteInput
+      value={value}
+      onChangeText={onChange}
+      onSelectOption={(opt) => onChange(opt.value)}
+      options={options}
+      placeholder="Выберите из реестра или введите ФИО"
+      ariaLabel="Ответственное лицо"
+      showChevron
+      emptyText="Нет записей в реестре ответственных лиц"
+      inputClassName="h-9 px-3 bg-white border border-slate-300 rounded-md text-xs font-medium"
+    />
+  );
+};
 
 export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
   form,
@@ -691,18 +738,21 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
 
           <div className="lg:col-span-3">
             <FormField label="Ответственное лицо">
-              <Input
-                type="text"
+              <ResponsiblePersonField
                 value={form.responsiblePerson}
-                onChange={(e) =>
+                onChange={(nextVal) =>
                   setForm((prev: WeldJoint) => ({
                     ...prev,
-                    responsiblePerson: e.target.value,
+                    responsiblePerson: nextVal,
                   }))
                 }
-                aria-label="Ответственное лицо"
-                className="w-full"
               />
+              {!form.responsiblePerson?.trim() && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 font-medium">
+                  <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" />
+                  <span>Не указано ответственное лицо</span>
+                </p>
+              )}
             </FormField>
           </div>
         </div>

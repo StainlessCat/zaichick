@@ -14,26 +14,34 @@ export interface TechCardLayerMaterialsSectionProps {
 }
 
 type LayerFieldKey = 'rootPassMaterials' | 'fillPassMaterials' | 'capPassMaterials';
+type LayerDiameterKey =
+  | 'rootPassElectrodeDiameterMm'
+  | 'fillPassElectrodeDiameterMm'
+  | 'capPassElectrodeDiameterMm';
 
 const LAYER_FIELDS: Array<{
   key: LayerFieldKey;
+  diameterKey: LayerDiameterKey;
   label: string;
   placeholder: string;
 }> = [
   {
     key: 'rootPassMaterials',
+    diameterKey: 'rootPassElectrodeDiameterMm',
     label: 'Корень шва',
-    placeholder: 'Напр.: Св-08Г2С Ø2.0 или LB-52U Ø2.6',
+    placeholder: 'Напр.: Св-08Г2С или LB-52U',
   },
   {
     key: 'fillPassMaterials',
+    diameterKey: 'fillPassElectrodeDiameterMm',
     label: 'Заполнение',
-    placeholder: 'Напр.: УОНИ-13/55 Ø3.0 или ОК 53.70 Ø3.2',
+    placeholder: 'Напр.: УОНИ-13/55 или ОК 53.70',
   },
   {
     key: 'capPassMaterials',
+    diameterKey: 'capPassElectrodeDiameterMm',
     label: 'Облицовка',
-    placeholder: 'Напр.: ОК 53.70 Ø4.0 или LB-52U Ø3.2',
+    placeholder: 'Напр.: ОК 53.70 или LB-52U',
   },
 ];
 
@@ -321,12 +329,12 @@ export const TechCardLayerMaterialsSection: React.FC<TechCardLayerMaterialsSecti
           </div>
 
           <div className="grid grid-cols-1 gap-2.5">
-            {LAYER_FIELDS.map(({ key, label, placeholder }) => (
+            {LAYER_FIELDS.map(({ key, diameterKey, label, placeholder }) => (
               <div key={key} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
-                <label className="sm:col-span-3 text-[11px] font-semibold text-slate-700">
+                <label className="sm:col-span-2 text-[11px] font-semibold text-slate-700">
                   {label}
                 </label>
-                <div className="sm:col-span-9 flex">
+                <div className="sm:col-span-7 flex">
                   <MaterialAutocompleteInput
                     value={tcForm[key] || ''}
                     onChange={(next) =>
@@ -340,6 +348,27 @@ export const TechCardLayerMaterialsSection: React.FC<TechCardLayerMaterialsSecti
                     ariaLabel={label}
                     className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono text-xs"
                   />
+                </div>
+                <div className="sm:col-span-3 flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={0.5}
+                    max={50}
+                    value={tcForm[diameterKey] ?? ''}
+                    placeholder="Ø, мм"
+                    aria-label={`Диаметр электрода: ${label}`}
+                    onChange={(e) =>
+                      setTcForm((prev) => ({
+                        ...prev,
+                        [diameterKey]: parseDecimalInput(e.target.value),
+                      }))
+                    }
+                    className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-md font-mono tabular-nums text-xs"
+                  />
+                  <span className="text-[11px] text-slate-500 font-mono shrink-0">
+                    мм
+                  </span>
                 </div>
               </div>
             ))}

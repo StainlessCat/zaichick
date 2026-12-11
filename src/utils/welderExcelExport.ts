@@ -11,7 +11,6 @@ import {
   formatDateDDMMYYYY,
   getCertScopeColumns,
   isRebarScopeColumn,
-  sanitizeSafeHttpUrl,
 } from './weldingLogic';
 import { buildXlsxBinary, XlsxSheetInput } from './xlsxBuilder';
 import { triggerBlobDownload } from './excel/commonExcel';
@@ -42,13 +41,12 @@ export const WELDERS_EXPORT_HEADERS = [
   'Действует до',
   'Отметка о работе',
   'Область аттестации',
-  'Мастер / прораб',
   'Удостоверений НАКС',
   'Допускных листов',
 ];
 
 export const WELDERS_COLUMN_WIDTHS = [
-  12, 10, 28, 18, 13, 12, 14, 18, 18, 10, 10, 10, 10, 20, 13, 13, 14, 34, 24, 12, 12,
+  12, 10, 28, 18, 13, 12, 14, 18, 18, 10, 10, 10, 10, 20, 13, 13, 14, 34, 12, 12,
 ];
 
 export const NAKS_CERTS_EXPORT_HEADERS = [
@@ -87,12 +85,11 @@ export const NAKS_CERTS_EXPORT_HEADERS = [
   'Аттестат соответствия №',
   'Аттестат соответствия до',
   'Аттестационный центр',
-  'Ссылка проверки НАКС',
 ];
 
 export const NAKS_CERTS_COLUMN_WIDTHS = [
   12, 26, 20, 12, 18, 13, 13, 14, 12, 24, 14, 12, 18, 10, 10, 10, 10, 12, 12, 22, 20, 18, 28,
-  14, 24, 12, 13, 18, 13, 14, 16, 22, 18, 14, 26, 28,
+  14, 24, 12, 13, 18, 13, 14, 16, 22, 18, 14, 26,
 ];
 
 export const ADMISSION_SHEETS_EXPORT_HEADERS = [
@@ -292,7 +289,6 @@ function buildNaksCertColumnExportRow(
     cert.attestationComplianceNumber || '',
     formatDateDDMMYYYY(cert.attestationComplianceExpiryDate) || '',
     cert.attestationCenter || '',
-    sanitizeSafeHttpUrl(cert.naksCheckUrl) || '',
   ];
 }
 
@@ -316,7 +312,6 @@ export function buildWeldersWorkbookSheets(welders: WelderProfile[]): XlsxSheetI
     formatDateDDMMYYYY(w.certExpiryDate) || '',
     formatDateDDMMYYYY(w.lastWorkConfirmationDate) || '',
     w.attestationArea || '',
-    w.crewForeman || '',
     (w.naksCerts || []).length,
     (w.admissionSheets || []).length,
   ]);
@@ -391,7 +386,6 @@ export function buildWeldersTemplateWorkbookXlsxBinary(): Uint8Array {
       steelGroups: ['М01', 'М07', 'М01+М07'],
       minDiameterMm: 28.5,
       minWallThicknessMm: 3.0,
-      crewForeman: 'Мастер СМР Петров П.П.',
       naksCerts: [
         {
           weldingType: 'РД',

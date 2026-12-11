@@ -65,36 +65,20 @@ export function isRebarScopeColumn(col?: NaksAttestationScopeColumn): boolean {
 }
 
 export function createPipeScopeColumn(
-  weldingType: WeldingType = 'РД'
+  weldingType?: WeldingType
 ): NaksAttestationScopeColumn {
   return {
-    label: 'Трубы и листы',
-    weldingType,
-    detailTypes: ['Л+Т', 'Т', 'Л'],
-    seamTypes: ['СШ', 'УШ'],
-    steelGroups: ['М01'],
-    electrodeCoatingTypes: weldingType === 'РД' || weldingType === 'РАД+РД' ? ['Б'] : undefined,
+    ...(weldingType ? { weldingType } : {}),
     isRebarDiameter: false,
-    weldingPositions: ['В1', 'Г', 'Н1', 'Н2', 'Н45', 'П1', 'П2'],
-    jointRootTypes: ['ос (бп)'],
   };
 }
 
 export function createRebarScopeColumn(
-  weldingType: WeldingType = 'РД'
+  weldingType?: WeldingType
 ): NaksAttestationScopeColumn {
   return {
-    label: 'Арматура и СК',
-    weldingType,
-    detailTypes: ['Л+С', 'С'],
-    seamTypes: ['СШ', 'УШ'],
-    steelGroups: ['М07', 'М01+М07'],
-    weldingMaterialsText: 'Сварочные материалы для групп 1(М01), (М07)',
+    ...(weldingType ? { weldingType } : {}),
     isRebarDiameter: true,
-    weldingPositions: ['В1', 'Г', 'Н1', 'Н2', 'П1', 'П2'],
-    jointRootTypes: ['ос', 'дс'],
-    rodAxisPositions: ['В', 'Г'],
-    rebarJointTypes: ['С21-Рн', 'С23-Рэ', 'Н1-Рш', 'К3-Рп', 'Т12-Рз'],
   };
 }
 
@@ -162,11 +146,31 @@ export function getCertScopeColumns(
       maxDiameterMm: cert.maxDiameterMm ?? singleBoundedScope?.maxDiameterMm,
       isRebarDiameter: rebar,
       weldingPositions: cert.weldingPositions ? [...cert.weldingPositions] : undefined,
+      weldingPositionsByDetail: undefined,
       jointRootTypes: cert.jointRootTypes ? [...cert.jointRootTypes] : undefined,
       rodAxisPositions: cert.rodAxisPositions ? [...cert.rodAxisPositions] : undefined,
       rebarJointTypes: cert.rebarJointTypes ? [...cert.rebarJointTypes] : undefined,
     },
   ];
+}
+
+function cleanPositionsByDetail(
+  raw: Record<string, string[]> | undefined,
+  allowedDetails: string[]
+): Record<string, string[]> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const allowedSet = allowedDetails.length > 0 ? new Set(allowedDetails) : null;
+  const cleaned: Record<string, string[]> = {};
+  for (const [detailKey, posList] of Object.entries(raw)) {
+    const cleanKey = String(detailKey || '').trim();
+    if (!cleanKey) continue;
+    if (allowedSet && !allowedSet.has(cleanKey)) continue;
+    const vals = uniqueNonEmpty(Array.isArray(posList) ? posList : []);
+    if (vals.length > 0) {
+      cleaned[cleanKey] = vals;
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
 }
 
 /**
@@ -181,7 +185,16 @@ export function syncCertFlatFieldsFromScopeColumns(
     const seams = uniqueNonEmpty(col.seamTypes || []);
     const steels = uniqueNonEmpty(col.steelGroups || []);
     const coatings = uniqueNonEmpty(col.electrodeCoatingTypes || []);
-    const positions = uniqueNonEmpty(col.weldingPositions || []);
+    const positionsByDetail = cleanPositionsByDetail(col.weldingPositionsByDetail, details);
+    const flatPositionsFromDetails = positionsByDetail
+      ? uniqueNonEmpty(Object.values(positionsByDetail).flat())
+      : [];
+    const positions =
+      flatPositionsFromDetails.length > 0
+        ? flatPositionsFromDetails
+        : col.weldingPositionsByDetail !== undefined && details.length > 0
+          ? []
+          : uniqueNonEmpty(col.weldingPositions || []);
     const roots = uniqueNonEmpty(col.jointRootTypes || []);
     const rodAxes = uniqueNonEmpty(col.rodAxisPositions || []);
     const rebarJoints = uniqueNonEmpty(col.rebarJointTypes || []);
@@ -205,6 +218,7 @@ export function syncCertFlatFieldsFromScopeColumns(
       maxDiameterMm: col.maxDiameterMm,
       isRebarDiameter: rebarFlag,
       weldingPositions: positions.length > 0 ? positions : undefined,
+      weldingPositionsByDetail: positionsByDetail,
       jointRootTypes: roots.length > 0 ? roots : undefined,
       rodAxisPositions: rodAxes.length > 0 ? rodAxes : undefined,
       rebarJointTypes: rebarJoints.length > 0 ? rebarJoints : undefined,
@@ -347,7 +361,12 @@ export function formatScopeColumnSummary(col: NaksAttestationScopeColumn): strin
   if (col.seamTypes && col.seamTypes.length > 0) {
     parts.push(col.seamTypes.join(', '));
   }
-  if (col.weldingPositions && col.weldingPositions.length > 0) {
+  const byDetailEntries = col.weldingPositionsByDetail
+    ? Object.entries(col.weldingPositionsByDetail).filter(([, pos]) => pos.length > 0)
+    : [];
+  if (byDetailEntries.length > 0) {
+    parts.push(byDetailEntries.map(([det, pos]) => `${det}: ${pos.join(', ')}`).join('; '));
+  } else if (col.weldingPositions && col.weldingPositions.length > 0) {
     parts.push(col.weldingPositions.join(', '));
   }
   if (col.electrodeCoatingTypes && col.electrodeCoatingTypes.length > 0) {

@@ -335,6 +335,7 @@ export interface FacilityOrganizationRequisites {
   representativeName: string;
   representativeOrder: string;
   sroName: string;
+  sroInn?: string;
   sroOgrn: string;
   sroRegNumber: string;
   bankName: string;
@@ -361,6 +362,7 @@ export interface FacilityObject {
   subObjectName?: string;
   organizations?: FacilityOrganizationsMap;
   region: string;
+  address?: string;
   weatherStation?: string;
   weatherStationId?: string;
   weatherStationDistanceKm?: number;
@@ -461,6 +463,7 @@ export interface NaksAttestationScopeColumn {
   maxDiameterMm?: number; // Диаметр деталей / стержней до, мм (undefined = «и выше»)
   isRebarDiameter?: boolean; // Признак диапазона диаметров стержней (для СК: С, Л+С, С+С)
   weldingPositions?: string[]; // Положения при сварке: В1, Г, Н1, Н2, Н45, П1, П2
+  weldingPositionsByDetail?: Record<string, string[]>; // Положения при сварке в разрезе каждого вида деталей (Т, Л, Л+Т...)
   jointRootTypes?: string[]; // Вид соединения: ос, дс, ос (бп), ос (сп), дс (бз), дс (зк)
   rodAxisPositions?: string[]; // Положение осей стержней (ГОСТ 14098): В, Г, Н
   rebarJointTypes?: string[]; // Типы сварных соединений арматуры: С21-Рн, С23-Рэ, Н1-Рш, К3-Рп, Т12-Рз
@@ -618,7 +621,7 @@ export interface WelderProfile {
   documents?: WelderDocumentMeta[]; // Прикреплённые сканы документов (НАКС, допускные листы, прочее)
   allowedMethods: WeldingType[];
   naksCerts?: WelderNaksCert[]; // Перечень удостоверений НАКС (поддерживается несколько корочек на один способ: ОПО, ПАО «Газпром» и др.)
-  crewForeman: string; // Ответственное лицо (мастер, прораб)
+  crewForeman?: string; // Устаревшее поле (не заполняется у сварщика; ответственное лицо назначается на стык)
   // Аттестационные параметры НАКС (для автоматической валидации параметров стыка)
   steelGroups?: string[]; // Группы свариваемых сталей (напр. ['М01', 'М03', 'М03+М01', 'М11'])
   minDiameterMm?: number; // Мин. аттестованный диаметр, мм
@@ -697,6 +700,7 @@ export interface TechCardInterruptionPolicy {
 
 export interface TechCardApprovalSignatory {
   role: string;
+  position?: string; // Должность подписанта (с автоподстановкой)
   organization?: string;
   fullName?: string;
   signedDate?: string;
@@ -735,8 +739,11 @@ export interface TechCardItem {
   elem2MaxWallThicknessMm?: number | null; // Макс. толщина стенки Элемента 2, мм
   recommendedMaterials: string; // Применяемые сварочные материалы (сводно)
   rootPassMaterials?: string; // Сварочные материалы на корневой слой (опционально)
+  rootPassElectrodeDiameterMm?: number | null; // Диаметр электрода для корневого слоя, мм
   fillPassMaterials?: string; // Сварочные материалы на заполняющие слои (опционально)
+  fillPassElectrodeDiameterMm?: number | null; // Диаметр электрода для заполняющих слоёв, мм
   capPassMaterials?: string; // Сварочные материалы на облицовочный слой (опционально)
+  capPassElectrodeDiameterMm?: number | null; // Диаметр электрода для облицовочного слоя, мм
   minElectrodeDiameterMm?: number | null; // Мин. допустимый диаметр (толщина) электрода, мм
   maxElectrodeDiameterMm?: number | null; // Макс. допустимый диаметр (толщина) электрода, мм
   minWeldersCount?: number | null; // Минимальное количество сварщиков на стык
@@ -1196,4 +1203,15 @@ export interface WeatherDailyItem {
   tMean?: number | null;
   source: string;
   updatedAt?: string;
+}
+
+export interface ResponsibleForeman {
+  id: string;
+  version?: number;
+  fullName: string;
+  naksLevel: string;
+  certNumber: string;
+  certDate?: string;
+  recordStatus?: RecordStatus;
+  createdById?: string | null;
 }

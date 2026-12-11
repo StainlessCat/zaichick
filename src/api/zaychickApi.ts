@@ -10,6 +10,7 @@ import type {
   NdtLabRequest,
   ProjectLineItem,
   RecordStatus,
+  ResponsibleForeman,
   SriStatus,
   TechCardDocumentMeta,
   TechCardDocumentType,
@@ -43,6 +44,8 @@ import {
   mapLrvToUpdatePayload,
   mapMaterialDto,
   mapMaterialToPayload,
+  mapResponsibleForemanDto,
+  mapResponsibleForemanToPayload,
   mapTechCardDocumentDto,
   mapTechCardDto,
   mapTechCardToPayload,
@@ -113,6 +116,7 @@ export const zaychickApi = {
     subObjectName?: string;
     organizations?: Partial<FacilityOrganizationsMap>;
     region?: string;
+    address?: string;
     latitude?: number;
     longitude?: number;
     weatherStation?: string;
@@ -133,6 +137,7 @@ export const zaychickApi = {
           ? { organizations: mapFacilityOrganizationsToApi(payload.organizations) }
           : {}),
         region: payload.region || '',
+        ...(payload.address !== undefined ? { address: payload.address } : {}),
         latitude: payload.latitude ?? null,
         longitude: payload.longitude ?? null,
         weather_station: payload.weatherStation ?? null,
@@ -156,6 +161,7 @@ export const zaychickApi = {
       subObjectName?: string;
       organizations?: Partial<FacilityOrganizationsMap>;
       region?: string;
+      address?: string;
       latitude?: number;
       longitude?: number;
       weatherStation?: string;
@@ -184,6 +190,7 @@ export const zaychickApi = {
       body.organizations = mapFacilityOrganizationsToApi(payload.organizations);
     }
     if (payload.region !== undefined) body.region = payload.region;
+    if (payload.address !== undefined) body.address = payload.address;
     if (payload.latitude !== undefined) body.latitude = payload.latitude;
     if (payload.longitude !== undefined) body.longitude = payload.longitude;
     if (payload.weatherStation !== undefined) body.weather_station = payload.weatherStation;
@@ -763,6 +770,30 @@ export const zaychickApi = {
   async listInspectors(): Promise<InspectorProfile[]> {
     const rows = await apiRequest<Record<string, unknown>[]>('/api/naks/inspectors');
     return rows.map(mapInspectorDto);
+  },
+
+  async listResponsibleForemen(): Promise<ResponsibleForeman[]> {
+    return fetchAllPaginated('/api/responsible-foremen', mapResponsibleForemanDto, 500);
+  },
+
+  async createResponsibleForeman(f: ResponsibleForeman): Promise<ResponsibleForeman> {
+    const dto = await apiRequest<Record<string, unknown>>('/api/responsible-foremen', {
+      method: 'POST',
+      body: JSON.stringify(mapResponsibleForemanToPayload(f, false)),
+    });
+    return mapResponsibleForemanDto(dto);
+  },
+
+  async updateResponsibleForeman(f: ResponsibleForeman): Promise<ResponsibleForeman> {
+    const dto = await apiRequest<Record<string, unknown>>(`/api/responsible-foremen/${f.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(mapResponsibleForemanToPayload(f, true)),
+    });
+    return mapResponsibleForemanDto(dto);
+  },
+
+  async deleteResponsibleForeman(foremanId: string): Promise<void> {
+    await apiRequest(`/api/responsible-foremen/${foremanId}`, { method: 'DELETE' });
   },
 
   // ---------------------------------------------------------------------------

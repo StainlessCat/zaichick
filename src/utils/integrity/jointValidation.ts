@@ -28,6 +28,10 @@ import {
   sanitizeCleanString,
   ValidationIssue,
 } from './jointSanitizer';
+import {
+  computeBasePipeSpoolUsage,
+  parseSpoolFactoryNumber,
+} from '../pipe/pipeSpool';
 
 export function getMaxWeldEndsForElement(elementName: string): number {
   const cat = detectLrvElementType(elementName);
@@ -751,14 +755,15 @@ export function validateWeldJointComprehensive(params: {
     }
   }
 
-  // 2.6 Проверка корректности длин для фасонных деталей (отводы, фланцы, тройники, заглушки)
-  for (const [elemIdx, name, lenNum] of [
-    [1, joint.elem1Name, len1Num] as const,
-    [2, joint.elem2Name, len2Num] as const,
+  // 2.6 Проверка корректности длин для фасонных деталей и труб (> 12 м, < 2D, сумма катушек <= 12 м)
+  for (const [elemIdx, name, lenNum, elemDiamMm, facNum] of [
+    [1, joint.elem1Name, len1Num, elem1Diam, joint.elem1FactoryNumber] as const,
+    [2, joint.elem2Name, len2Num, elem2Diam, joint.elem2FactoryNumber] as const,
   ]) {
-    if (!name || lenNum === undefined) continue;
+    if (!name) continue;
     const cat = detectLrvElementType(name);
     if (
+      lenNum !== undefined &&
       (cat === 'Отвод' ||
         cat === 'Фланец' ||
         cat === 'Заглушка' ||
@@ -775,6 +780,66 @@ export function validateWeldJointComprehensive(params: {
         message: `Для Элемента ${elemIdx} «${name}» указана длина ${lenNum} м (как для трубы). Проверьте, нет ли опечатки в строительной длине детали.`,
       });
     }
+
+    if (cat === 'Труба') {
+      if (lenNum !== undefined && lenNum > 0) {
+        if (lenNum > 12) {
+          issues.push({
+            id: `tech-pipe-length-max-${elemIdx}`,
+            category: 'tech',
+            severity: 'warning',
+            field: elemIdx === 1 ? 'elem1Length' : 'elem2Length',
+            title: `Превышена максимальная длина трубы (> 12 м)`,
+            message: `Для трубы Элемента ${elemIdx} «${name}» указана длина ${lenNum} м, что превышает допустимую длину 12 м.`,
+          });
+        }
+        if (elemDiamMm > 0) {
+          const minPipeLenM = 2 * (elemDiamMm / 1000);
+          if (lenNum < minPipeLenM - 1e-6) {
+            issues.push({
+              id: `tech-pipe-length-min-${elemIdx}`,
+              category: 'tech',
+              severity: 'warning',
+              field: elemIdx === 1 ? 'elem1Length' : 'elem2Length',
+              title: `Длина трубы меньше двух диаметров (< 2D)`,
+              message: `Длина трубы Элемента ${elemIdx} (${lenNum} м) меньше минимально допустимых двух диаметров (${minPipeLenM.toFixed(2)} м при Ø${elemDiamMm} мм).`,
+            });
+          }
+        }
+      }
+
+      const cleanFac = sanitizeCleanString(facNum);
+      if (cleanFac && cleanFac !== '—' && cleanFac.toLowerCase() !== 'б/н') {
+        const parsedSpool = parseSpoolFactoryNumber(cleanFac);
+        const usage = computeBasePipeSpoolUsage(
+          parsedSpool.baseFactoryNumber,
+          joint,
+          allJoints
+        );
+        if (usage.totalLengthM > 12 + 1e-6) {
+          issues.push({
+            id: `tech-pipe-spool-length-${elemIdx}`,
+            category: 'tech',
+            severity: 'warning',
+            field: elemIdx === 1 ? 'elem1Length' : 'elem2Length',
+            title: `Превышена общая длина катушек по трубе № ${parsedSpool.baseFactoryNumber}`,
+            message: `Суммарная длина катушек по базовому заводскому номеру трубы «${parsedSpool.baseFactoryNumber}» составляет ${usage.totalLengthM.toFixed(2)} м, что превышает 12 м.`,
+          });
+        }
+      }
+    }
+  }
+
+  // 2.7 Предупреждение о незаполненном поле ответственного лица
+  if (!sanitizeCleanString(joint.responsiblePerson)) {
+    issues.push({
+      id: 'tech-responsible-person-empty',
+      category: 'tech',
+      severity: 'warning',
+      field: 'responsiblePerson',
+      title: 'Не указано ответственное лицо',
+      message: 'В паспорте стыка не назначен ответственный мастер или прораб.',
+    });
   }
 
   // =========================================================================

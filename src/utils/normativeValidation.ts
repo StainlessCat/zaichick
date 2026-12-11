@@ -680,7 +680,7 @@ export function resolveWeldersSelection(
         welderStamp: `${brigadeProfile.stamp} (${memberProfiles.map((m) => m.stamp).join(', ')})`,
         welderFullName: memberProfiles.map((m) => m.fullName).join(', '),
         welderCertNumber: certs.join(', '),
-        responsiblePerson: brigadeProfile.crewForeman || memberProfiles[0].crewForeman,
+        responsiblePerson: '',
       };
     }
 
@@ -688,7 +688,7 @@ export function resolveWeldersSelection(
       welderStamp: brigadeProfile.stamp,
       welderFullName: brigadeProfile.fullName,
       welderCertNumber: getWelderCertForMethod(brigadeProfile, weldingType, context).certNumber,
-      responsiblePerson: brigadeProfile.crewForeman,
+      responsiblePerson: '',
     };
   }
 
@@ -706,7 +706,6 @@ export function resolveWeldersSelection(
     welderStamp: stampDisplay,
     welderFullName: matchedProfiles.map((m) => m.fullName).join(', '),
     welderCertNumber: certs.join(', '),
-    responsiblePerson:
-      matchedProfiles[0]?.crewForeman || brigadeProfile?.crewForeman || '',
+    responsiblePerson: '',
   };
 }

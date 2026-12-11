@@ -10,7 +10,16 @@ import {
   parseWeldersImportRows,
   parseWeldersImportWorkbook,
 } from './welderImportExport';
-import { syncCertFlatFieldsFromScopeColumns } from './naksScopeColumns';
+import {
+  createPipeScopeColumn,
+  syncCertFlatFieldsFromScopeColumns,
+} from './naksScopeColumns';
+import {
+  NAKS_OPO_GROUPS_CATALOG,
+  parseWeldingExperienceYears,
+  validateWeldingExperienceInput,
+} from './naksScopeUtils';
+import { createEmptyAdmissionSheet } from './admissionSheetUtils';
 import {
   applyAdmissionSheetTemplate,
   applyWelderTemplate,
@@ -208,9 +217,9 @@ describe('welderImportExport', () => {
 });
 
 describe('welderSuggestions', () => {
-  it('collects previously entered welder and admission sheet field suggestions', () => {
+  it('collects previously entered welder and admission sheet field suggestions without crewForeman', () => {
     const welderSug = collectWelderFieldSuggestions([SAMPLE_WELDER]);
-    expect(welderSug.foremen).toContain('Мастер СМР Петров П.П.');
+    expect('foremen' in welderSug).toBe(false);
     expect(welderSug.attestationCenters).toContain('ООО «АЦ-ТОР», ТОР-5АЦ');
     expect(welderSug.opoPointsSuggestions).toContain('3, 4');
 
@@ -221,7 +230,7 @@ describe('welderSuggestions', () => {
     expect(sheetSug.previousSheets).toHaveLength(1);
   });
 
-  it('copies welder and admission sheet templates without overwriting personal identifiers', () => {
+  it('copies welder and admission sheet templates without overwriting personal identifiers or copying crewForeman', () => {
     const emptyWelder: WelderProfile = {
       id: 'w-new',
       stamp: 'Б205',
@@ -237,7 +246,7 @@ describe('welderSuggestions', () => {
     const templatedWelder = applyWelderTemplate(emptyWelder, SAMPLE_WELDER);
     expect(templatedWelder.stamp).toBe('Б205');
     expect(templatedWelder.fullName).toBe('Сидоров С.С.');
-    expect(templatedWelder.crewForeman).toBe('Мастер СМР Петров П.П.');
+    expect(templatedWelder.crewForeman).toBe('');
     expect(templatedWelder.naksCerts).toHaveLength(1);
     expect(templatedWelder.naksCerts?.[0].certNumber).toBe('');
     expect(templatedWelder.naksCerts?.[0].attestationCenter).toBe('ООО «АЦ-ТОР», ТОР-5АЦ');
@@ -379,7 +388,7 @@ describe('admissionSheetExcel', () => {
     expect(imported.naksCerts?.[0].scopeColumns?.[1].isRebarDiameter).toBe(true);
     expect(imported.naksCerts?.[0].scopeColumns?.[1].rebarJointTypes).toEqual(['С21-Рн', 'С23-Рэ']);
     expect(imported.naksCerts?.[0].protocolKind).toBe('Периодическая');
-    expect(imported.naksCerts?.[0].naksCheckUrl).toBe('https://naks.ru/check/');
+    expect(imported.naksCerts?.[0].naksCheckUrl).toBeUndefined();
 
     expect(imported.admissionSheets).toHaveLength(1);
     const dl = imported.admissionSheets![0];
@@ -420,5 +429,49 @@ describe('admissionSheetExcel', () => {
     expect(decoded).toContain('xl/worksheets/sheet3.xml');
     expect(decoded).toContain('ТОР-5АЦ-I-12642');
     expect(decoded).toContain('Арматура и СК');
+  });
+
+  it('provides NAKS OPO catalog descriptions, numeric experience validation, per-detail positions, and blank drafts', () => {
+    const ngdoGroup = NAKS_OPO_GROUPS_CATALOG.find((g) => g.code === 'НГДО');
+    const skGroup = NAKS_OPO_GROUPS_CATALOG.find((g) => g.code === 'СК');
+    expect(ngdoGroup?.points.length).toBeGreaterThanOrEqual(5);
+    expect(skGroup?.points.some((p) => p.description.length > 5)).toBe(true);
+
+    expect(parseWeldingExperienceYears('8 лет')).toBe('8');
+    expect(parseWeldingExperienceYears('18 месяцев')).toBe('1.5');
+    expect(validateWeldingExperienceInput('12')).toBeNull();
+    expect(validateWeldingExperienceInput('много лет')).not.toBeNull();
+    expect(validateWeldingExperienceInput('95')).not.toBeNull();
+
+    const emptyCol = createPipeScopeColumn();
+    expect(emptyCol.weldingType).toBeUndefined();
+    expect(emptyCol.detailTypes).toBeUndefined();
+    expect(emptyCol.weldingPositions).toBeUndefined();
+
+    const syncedCert = syncCertFlatFieldsFromScopeColumns(
+      {
+        weldingType: 'РД',
+        certNumber: 'ТОР-1',
+      },
+      [
+        {
+          ...createPipeScopeColumn('РД'),
+          detailTypes: ['Л', 'Л+Т', 'Т'],
+          weldingPositionsByDetail: {
+            Л: ['Н1', 'Г'],
+            'Л+Т': ['Н2'],
+            Т: ['В1', 'Н45'],
+          },
+        },
+      ]
+    );
+    expect(syncedCert.weldingPositions).toEqual(['Н1', 'Г', 'Н2', 'В1', 'Н45']);
+    expect(syncedCert.scopeColumns?.[0].weldingPositionsByDetail?.Т).toEqual(['В1', 'Н45']);
+
+    const emptySheet = createEmptyAdmissionSheet();
+    expect(emptySheet.weldingType).toBe('');
+    expect(emptySheet.date).toBe('');
+    expect(emptySheet.maxWallThicknessRatio).toBeUndefined();
+    expect(emptySheet.requireInnerRootBackweldDn1000).toBe(false);
   });
 });

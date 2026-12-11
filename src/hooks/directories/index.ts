@@ -3,6 +3,7 @@ export * from './useFacilityPassportActions';
 export * from './useLineListActions';
 export * from './useWeldersActions';
 export * from './useTechCardsActions';
+export * from './useForemenActions';
 export * from './useMaterialsActions';
 export * from './useLrvActions';
 export * from './useSystemDirectoryActions';

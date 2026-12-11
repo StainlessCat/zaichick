@@ -106,10 +106,18 @@ export function getTechCardElementBounds(tc: TechCardItem): TechCardElementBound
 
 export function syncTechCardSummaryBoundsFromElements(tc: TechCardItem): TechCardItem {
   const b = getTechCardElementBounds(tc);
-  const minD = Math.min(b.elem1MinDiameterMm, b.elem2MinDiameterMm);
-  const maxD = Math.max(b.elem1MaxDiameterMm, b.elem2MaxDiameterMm);
-  const minS = Math.min(b.elem1MinWallThicknessMm, b.elem2MinWallThicknessMm);
-  const maxS = Math.max(b.elem1MaxWallThicknessMm, b.elem2MaxWallThicknessMm);
+  const e1MinD = b.elem1MinDiameterMm ?? 0;
+  const e1MaxD = b.elem1MaxDiameterMm ?? 0;
+  const e1MinS = b.elem1MinWallThicknessMm ?? 0;
+  const e1MaxS = b.elem1MaxWallThicknessMm ?? 0;
+  const e2MinD = b.elem2MinDiameterMm ?? e1MinD;
+  const e2MaxD = b.elem2MaxDiameterMm ?? e1MaxD;
+  const e2MinS = b.elem2MinWallThicknessMm ?? e1MinS;
+  const e2MaxS = b.elem2MaxWallThicknessMm ?? e1MaxS;
+  const minD = Math.min(e1MinD, e2MinD);
+  const maxD = Math.max(e1MaxD, e2MaxD);
+  const minS = Math.min(e1MinS, e2MinS);
+  const maxS = Math.max(e1MaxS, e2MaxS);
   return {
     ...tc,
     elem1MinDiameterMm: b.elem1MinDiameterMm,
@@ -125,9 +133,7 @@ export function syncTechCardSummaryBoundsFromElements(tc: TechCardItem): TechCar
     minWallThicknessMm: minS,
     maxWallThicknessMm: maxS,
     maxJoinedWallThicknessMm:
-      b.elem2MaxWallThicknessMm !== b.elem1MaxWallThicknessMm
-        ? Math.max(b.elem1MaxWallThicknessMm, b.elem2MaxWallThicknessMm)
-        : tc.maxJoinedWallThicknessMm ?? null,
+      e2MaxS !== e1MaxS ? Math.max(e1MaxS, e2MaxS) : tc.maxJoinedWallThicknessMm ?? null,
   };
 }
 
@@ -255,59 +261,46 @@ export function createEmptyTechCardDraft(objectScope?: TechCardObjectScope): Tec
     objectName: cleanObjectName,
     number: '',
     title: '',
-    weldingType: 'РАД+РД',
-    jointKind: 'Стыковое',
-    elementCombination: 'Труба+Труба',
-    elementCombinations: ['Труба+Труба'],
-    ntd: 'СТО Газпром 15-1.1-002-2023',
+    weldingType: '' as import('../types/welding').WeldingType,
+    jointKind: '' as import('../types/welding').JointKind,
+    elementCombination: '' as import('../types/welding').ElementCombination,
+    elementCombinations: [],
+    ntd: '',
     steelGroup: '',
     steelStrengthClass: '',
     maxCarbonEquivalent: null,
-    minDiameterMm: 57,
-    maxDiameterMm: 325,
-    minWallThicknessMm: 4,
-    maxWallThicknessMm: 16,
+    minDiameterMm: undefined as unknown as number,
+    maxDiameterMm: undefined as unknown as number,
+    minWallThicknessMm: undefined as unknown as number,
+    maxWallThicknessMm: undefined as unknown as number,
     maxJoinedWallThicknessMm: null,
-    elem1MinDiameterMm: 57,
-    elem1MaxDiameterMm: 325,
-    elem1MinWallThicknessMm: 4,
-    elem1MaxWallThicknessMm: 16,
-    elem2MinDiameterMm: 57,
-    elem2MaxDiameterMm: 325,
-    elem2MinWallThicknessMm: 4,
-    elem2MaxWallThicknessMm: 16,
+    elem1MinDiameterMm: null,
+    elem1MaxDiameterMm: null,
+    elem1MinWallThicknessMm: null,
+    elem1MaxWallThicknessMm: null,
+    elem2MinDiameterMm: null,
+    elem2MaxDiameterMm: null,
+    elem2MinWallThicknessMm: null,
+    elem2MaxWallThicknessMm: null,
     recommendedMaterials: '',
     rootPassMaterials: '',
+    rootPassElectrodeDiameterMm: null,
     fillPassMaterials: '',
+    fillPassElectrodeDiameterMm: null,
     capPassMaterials: '',
+    capPassElectrodeDiameterMm: null,
     minElectrodeDiameterMm: null,
     maxElectrodeDiameterMm: null,
     minWeldersCount: null,
     requiredOpoGroups: [],
     requiredSupervisorLevel: '',
-    preheatRules: DEFAULT_PREHEAT_RULES.map((r) => ({ ...r })),
-    thermalWeatherRegime: {
-      interpassMinTempC: null,
-      interpassMaxTempC: null,
-      windShelterThresholdMs: 10,
-      shelterOnPrecipitation: true,
-      extremeColdThresholdC: -30,
-      extremeColdNotes: '',
-      insulationBeltRequired: false,
-      insulationCoolToAmbientDeltaC: 10,
-    },
-    interruptionPolicy: {
-      mode: 'allowed_with_conditions',
-      minFillFraction: '2/3 S',
-      maxPauseHours: 24,
-      requireReheatBeforeResume: true,
-      requireInsulationDuringPause: true,
-      notes: '',
-    },
+    preheatRules: [],
+    thermalWeatherRegime: undefined,
+    interruptionPolicy: undefined,
     documentCode: '',
     revision: '',
     isSpecialProcess: false,
-    approvalStatus: 'Черновик',
+    approvalStatus: '' as import('../types/welding').TechCardApprovalStatus,
     approvedDate: '',
     approvalSignatories: [],
     documents: [],
@@ -404,8 +397,11 @@ export function buildTechCardCopyDraft(
       16,
     recommendedMaterials: source.recommendedMaterials || '',
     rootPassMaterials: source.rootPassMaterials || '',
+    rootPassElectrodeDiameterMm: source.rootPassElectrodeDiameterMm ?? null,
     fillPassMaterials: source.fillPassMaterials || '',
+    fillPassElectrodeDiameterMm: source.fillPassElectrodeDiameterMm ?? null,
     capPassMaterials: source.capPassMaterials || '',
+    capPassElectrodeDiameterMm: source.capPassElectrodeDiameterMm ?? null,
     minElectrodeDiameterMm: source.minElectrodeDiameterMm ?? null,
     maxElectrodeDiameterMm: source.maxElectrodeDiameterMm ?? null,
     minWeldersCount: source.minWeldersCount ?? null,
@@ -416,10 +412,7 @@ export function buildTechCardCopyDraft(
         }))
       : [],
     requiredSupervisorLevel: source.requiredSupervisorLevel || '',
-    preheatRules: (source.preheatRules && source.preheatRules.length > 0
-      ? source.preheatRules
-      : DEFAULT_PREHEAT_RULES
-    ).map((r) => ({ ...r })),
+    preheatRules: (source.preheatRules || []).map((r) => ({ ...r })),
     thermalWeatherRegime: source.thermalWeatherRegime
       ? { ...source.thermalWeatherRegime }
       : undefined,
@@ -429,7 +422,7 @@ export function buildTechCardCopyDraft(
     documentCode: source.documentCode || '',
     revision: source.revision || '',
     isSpecialProcess: Boolean(source.isSpecialProcess),
-    approvalStatus: 'Черновик',
+    approvalStatus: source.approvalStatus || 'Черновик',
     approvedDate: '',
     approvalSignatories: Array.isArray(source.approvalSignatories)
       ? source.approvalSignatories.map((s) => ({ ...s, signedDate: '' }))
@@ -464,11 +457,23 @@ export function validateTechCardDraft(
     return 'Укажите наименование технологической карты.';
   }
 
+  if (!String(draft.weldingType || '').trim()) {
+    return 'Выберите способ сварки.';
+  }
+
+  if (!String(draft.jointKind || '').trim()) {
+    return 'Выберите тип соединения.';
+  }
+
   if (!draft.ntd.trim()) {
     return 'Укажите нормативный документ (НТД / регламент).';
   }
 
-  const combs = getTechCardElementCombinations(draft);
+  const combs = Array.isArray(draft.elementCombinations)
+    ? draft.elementCombinations.filter(Boolean)
+    : draft.elementCombination
+      ? [draft.elementCombination]
+      : [];
   if (combs.length === 0) {
     return 'Выберите хотя бы одно сочетание свариваемых элементов.';
   }
@@ -589,6 +594,21 @@ export function validateTechCardDraft(
     return `Минимальный диаметр электродов (${draft.minElectrodeDiameterMm} мм) не может превышать максимальный (${draft.maxElectrodeDiameterMm} мм).`;
   }
 
+  const layerDiamChecks: Array<[string, number | null | undefined]> = [
+    ['корневого слоя', draft.rootPassElectrodeDiameterMm],
+    ['заполняющих слоёв', draft.fillPassElectrodeDiameterMm],
+    ['облицовочного слоя', draft.capPassElectrodeDiameterMm],
+  ];
+  for (const [layerLabel, diam] of layerDiamChecks) {
+    if (
+      diam !== null &&
+      diam !== undefined &&
+      (Number.isNaN(diam) || diam < 0.5 || diam > 50)
+    ) {
+      return `Диаметр электрода для ${layerLabel} должен быть в пределах 0.5…50 мм.`;
+    }
+  }
+
   if (
     draft.maxJoinedWallThicknessMm !== null &&
     draft.maxJoinedWallThicknessMm !== undefined &&
@@ -696,25 +716,55 @@ export function appendMaterialToRecommendedList(
 }
 
 export function hasTechCardLayerMaterials(
-  tc: Pick<TechCardItem, 'rootPassMaterials' | 'fillPassMaterials' | 'capPassMaterials'>
+  tc: Pick<
+    TechCardItem,
+    | 'rootPassMaterials'
+    | 'rootPassElectrodeDiameterMm'
+    | 'fillPassMaterials'
+    | 'fillPassElectrodeDiameterMm'
+    | 'capPassMaterials'
+    | 'capPassElectrodeDiameterMm'
+  >
 ): boolean {
   return Boolean(
     tc.rootPassMaterials?.trim() ||
+      tc.rootPassElectrodeDiameterMm != null ||
       tc.fillPassMaterials?.trim() ||
-      tc.capPassMaterials?.trim()
+      tc.fillPassElectrodeDiameterMm != null ||
+      tc.capPassMaterials?.trim() ||
+      tc.capPassElectrodeDiameterMm != null
   );
+}
+
+function formatLayerSpec(material?: string | null, diam?: number | null): string {
+  const mat = (material || '').trim();
+  const hasDiam = diam !== null && diam !== undefined && Number.isFinite(Number(diam)) && Number(diam) > 0;
+  if (!mat && !hasDiam) return '';
+  if (mat && hasDiam) return `${mat} (Ø${diam} мм)`;
+  return mat || `Ø${diam} мм`;
 }
 
 /**
  * Формирует сводную строку рекомендуемых материалов из слоёв (корень / заполнение / облицовка).
  */
 export function buildSummaryFromLayerMaterials(
-  tc: Pick<TechCardItem, 'rootPassMaterials' | 'fillPassMaterials' | 'capPassMaterials'>
+  tc: Pick<
+    TechCardItem,
+    | 'rootPassMaterials'
+    | 'rootPassElectrodeDiameterMm'
+    | 'fillPassMaterials'
+    | 'fillPassElectrodeDiameterMm'
+    | 'capPassMaterials'
+    | 'capPassElectrodeDiameterMm'
+  >
 ): string {
   const parts: string[] = [];
-  if (tc.rootPassMaterials?.trim()) parts.push(`Корень: ${tc.rootPassMaterials.trim()}`);
-  if (tc.fillPassMaterials?.trim()) parts.push(`Заполнение: ${tc.fillPassMaterials.trim()}`);
-  if (tc.capPassMaterials?.trim()) parts.push(`Облицовка: ${tc.capPassMaterials.trim()}`);
+  const rootSpec = formatLayerSpec(tc.rootPassMaterials, tc.rootPassElectrodeDiameterMm);
+  const fillSpec = formatLayerSpec(tc.fillPassMaterials, tc.fillPassElectrodeDiameterMm);
+  const capSpec = formatLayerSpec(tc.capPassMaterials, tc.capPassElectrodeDiameterMm);
+  if (rootSpec) parts.push(`Корень: ${rootSpec}`);
+  if (fillSpec) parts.push(`Заполнение: ${fillSpec}`);
+  if (capSpec) parts.push(`Облицовка: ${capSpec}`);
   return parts.join('; ');
 }
 
@@ -917,6 +967,74 @@ export function collectEnteredWeldingMaterialSuggestions(
     for (const token of extractMaterialTokens(tc.rootPassMaterials)) add(token);
     for (const token of extractMaterialTokens(tc.fillPassMaterials)) add(token);
     for (const token of extractMaterialTokens(tc.capPassMaterials)) add(token);
+  }
+
+  for (const token of extraHistory) {
+    add(token);
+  }
+
+  return Array.from(seen.values()).sort((a, b) =>
+    a.localeCompare(b, 'ru', { sensitivity: 'base' })
+  );
+}
+
+const TC_POSITION_HISTORY_STORAGE_KEY = 'zaychick:tech_card_position_history';
+
+export function loadSavedTechCardPositionHistory(): string[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(TC_POSITION_HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.map((x) => String(x).trim()).filter(Boolean)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTechCardPositionHistory(
+  tc: Pick<TechCardItem, 'approvalSignatories'>
+): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  const fresh = (tc.approvalSignatories || [])
+    .map((s) => String(s.position || '').trim())
+    .filter(Boolean);
+  if (fresh.length === 0) return;
+  const map = new Map<string, string>();
+  for (const token of [...loadSavedTechCardPositionHistory(), ...fresh]) {
+    const key = token.toLowerCase();
+    if (!map.has(key)) map.set(key, token);
+  }
+  try {
+    window.localStorage.setItem(
+      TC_POSITION_HISTORY_STORAGE_KEY,
+      JSON.stringify(Array.from(map.values()).slice(0, 200))
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function collectEnteredTechCardPositionSuggestions(
+  techCards: Array<Pick<TechCardItem, 'approvalSignatories'>>,
+  extraHistory: string[] = loadSavedTechCardPositionHistory()
+): string[] {
+  const seen = new Map<string, string>();
+  const add = (token?: string | null) => {
+    const clean = String(token || '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.set(key, clean);
+    }
+  };
+
+  for (const tc of techCards) {
+    for (const sig of tc.approvalSignatories || []) {
+      add(sig.position);
+    }
   }
 
   for (const token of extraHistory) {

@@ -477,9 +477,7 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1e3799] hover:bg-[#15276e] disabled:bg-slate-300 disabled:text-slate-500 text-white text-xs font-bold cursor-pointer disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0"
           >
             <UserCheck className="w-4 h-4" />
-            <span>
-              Передать заявку в ЛНК · {requestModalState.selectedJointIds.length} ст.
-            </span>
+            <span>Передать заявку в ЛНК</span>
           </button>
         </div>
       </div>

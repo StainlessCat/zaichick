@@ -247,8 +247,11 @@ class TechCard(Base):
     elem2_max_wall_thickness_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     recommended_materials: Mapped[str] = mapped_column(Text, nullable=False, default="")
     root_pass_materials: Mapped[str | None] = mapped_column(Text, nullable=True)
+    root_pass_electrode_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     fill_pass_materials: Mapped[str | None] = mapped_column(Text, nullable=True)
+    fill_pass_electrode_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     cap_pass_materials: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cap_pass_electrode_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     min_electrode_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     max_electrode_diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     min_welders_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -458,4 +461,41 @@ class Inspector(Base):
     lab_name: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class ResponsibleForeman(Base):
+    """Registry of responsible site foremen / masters (прорабы и мастера) for welding works."""
+
+    __tablename__ = "responsible_foremen"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    full_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    naks_level: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    cert_number: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    cert_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+    record_status: Mapped[RecordStatusEnum] = mapped_column(
+        pg_enum(RecordStatusEnum, "record_status_enum"),
+        nullable=False,
+        default=RecordStatusEnum.DRAFT,
+        index=True,
+    )
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
     )

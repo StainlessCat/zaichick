@@ -12,7 +12,9 @@ import {
   getIncomingControlActMissingFields,
   isIncomingControlActIncomplete,
   normalizeInspectionMode,
+  parseSerialNumbersWithRanges,
   resolveLrvValidityForRdChange,
+  validatePieceSerialNumbersSummary,
 } from '../incomingControlHelpers';
 
 function makeLrvItem(overrides: Partial<LRVItem> = {}): LRVItem {
@@ -349,5 +351,41 @@ describe('incomingControlHelpers', () => {
       'Ответственные лица',
     ]);
     expect(isIncomingControlActIncomplete(incomplete)).toBe(true);
+  });
+
+  it('expands hyphenated serial ranges safely while preserving hyphenated single pipe serials', () => {
+    expect(parseSerialNumbersWithRanges('101-104, 108')).toEqual([
+      '101',
+      '102',
+      '103',
+      '104',
+      '108',
+    ]);
+    expect(parseSerialNumbersWithRanges('01-03')).toEqual(['01', '02', '03']);
+    expect(parseSerialNumbersWithRanges('КП-01-КП-03')).toEqual([
+      'КП-01',
+      'КП-02',
+      'КП-03',
+    ]);
+    expect(parseSerialNumbersWithRanges('Т-10-12')).toEqual([
+      'Т-10',
+      'Т-11',
+      'Т-12',
+    ]);
+    // Одиночный номер трубы с дефисом не разворачивается в тысячный диапазон
+    expect(parseSerialNumbersWithRanges('35-10168')).toEqual(['35-10168']);
+
+    const okSummary = validatePieceSerialNumbersSummary([
+      { unit: 'шт', quantity: '4', serialNumbersText: '101-103, 108' },
+    ]);
+    expect(okSummary.hasPieceItems).toBe(true);
+    expect(okSummary.hasCountMismatch).toBe(false);
+
+    const badSummary = validatePieceSerialNumbersSummary([
+      { unit: 'шт', quantity: '5', serialNumbersText: '101-103' },
+    ]);
+    expect(badSummary.hasCountMismatch).toBe(true);
+    expect(badSummary.totalPieceSerials).toBe(3);
+    expect(badSummary.totalPieceQty).toBe(5);
   });
 });

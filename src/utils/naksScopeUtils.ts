@@ -6,6 +6,7 @@ import {
   WeldingType,
 } from '../types/welding';
 import { formatDateDDMMYY, normalizeDateToISO } from './dates';
+export * from './naksOpoCatalog';
 
 /**
  * Справочник групп технических устройств ОПО (РД 03-495-02 / НАКС).
@@ -109,6 +110,40 @@ export const WELDER_QUALIFICATION_GRADES: readonly string[] = [
   '5 разряд',
   '6 разряд',
 ];
+
+/**
+ * Извлекает числовое значение стажа (в годах) для числового поля ввода.
+ */
+export function parseWeldingExperienceYears(raw?: string | number | null): string {
+  if (raw === null || raw === undefined) return '';
+  const text = String(raw).trim().replace(',', '.');
+  if (!text) return '';
+  if (/^\d+(?:\.\d+)?$/.test(text)) return text;
+  const yearsMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:год|года|лет)(?=$|[\s.,;()])/i);
+  if (yearsMatch) return yearsMatch[1];
+  const monthsMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:мес\.?|месяц|месяца|месяцев)(?=$|[\s.,;()])/i);
+  if (monthsMatch) {
+    const years = Math.round((Number(monthsMatch[1]) / 12) * 10) / 10;
+    return years > 0 ? String(years) : '';
+  }
+  return '';
+}
+
+/**
+ * Проверяет корректность значения стажа работы по сварке (только число лет от 0 до 70).
+ */
+export function validateWeldingExperienceInput(raw?: string | null): string | null {
+  const clean = String(raw ?? '').trim().replace(',', '.');
+  if (!clean) return null;
+  if (!/^\d+(?:\.\d+)?$/.test(clean)) {
+    return 'Стаж работы по сварке должен быть числом в годах, например 5 или 1.5.';
+  }
+  const num = Number(clean);
+  if (!Number.isFinite(num) || num < 0 || num > 70) {
+    return 'Стаж работы по сварке должен находиться в диапазоне от 0 до 70 лет.';
+  }
+  return null;
+}
 
 /**
  * Проверяет и нормализует URL проверки в реестре НАКС (разрешены только схемы http:// и https://).
@@ -916,7 +951,14 @@ export function buildAttestationAreaSummary(certs?: WelderNaksCert[]): string {
             if (col.seamTypes && col.seamTypes.length > 0) {
               colParts.push(col.seamTypes.join(', '));
             }
-            if (col.weldingPositions && col.weldingPositions.length > 0) {
+            const byDetailEntries = col.weldingPositionsByDetail
+              ? Object.entries(col.weldingPositionsByDetail).filter(([, pos]) => pos.length > 0)
+              : [];
+            if (byDetailEntries.length > 0) {
+              colParts.push(
+                byDetailEntries.map(([det, pos]) => `${det}: ${pos.join(', ')}`).join('; ')
+              );
+            } else if (col.weldingPositions && col.weldingPositions.length > 0) {
               colParts.push(col.weldingPositions.join(', '));
             }
             if (col.electrodeCoatingTypes && col.electrodeCoatingTypes.length > 0) {

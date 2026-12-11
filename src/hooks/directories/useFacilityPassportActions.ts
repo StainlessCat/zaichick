@@ -23,6 +23,9 @@ export interface SaveFacilityPassportPayload {
   projectName: string;
   objectFullName: string;
   subObjectName: string;
+  address: string;
+  latitude?: number | null;
+  longitude?: number | null;
   organizations: FacilityOrganizationsMap;
 }
 
@@ -152,6 +155,13 @@ export function useFacilityPassportActions({
           projectName: payload.projectName.trim(),
           objectFullName: payload.objectFullName.trim(),
           subObjectName: payload.subObjectName.trim(),
+          address: payload.address.trim(),
+          ...(payload.latitude !== undefined && payload.latitude !== null
+            ? { latitude: payload.latitude }
+            : {}),
+          ...(payload.longitude !== undefined && payload.longitude !== null
+            ? { longitude: payload.longitude }
+            : {}),
           organizations: payload.organizations,
         });
 
@@ -161,6 +171,34 @@ export function useFacilityPassportActions({
             ? prev.map((f) => (f.id === updatedFac.id ? updatedFac : f))
             : [...prev, updatedFac];
         });
+
+        if (
+          payload.latitude !== undefined &&
+          payload.latitude !== null &&
+          payload.longitude !== undefined &&
+          payload.longitude !== null
+        ) {
+          setFacilityGeoOverrides((prev) => {
+            const existing = prev[updatedFac.name] || prev[oldName];
+            return {
+              ...prev,
+              [updatedFac.name]: {
+                ...(existing || {}),
+                region: existing?.region || updatedFac.region || '',
+                weatherStation: existing?.weatherStation || updatedFac.weatherStation || '',
+                weatherStationId: existing?.weatherStationId ?? updatedFac.weatherStationId,
+                weatherStationDistanceKm:
+                  existing?.weatherStationDistanceKm ?? updatedFac.weatherStationDistanceKm,
+                weatherStationSource:
+                  existing?.weatherStationSource ?? updatedFac.weatherStationSource,
+                latitude: updatedFac.latitude,
+                longitude: updatedFac.longitude,
+                customWeatherStations:
+                  existing?.customWeatherStations ?? updatedFac.customWeatherStations,
+              },
+            };
+          });
+        }
 
         if (oldName && oldName !== updatedFac.name) {
           const oldNorm = oldName.trim().toLowerCase();

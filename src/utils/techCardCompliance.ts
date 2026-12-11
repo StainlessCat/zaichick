@@ -526,14 +526,26 @@ export function evaluateJointTechCardCompliance(params: {
   }
 
   const layerParts: string[] = [];
-  if (techCard.rootPassMaterials?.trim()) {
-    layerParts.push(`Корень: ${techCard.rootPassMaterials.trim()}`);
+  if (techCard.rootPassMaterials?.trim() || techCard.rootPassElectrodeDiameterMm != null) {
+    const diam =
+      techCard.rootPassElectrodeDiameterMm != null
+        ? ` Ø${techCard.rootPassElectrodeDiameterMm} мм`
+        : '';
+    layerParts.push(`Корень: ${techCard.rootPassMaterials?.trim() || '—'}${diam}`);
   }
-  if (techCard.fillPassMaterials?.trim()) {
-    layerParts.push(`Заполнение: ${techCard.fillPassMaterials.trim()}`);
+  if (techCard.fillPassMaterials?.trim() || techCard.fillPassElectrodeDiameterMm != null) {
+    const diam =
+      techCard.fillPassElectrodeDiameterMm != null
+        ? ` Ø${techCard.fillPassElectrodeDiameterMm} мм`
+        : '';
+    layerParts.push(`Заполнение: ${techCard.fillPassMaterials?.trim() || '—'}${diam}`);
   }
-  if (techCard.capPassMaterials?.trim()) {
-    layerParts.push(`Облицовка: ${techCard.capPassMaterials.trim()}`);
+  if (techCard.capPassMaterials?.trim() || techCard.capPassElectrodeDiameterMm != null) {
+    const diam =
+      techCard.capPassElectrodeDiameterMm != null
+        ? ` Ø${techCard.capPassElectrodeDiameterMm} мм`
+        : '';
+    layerParts.push(`Облицовка: ${techCard.capPassMaterials?.trim() || '—'}${diam}`);
   }
   if (layerParts.length > 0) {
     reminders.push({

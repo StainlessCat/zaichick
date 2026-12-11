@@ -330,16 +330,19 @@ async def create_tech_card(
             if payload.root_pass_materials and payload.root_pass_materials.strip()
             else None
         ),
+        root_pass_electrode_diameter_mm=payload.root_pass_electrode_diameter_mm,
         fill_pass_materials=(
             payload.fill_pass_materials.strip()
             if payload.fill_pass_materials and payload.fill_pass_materials.strip()
             else None
         ),
+        fill_pass_electrode_diameter_mm=payload.fill_pass_electrode_diameter_mm,
         cap_pass_materials=(
             payload.cap_pass_materials.strip()
             if payload.cap_pass_materials and payload.cap_pass_materials.strip()
             else None
         ),
+        cap_pass_electrode_diameter_mm=payload.cap_pass_electrode_diameter_mm,
         min_electrode_diameter_mm=payload.min_electrode_diameter_mm,
         max_electrode_diameter_mm=payload.max_electrode_diameter_mm,
         min_welders_count=payload.min_welders_count,

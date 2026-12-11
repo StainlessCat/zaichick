@@ -32,11 +32,10 @@ import {
   deriveWelderAttestationFromCerts,
   extractCanonicalSteelGroups,
   formatDateDDMMYY,
-  isValidHttpUrlInput,
-  sanitizeSafeHttpUrl,
   STANDARD_NAKS_STEEL_GROUPS,
   syncCertFlatFieldsFromScopeColumns,
   syncWelderProfileWithCerts,
+  validateWeldingExperienceInput,
 } from '../../utils/weldingLogic';
 import {
   applyTableColumnFiltersAndSort,
@@ -66,22 +65,6 @@ const ALL_WELDING_METHODS: WeldingType[] = ['РАД', 'РД', 'РАД+РД', 'М
 const STANDARD_STEEL_GROUPS: string[] = [...STANDARD_NAKS_STEEL_GROUPS];
 
 function createEmptyWelderDraft(isBrigade: boolean): WelderProfile {
-  const initialCerts: WelderNaksCert[] = isBrigade
-    ? []
-    : [
-        syncCertFlatFieldsFromScopeColumns(
-          {
-            weldingType: 'РД',
-            certNumber: '',
-            issueDate: '',
-            expiryDate: '',
-            isGazpromAttested: false,
-            opoGroups: [],
-          },
-          [createPipeScopeColumn('РД')]
-        ),
-      ];
-
   const base: WelderProfile = {
     id: `w-${Date.now()}`,
     stamp: '',
@@ -100,9 +83,8 @@ function createEmptyWelderDraft(isBrigade: boolean): WelderProfile {
     admissionSheetDate: '',
     allowedMethods: [],
     steelGroups: [],
-    naksCerts: initialCerts,
+    naksCerts: [],
     admissionSheets: [],
-    crewForeman: '',
   };
 
   return isBrigade ? base : syncWelderProfileWithCerts(base, { clearWhenEmpty: true });
@@ -222,7 +204,6 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       dates: 175,
       attestationArea: 215,
       admissionSheet: 170,
-      crewForeman: 165,
       usage: 80,
       action: 95,
     },
@@ -243,31 +224,25 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
     return { all: welders.length, valid, expiring, expired, brigades };
   }, [welders]);
 
-  const existingForemen = useMemo(() => {
-    const set = new Set<string>();
-    for (const w of welders) {
-      const f = (w.crewForeman || '').trim();
-      if (f) set.add(f);
-    }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ru'));
-  }, [welders]);
-
   const welderGetters: Record<string, (w: WelderProfile) => string> = {
     stamp: (w) => w.stamp,
-    type: (w) =>
-      w.isBrigade
-        ? `Бригада · ${(w.brigadeMembers || []).join(', ')}`
-        : 'Личное клеймо',
+    type: (w) => (w.isBrigade ? 'Бригада' : 'Личное клеймо'),
     fullName: (w) => w.fullName,
     certNumber: (w) =>
       w.naksCerts && w.naksCerts.length > 0
         ? w.naksCerts.map((c) => `${c.weldingType}: ${c.certNumber}`).join('; ')
-        : w.certNumber,
-    dates: (w) =>
-      `${formatDateDDMMYY(w.certIssueDate) || '—'} — ${
-        formatDateDDMMYY(w.certExpiryDate) || '—'
-      }`,
-    attestationArea: (w) => w.attestationArea || w.allowedMethods.join(', '),
+        : w.certNumber || '—',
+    dates: (w) => {
+      if (w.naksCerts && w.naksCerts.length > 0) {
+        return w.naksCerts
+          .map((c) =>
+            c.expiryDate ? formatDateDDMMYY(c.expiryDate) : 'не указан'
+          )
+          .join('; ');
+      }
+      return w.certExpiryDate ? formatDateDDMMYY(w.certExpiryDate) : 'не указан';
+    },
+    attestationArea: (w) => w.attestationArea || '—',
     admissionSheet: (w) =>
       w.admissionSheets && w.admissionSheets.length > 0
         ? w.admissionSheets
@@ -281,7 +256,6 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
               ? ` от ${formatDateDDMMYY(w.admissionSheetDate)}`
               : ''
           }`,
-    crewForeman: (w) => w.crewForeman,
   };
 
   const preFilteredWelders = useMemo(() => {
@@ -320,7 +294,6 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
           sheetsStr.includes(q) ||
           (w.attestationArea || '').toLowerCase().includes(q) ||
           (w.admissionSheetNumber || '').toLowerCase().includes(q) ||
-          (w.crewForeman || '').toLowerCase().includes(q) ||
           (w.brigadeMembers || []).some((m) => m.toLowerCase().includes(q));
         if (!matches) return false;
       }
@@ -392,10 +365,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       setWelderForm({
         ...item,
         brigadeMembers: item.brigadeMembers || [],
-        allowedMethods:
-          item.allowedMethods && item.allowedMethods.length > 0
-            ? [...item.allowedMethods]
-            : ['РАД', 'РД', 'РАД+РД'],
+        allowedMethods: item.allowedMethods ? [...item.allowedMethods] : [],
         steelGroups: item.steelGroups ? [...item.steelGroups] : [],
         naksCerts: (item.naksCerts || []).map((c) => ({
           ...c,
@@ -425,6 +395,11 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
                   ? [...col.electrodeCoatingTypes]
                   : undefined,
                 weldingPositions: col.weldingPositions ? [...col.weldingPositions] : undefined,
+                weldingPositionsByDetail: col.weldingPositionsByDetail
+                  ? Object.fromEntries(
+                      Object.entries(col.weldingPositionsByDetail).map(([k, v]) => [k, [...v]])
+                    )
+                  : undefined,
                 jointRootTypes: col.jointRootTypes ? [...col.jointRootTypes] : undefined,
                 rodAxisPositions: col.rodAxisPositions ? [...col.rodAxisPositions] : undefined,
                 rebarJointTypes: col.rebarJointTypes ? [...col.rebarJointTypes] : undefined,
@@ -477,7 +452,6 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       brigadeMembers: next,
       fullName: members.map((m) => m.fullName).join(', '),
       certNumber: members.map((m) => m.certNumber).filter(Boolean).join(', '),
-      crewForeman: members[0]?.crewForeman || prev.crewForeman,
       allowedMethods:
         combinedMethods.length > 0 ? combinedMethods : prev.allowedMethods,
       steelGroups: combinedSteels.length > 0 ? combinedSteels : prev.steelGroups,
@@ -517,22 +491,16 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
   const handleAddNaksCert = () => {
     setWelderForm((prev) => {
       const existingCerts = prev.naksCerts || [];
-      const usedMethods = new Set(existingCerts.map((c) => c.weldingType));
-      const defaultType: WeldingType =
-        ALL_WELDING_METHODS.find((m) => !usedMethods.has(m)) ||
-        existingCerts[0]?.weldingType ||
-        prev.allowedMethods[0] ||
-        'РД';
       const newCert: WelderNaksCert = syncCertFlatFieldsFromScopeColumns(
         {
-          weldingType: defaultType,
+          weldingType: '' as WeldingType,
           certNumber: '',
           issueDate: '',
           expiryDate: '',
           isGazpromAttested: false,
           opoGroups: [],
         },
-        [createPipeScopeColumn(defaultType)]
+        [createPipeScopeColumn()]
       );
       const updated = {
         ...prev,
@@ -597,6 +565,14 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       return;
     }
 
+    if (!welderForm.isBrigade) {
+      const expError = validateWeldingExperienceInput(welderForm.weldingExperience);
+      if (expError) {
+        setModalError(expError);
+        return;
+      }
+    }
+
     if (welderForm.birthDate) {
       const todayIso = new Date().toISOString().slice(0, 10);
       if (welderForm.birthDate > todayIso) {
@@ -641,6 +617,12 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
     const cleanedCerts: WelderNaksCert[] = [];
     for (let i = 0; i < (welderForm.naksCerts || []).length; i++) {
       const c = welderForm.naksCerts![i];
+      if (!c.weldingType) {
+        setModalError(
+          `Выберите способ сварки в удостоверении НАКС №${i + 1}.`
+        );
+        return;
+      }
       if (!c.certNumber.trim()) {
         setModalError(
           `Укажите номер удостоверения НАКС №${i + 1} или удалите пустую карточку.`
@@ -656,12 +638,6 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
       if (c.protocolDate && c.expiryDate && c.protocolDate > c.expiryDate) {
         setModalError(
           `В удостоверении НАКС №${i + 1} дата протокола позже срока действия удостоверения.`
-        );
-        return;
-      }
-      if (!isValidHttpUrlInput(c.naksCheckUrl)) {
-        setModalError(
-          `В удостоверении НАКС №${i + 1} некорректная ссылка проверки реестра НАКС.`
         );
         return;
       }
@@ -737,7 +713,6 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
         attestationCenter: c.attestationCenter?.trim() || undefined,
         attestationComplianceNumber: c.attestationComplianceNumber?.trim() || undefined,
         attestationComplianceExpiryDate: c.attestationComplianceExpiryDate || undefined,
-        naksCheckUrl: sanitizeSafeHttpUrl(c.naksCheckUrl),
       };
 
       if (c.scopeColumns && c.scopeColumns.length > 0) {
@@ -868,7 +843,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
           undefined,
       attestationArea: autoArea || undefined,
       admissionSheetNumber: welderForm.admissionSheetNumber?.trim() || undefined,
-      crewForeman: welderForm.crewForeman.trim(),
+      crewForeman: undefined,
       allowedMethods: effectiveAllowedMethods,
       steelGroups: effectiveSteelGroups,
       minDiameterMm: derivedFromCerts
@@ -952,7 +927,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Клеймо, ФИО, НАКС, мастер..."
+                placeholder="Клеймо, ФИО, НАКС..."
                 className="pl-8 w-full"
               />
             </div>
@@ -1058,7 +1033,6 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
         welderForm={welderForm}
         setWelderForm={setWelderForm}
         personalWelders={personalWelders}
-        existingForemen={existingForemen}
         customSteelGroup={customSteelGroup}
         setCustomSteelGroup={setCustomSteelGroup}
         modalError={modalError}

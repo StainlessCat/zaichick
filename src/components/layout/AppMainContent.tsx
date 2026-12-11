@@ -12,6 +12,7 @@ import {
   ProjectLineItem,
   ReadinessGroupCondition,
   RecordStatus,
+  ResponsibleForeman,
   TechCardItem,
   UserAccount,
   WelderProfile,
@@ -188,6 +189,12 @@ export interface AppMainContentProps {
       mat: WeldingMaterialCertificate
     ) => Promise<{ ok: boolean; error?: string } | void>;
     handleDeleteWeldingMaterial: (
+      id: string
+    ) => Promise<{ ok: boolean; error?: string } | void>;
+    handleSaveForeman: (
+      foreman: ResponsibleForeman
+    ) => Promise<{ ok: boolean; error?: string } | void>;
+    handleDeleteForeman: (
       id: string
     ) => Promise<{ ok: boolean; error?: string } | void>;
     handleAddLrvItems: (items: LRVItem[]) => Promise<void>;
@@ -457,6 +464,8 @@ export const AppMainContent: React.FC<AppMainContentProps> = (props) => {
           onDeleteTechCard={dirActions.handleDeleteTechCard}
           onSaveMaterial={dirActions.handleSaveMaterial}
           onDeleteMaterial={dirActions.handleDeleteWeldingMaterial}
+          onSaveForeman={dirActions.handleSaveForeman}
+          onDeleteForeman={dirActions.handleDeleteForeman}
         />
       )}
 

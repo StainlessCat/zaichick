@@ -18,6 +18,7 @@ from app.api.routes.events import router as events_router
 from app.api.routes.executive_docs import router as executive_docs_router
 from app.api.routes.exports import router as exports_router
 from app.api.routes.facilities import router as facilities_router
+from app.api.routes.foremen import router as foremen_router
 from app.api.routes.imports import router as imports_router
 from app.api.routes.incoming_control import router as incoming_control_router
 from app.api.routes.incoming_control_catalog import router as incoming_control_catalog_router
@@ -143,6 +144,7 @@ app.include_router(wps_router)
 app.include_router(tech_card_documents_router)
 app.include_router(naks_router)
 app.include_router(welder_documents_router)
+app.include_router(foremen_router)
 app.include_router(joints_router)
 app.include_router(test_circuits_router)
 app.include_router(executive_docs_router)

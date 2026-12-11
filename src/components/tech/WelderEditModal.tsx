@@ -5,6 +5,7 @@ import {
   formatDateDDMMYY,
   formatDateDDMMYYYY,
   isWelderPersistedUuid,
+  parseWeldingExperienceYears,
 } from '../../utils/weldingLogic';
 import {
   applyWelderTemplate,
@@ -29,7 +30,6 @@ export interface WelderEditModalProps {
   welderForm: WelderProfile;
   setWelderForm: React.Dispatch<React.SetStateAction<WelderProfile>>;
   personalWelders: WelderProfile[];
-  existingForemen: string[];
   customSteelGroup: string;
   setCustomSteelGroup: React.Dispatch<React.SetStateAction<string>>;
   modalError: string;
@@ -63,7 +63,6 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
   welderForm,
   setWelderForm,
   personalWelders,
-  existingForemen,
   customSteelGroup,
   setCustomSteelGroup,
   modalError,
@@ -94,14 +93,6 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
     [personalWelders]
   );
 
-  const foremenSuggestions = useMemo(
-    () =>
-      Array.from(new Set([...existingForemen, ...fieldSuggestions.foremen])).sort((a, b) =>
-        a.localeCompare(b, 'ru')
-      ),
-    [existingForemen, fieldSuggestions.foremen]
-  );
-
   const templateCandidates = useMemo(
     () =>
       personalWelders
@@ -125,7 +116,6 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
       (pw) =>
         pw.stamp.toLowerCase().includes(q) ||
         pw.fullName.toLowerCase().includes(q) ||
-        (pw.crewForeman || '').toLowerCase().includes(q) ||
         (pw.certNumber || '').toLowerCase().includes(q)
     );
   }, [personalWelders, brigadeMemberSearch]);
@@ -240,7 +230,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                       type="text"
                       value={brigadeMemberSearch}
                       onChange={(e) => setBrigadeMemberSearch(e.target.value)}
-                      placeholder="Поиск по клейму, ФИО, мастеру или НАКС..."
+                      placeholder="Поиск по клейму, ФИО или НАКС..."
                       aria-label="Поиск сварщиков для добавления в бригаду"
                       className="w-full h-7 pl-8 pr-6 text-xs bg-white border border-slate-300 rounded focus:outline-none focus:border-[#1e3799]"
                     />
@@ -429,28 +419,32 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
             </div>
             <div>
               <label className="block font-medium text-slate-700 mb-1">
-                Стаж работы по сварке
+                Стаж работы по сварке, лет
               </label>
               <input
-                type="text"
-                list="welder-experience-suggestions"
-                value={welderForm.weldingExperience || ''}
-                onChange={(e) =>
-                  setWelderForm((prev) => ({
-                    ...prev,
-                    weldingExperience: e.target.value,
-                  }))
-                }
-                placeholder="Напр.: 18 месяцев"
-                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+                type="number"
+                min={0}
+                max={70}
+                step="0.5"
+                value={(() => {
+                  const raw = (welderForm.weldingExperience || '').trim();
+                  if (!raw) return '';
+                  if (/^\d+(?:[.,]\d*)?$/.test(raw)) return raw.replace(',', '.');
+                  const parsed = parseWeldingExperienceYears(raw);
+                  return parsed !== undefined ? String(parsed) : '';
+                })()}
+                onChange={(e) => {
+                  const raw = e.target.value.replace(',', '.').trim();
+                  if (raw === '' || /^\d+(?:\.\d*)?$/.test(raw)) {
+                    setWelderForm((prev) => ({
+                      ...prev,
+                      weldingExperience: raw,
+                    }));
+                  }
+                }}
+                placeholder="Напр.: 5"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono tabular-nums"
               />
-              {fieldSuggestions.weldingExperiences.length > 0 && (
-                <datalist id="welder-experience-suggestions">
-                  {fieldSuggestions.weldingExperiences.map((exp) => (
-                    <option key={exp} value={exp} />
-                  ))}
-                </datalist>
-              )}
             </div>
           </div>
         )}
@@ -462,14 +456,6 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
               <span className="font-bold text-[#1e3799]">
                 Удостоверения НАКС сварщика
               </span>
-              <button
-                type="button"
-                onClick={handleAddNaksCert}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-sky-300 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
-              >
-                <Plus className="w-3 h-3" />
-                <span>Добавить удостоверение</span>
-              </button>
             </div>
 
             {(welderForm.naksCerts || []).length === 0 ? (
@@ -485,13 +471,23 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                     cert={cert}
                     allWeldingMethods={ALL_WELDING_METHODS}
                     attestationCenterSuggestions={fieldSuggestions.attestationCenters}
-                    opoPointsSuggestions={fieldSuggestions.opoPointsSuggestions}
                     onChange={(patch) => updateNaksCert(idx, patch)}
                     onRemove={() => removeNaksCert(idx)}
                   />
                 ))}
               </div>
             )}
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={handleAddNaksCert}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-sky-300 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Добавить удостоверение</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -510,29 +506,6 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
           allWeldingMethods={ALL_WELDING_METHODS}
           standardSteelGroups={STANDARD_STEEL_GROUPS}
         />
-
-        <div>
-          <label className="block font-medium text-slate-700 mb-1">
-            Ответственный мастер / прораб
-          </label>
-          <input
-            type="text"
-            list="welder-foremen-suggestions"
-            value={welderForm.crewForeman}
-            onChange={(e) =>
-              setWelderForm((prev) => ({ ...prev, crewForeman: e.target.value }))
-            }
-            placeholder="Напр.: Мастер СМР Иванов И.И."
-            className="w-full px-3 py-2 border border-slate-300 rounded-md"
-          />
-          {foremenSuggestions.length > 0 && (
-            <datalist id="welder-foremen-suggestions">
-              {foremenSuggestions.map((f) => (
-                <option key={f} value={f} />
-              ))}
-            </datalist>
-          )}
-        </div>
 
         {!welderModal.isBrigade && (
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">

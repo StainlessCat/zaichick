@@ -26,6 +26,9 @@ export interface WelderNaksScopeColumnsEditorProps {
 }
 
 const STANDARD_POSITIONS = ['В1', 'Г', 'Н1', 'Н2', 'Н45', 'П1', 'П2'];
+const NAKS_DETAIL_TYPES_MAP = new Map<string, string>(
+  NAKS_DETAIL_TYPES.map((d) => [d.code, d.label])
+);
 
 function parseNumOrUndefined(val: string): number | undefined {
   if (!val.trim()) return undefined;
@@ -74,6 +77,21 @@ export const WelderNaksScopeColumnsEditor: React.FC<
     commitColumns(next);
   };
 
+  const computePositionsUnion = (
+    detailTypes: string[] | undefined,
+    byDetail: Record<string, string[]> | undefined
+  ): string[] | undefined => {
+    const allowed = detailTypes && detailTypes.length > 0 ? new Set(detailTypes) : null;
+    const union: string[] = [];
+    for (const [detailCode, positions] of Object.entries(byDetail || {})) {
+      if (allowed && !allowed.has(detailCode)) continue;
+      for (const pos of positions || []) {
+        if (pos && !union.includes(pos)) union.push(pos);
+      }
+    }
+    return union.length > 0 ? union : undefined;
+  };
+
   const toggleColArray = (
     colIdx: number,
     field:
@@ -87,12 +105,67 @@ export const WelderNaksScopeColumnsEditor: React.FC<
       | 'rebarJointTypes',
     code: string
   ) => {
-    const current = effectiveColumns[colIdx]?.[field] || [];
+    const col = effectiveColumns[colIdx];
+    const current = col?.[field] || [];
     const exists = current.includes(code);
     const nextArr = exists
       ? current.filter((item) => item !== code)
       : [...current, code];
+
+    if (field === 'detailTypes') {
+      const nextByDetail: Record<string, string[]> = { ...(col?.weldingPositionsByDetail || {}) };
+      if (exists) {
+        delete nextByDetail[code];
+      } else {
+        nextByDetail[code] = nextByDetail[code] || [];
+      }
+      const hasByDetailKeys = Object.keys(nextByDetail).length > 0;
+      const nextUnion = hasByDetailKeys
+        ? computePositionsUnion(nextArr, nextByDetail)
+        : nextArr.length > 0
+          ? col?.weldingPositions
+          : undefined;
+      updateCol(colIdx, {
+        detailTypes: nextArr.length > 0 ? nextArr : undefined,
+        weldingPositionsByDetail: nextArr.length > 0 && hasByDetailKeys ? nextByDetail : undefined,
+        weldingPositions: nextUnion,
+      });
+      return;
+    }
+
     updateCol(colIdx, { [field]: nextArr.length > 0 ? nextArr : undefined });
+  };
+
+  const toggleDetailPosition = (colIdx: number, detailCode: string, posCode: string) => {
+    const col = effectiveColumns[colIdx];
+    const detailTypes = col?.detailTypes || [];
+    const existingMap: Record<string, string[]> = { ...(col?.weldingPositionsByDetail || {}) };
+    const current = existingMap[detailCode] || [];
+    const exists = current.includes(posCode);
+    const nextForDetail = exists
+      ? current.filter((p) => p !== posCode)
+      : [...current, posCode];
+    existingMap[detailCode] = nextForDetail;
+    const union = computePositionsUnion(detailTypes, existingMap);
+    updateCol(colIdx, {
+      weldingPositionsByDetail: existingMap,
+      weldingPositions: union,
+    });
+  };
+
+  const toggleStandardPositionsForDetail = (colIdx: number, detailCode: string) => {
+    const col = effectiveColumns[colIdx];
+    const detailTypes = col?.detailTypes || [];
+    const existingMap: Record<string, string[]> = { ...(col?.weldingPositionsByDetail || {}) };
+    const current = existingMap[detailCode] || [];
+    const nextForDetail =
+      current.length >= STANDARD_POSITIONS.length ? [] : [...STANDARD_POSITIONS];
+    existingMap[detailCode] = nextForDetail;
+    const union = computePositionsUnion(detailTypes, existingMap);
+    updateCol(colIdx, {
+      weldingPositionsByDetail: existingMap,
+      weldingPositions: union,
+    });
   };
 
   const handleAddColumn = (preset: 'pipe' | 'rebar') => {
@@ -502,56 +575,115 @@ export const WelderNaksScopeColumnsEditor: React.FC<
               })}
             </tr>
 
-            {/* Положения при сварке */}
+            {/* Положения при сварке (отдельно для каждого выбранного вида деталей) */}
             <tr>
               <td className="py-2 px-2.5 font-semibold text-slate-600 bg-slate-50/70 border-r border-slate-200 align-top">
                 Положения при сварке
               </td>
               {effectiveColumns.map((col, idx) => {
-                const selected = col.weldingPositions || [];
+                const detailTypes = col.detailTypes || [];
+                const legacyFlatSelected = col.weldingPositions || [];
                 return (
                   <td
                     key={idx}
-                    className="py-1.5 px-2 border-r last:border-r-0 border-slate-200 align-top space-y-1"
+                    className="py-1.5 px-2 border-r last:border-r-0 border-slate-200 align-top space-y-2"
                   >
-                    <div className="flex flex-wrap gap-1">
-                      {NAKS_CERT_WELDING_POSITIONS.map((item) => {
-                        const active = selected.includes(item.code);
+                    {detailTypes.length > 0 ? (
+                      detailTypes.map((detailCode) => {
+                        const detailPos =
+                          col.weldingPositionsByDetail?.[detailCode] ??
+                          (col.weldingPositionsByDetail === undefined ? legacyFlatSelected : []);
+                        const detailLabel = NAKS_DETAIL_TYPES_MAP.get(detailCode) || detailCode;
                         return (
-                          <button
-                            key={item.code}
-                            type="button"
-                            title={item.label}
-                            onClick={() =>
-                              toggleColArray(idx, 'weldingPositions', item.code)
-                            }
-                            className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
-                              active
-                                ? 'bg-[#1e3799] text-white border-[#1e3799]'
-                                : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-sky-400'
-                            }`}
+                          <div
+                            key={detailCode}
+                            className="p-1.5 rounded bg-slate-50/80 border border-slate-200 space-y-1"
                           >
-                            {item.code}
-                          </button>
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className="text-[10px] font-bold text-[#1e3799] truncate"
+                                title={detailLabel}
+                              >
+                                <span className="font-mono">{detailCode}</span>
+                                {detailLabel !== detailCode && (
+                                  <span className="font-normal text-slate-600">
+                                    {' '}
+                                    — {detailLabel}
+                                  </span>
+                                )}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => toggleStandardPositionsForDetail(idx, detailCode)}
+                                className="text-[10px] font-semibold text-[#1e3799] hover:underline cursor-pointer shrink-0"
+                              >
+                                {detailPos.length >= STANDARD_POSITIONS.length
+                                  ? 'Очистить'
+                                  : 'Стандартные'}
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {NAKS_CERT_WELDING_POSITIONS.map((item) => {
+                                const active = detailPos.includes(item.code);
+                                return (
+                                  <button
+                                    key={item.code}
+                                    type="button"
+                                    title={item.label}
+                                    onClick={() =>
+                                      toggleDetailPosition(idx, detailCode, item.code)
+                                    }
+                                    className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                                      active
+                                        ? 'bg-[#1e3799] text-white border-[#1e3799]'
+                                        : 'bg-white text-slate-700 border-slate-300 hover:border-sky-400'
+                                    }`}
+                                  >
+                                    {item.code}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         );
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateCol(idx, {
-                          weldingPositions:
-                            selected.length >= STANDARD_POSITIONS.length
-                              ? undefined
-                              : [...STANDARD_POSITIONS],
-                        })
-                      }
-                      className="text-[10px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
-                    >
-                      {selected.length >= STANDARD_POSITIONS.length
-                        ? 'Очистить положения'
-                        : 'Отметить стандартные'}
-                    </button>
+                      })
+                    ) : legacyFlatSelected.length > 0 ? (
+                      <>
+                        <div className="flex flex-wrap gap-1">
+                          {NAKS_CERT_WELDING_POSITIONS.map((item) => {
+                            const active = legacyFlatSelected.includes(item.code);
+                            return (
+                              <button
+                                key={item.code}
+                                type="button"
+                                title={item.label}
+                                onClick={() =>
+                                  toggleColArray(idx, 'weldingPositions', item.code)
+                                }
+                                className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                                  active
+                                    ? 'bg-[#1e3799] text-white border-[#1e3799]'
+                                    : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-sky-400'
+                                }`}
+                              >
+                                {item.code}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => updateCol(idx, { weldingPositions: undefined })}
+                          className="text-[10px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
+                        >
+                          Очистить положения
+                        </button>
+                      </>
+                    ) : (
+                      <div className="text-[10px] text-slate-400">
+                        Выберите вид деталей выше, чтобы задать положения сварки
+                      </div>
+                    )}
                   </td>
                 );
               })}

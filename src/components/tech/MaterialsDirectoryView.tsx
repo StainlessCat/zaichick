@@ -47,15 +47,15 @@ function createEmptyMaterialDraft(): WeldingMaterialCertificate {
   return {
     id: `wm-${Date.now()}`,
     brandAndDiameter: '',
-    materialType: 'Комбинированный комплект (РАД+РД)',
-    weldingMethod: 'РАД+РД',
+    materialType: '' as WeldingMaterialCertificate['materialType'],
+    weldingMethod: '' as WeldingType,
     diameterMm: null,
     electrodeLengthMm: null,
     batchNumber: '',
     certificateNumber: '',
     incomingControlAct: '',
-    incomingControlDate: new Date().toISOString().slice(0, 10),
-    status: 'Допущен в производство',
+    incomingControlDate: '',
+    status: '' as WeldingMaterialCertificate['status'],
   };
 }
 
@@ -242,6 +242,18 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
     const cleanBrand = matForm.brandAndDiameter.trim();
     if (!cleanBrand) {
       setModalError('Укажите марку и диаметр сварочного материала.');
+      return;
+    }
+    if (!matForm.materialType) {
+      setModalError('Выберите вид сварочного материала.');
+      return;
+    }
+    if (!matForm.weldingMethod) {
+      setModalError('Выберите способ сварки.');
+      return;
+    }
+    if (!matForm.status) {
+      setModalError('Выберите статус допуска материала.');
       return;
     }
     if (!matForm.certificateNumber.trim()) {

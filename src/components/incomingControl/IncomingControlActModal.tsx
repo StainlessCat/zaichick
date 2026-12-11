@@ -214,6 +214,7 @@ export const IncomingControlActModal: React.FC<IncomingControlActModalProps> = (
 
           <ActCertificatesSection
             certificates={form.certificates}
+            actDate={form.actDate}
             matchedLrv={form.matchedLrv}
             facilityId={form.facilityId}
             productName={form.productName}

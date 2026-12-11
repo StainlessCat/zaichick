@@ -3,6 +3,7 @@ import {
   appendMaterialToRecommendedList,
   buildSummaryFromLayerMaterials,
   buildTechCardCopyDraft,
+  collectEnteredTechCardPositionSuggestions,
   collectEnteredWeldingMaterialSuggestions,
   computeTechUsageCounts,
   createEmptyTechCardDraft,
@@ -79,11 +80,17 @@ describe('weldingTechUtils', () => {
     expect(draft.preheatRules[0]).not.toBe(sampleTechCard.preheatRules[0]);
   });
 
-  it('createEmptyTechCardDraft produces blank number/title without hardcoded conflict', () => {
+  it('createEmptyTechCardDraft produces completely blank draft without pre-filled values', () => {
     const draft = createEmptyTechCardDraft();
     expect(draft.number).toBe('');
     expect(draft.title).toBe('');
-    expect(draft.preheatRules.length).toBe(3);
+    expect(draft.ntd).toBe('');
+    expect(draft.weldingType).toBe('');
+    expect(draft.jointKind).toBe('');
+    expect(draft.approvalStatus).toBe('');
+    expect(draft.elementCombination).toBe('');
+    expect(draft.elementCombinations).toEqual([]);
+    expect(draft.preheatRules).toEqual([]);
   });
 
   it('validateTechCardDraft validates duplicate numbers on create and edit, title, ntd, and preheat ranges', () => {
@@ -431,5 +438,41 @@ describe('weldingTechUtils', () => {
     expect(suggestions).toContain('Fox EV 50 Ø3.2');
     // Deduplicated case-insensitively
     expect(suggestions.filter((s) => s.toLowerCase() === 'lb-52u ø2.6')).toHaveLength(1);
+  });
+
+  it('validates and copies per-layer electrode diameters and aggregates unique signatory positions', () => {
+    const withLayerDiams: TechCardItem = {
+      ...sampleTechCard,
+      rootPassMaterials: 'Св-08Г2С',
+      rootPassElectrodeDiameterMm: 2.0,
+      fillPassMaterials: 'УОНИ-13/55',
+      fillPassElectrodeDiameterMm: 3.0,
+      capPassMaterials: 'УОНИ-13/55',
+      capPassElectrodeDiameterMm: 4.0,
+      approvalSignatories: [
+        { role: 'Разработал', organization: 'ПТО', position: 'Главный сварщик', fullName: 'Иванов И.И.' },
+        { role: 'Согласовано', organization: 'СК', position: 'главный сварщик', fullName: 'Петров П.П.' },
+      ],
+    };
+    expect(validateTechCardDraft(withLayerDiams, [], null)).toBeNull();
+    expect(
+      validateTechCardDraft({ ...withLayerDiams, rootPassElectrodeDiameterMm: 0 }, [], null)
+    ).toContain('Диаметр электрода');
+    expect(
+      validateTechCardDraft({ ...withLayerDiams, capPassElectrodeDiameterMm: 60 }, [], null)
+    ).toContain('Диаметр электрода');
+
+    const copied = buildTechCardCopyDraft(withLayerDiams, [withLayerDiams]);
+    expect(copied.rootPassElectrodeDiameterMm).toBe(2.0);
+    expect(copied.fillPassElectrodeDiameterMm).toBe(3.0);
+    expect(copied.capPassElectrodeDiameterMm).toBe(4.0);
+
+    const positions = collectEnteredTechCardPositionSuggestions([withLayerDiams], [
+      'Ведущий инженер ПТО',
+      'Главный сварщик',
+    ]);
+    expect(positions).toContain('Главный сварщик');
+    expect(positions).toContain('Ведущий инженер ПТО');
+    expect(positions.filter((p) => p.toLowerCase() === 'главный сварщик')).toHaveLength(1);
   });
 });

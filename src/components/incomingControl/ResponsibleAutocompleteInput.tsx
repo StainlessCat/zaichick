@@ -13,6 +13,7 @@ interface SuggestionOption {
   kind: 'person' | 'text';
   primary: string;
   secondary?: string;
+  tertiary?: string;
   badge?: string;
   person?: ResponsibleAutocompletePerson;
   textValue?: string;
@@ -104,34 +105,15 @@ export const ResponsibleAutocompleteInput: React.FC<
         .toLowerCase();
       if (!matchesTokens(hay)) continue;
 
-      if (field === 'organization') {
-        result.push({
-          id: `person:${person.key}`,
-          kind: 'person',
-          primary: person.organization || person.fullName,
-          secondary: [person.fullName, person.position].filter(Boolean).join(' · '),
-          badge: person.sourceLabel,
-          person,
-        });
-      } else if (field === 'position') {
-        result.push({
-          id: `person:${person.key}`,
-          kind: 'person',
-          primary: person.position || person.fullName,
-          secondary: [person.fullName, person.organization].filter(Boolean).join(' · '),
-          badge: person.sourceLabel,
-          person,
-        });
-      } else {
-        result.push({
-          id: `person:${person.key}`,
-          kind: 'person',
-          primary: person.fullName,
-          secondary: [person.position, person.organization].filter(Boolean).join(' · '),
-          badge: person.sourceLabel,
-          person,
-        });
-      }
+      result.push({
+        id: `person:${person.key}`,
+        kind: 'person',
+        primary: person.fullName,
+        secondary: person.position || '—',
+        tertiary: person.organization || '—',
+        badge: person.sourceLabel,
+        person,
+      });
     }
 
     return result;
@@ -319,9 +301,14 @@ export const ResponsibleAutocompleteInput: React.FC<
                         </span>
                       )}
                     </div>
-                    {option.secondary && (
-                      <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                    {option.secondary !== undefined && (
+                      <div className="text-[11px] text-slate-600 truncate mt-0.5">
                         {option.secondary}
+                      </div>
+                    )}
+                    {option.tertiary !== undefined && (
+                      <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                        {option.tertiary}
                       </div>
                     )}
                   </button>

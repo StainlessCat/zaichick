@@ -66,6 +66,8 @@ export const App: React.FC = () => {
     setTechCards,
     weldingMaterials,
     setWeldingMaterials,
+    responsibleForemen,
+    setResponsibleForemen,
     facilityGeoOverrides,
     setFacilityGeoOverrides,
     locationModalFacilityName,
@@ -153,6 +155,7 @@ export const App: React.FC = () => {
     setWelders,
     setTechCards,
     setWeldingMaterials,
+    setResponsibleForemen,
     setUserAccounts,
     setAuditLogs,
     setTemplates,
@@ -290,6 +293,8 @@ export const App: React.FC = () => {
     setTechCards,
     weldingMaterials,
     setWeldingMaterials,
+    responsibleForemen,
+    setResponsibleForemen,
     serverFacilities,
     setServerFacilities,
     derivedFacilities,
@@ -665,6 +670,8 @@ export const App: React.FC = () => {
           setTechCards={setTechCards}
           weldingMaterials={weldingMaterials}
           setWeldingMaterials={setWeldingMaterials}
+          responsibleForemen={responsibleForemen}
+          setResponsibleForemen={setResponsibleForemen}
           facilityGeoOverrides={facilityGeoOverrides}
           setFacilityGeoOverrides={setFacilityGeoOverrides}
           auditLogs={auditLogs}

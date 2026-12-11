@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 import uuid
 from datetime import date, datetime
 from typing import Any, Literal
@@ -109,6 +110,7 @@ class NaksAttestationScopeColumn(BaseModel):
     max_diameter_mm: float | None = Field(default=None, ge=0.0)
     is_rebar_diameter: bool = False
     welding_positions: list[str] | None = None
+    welding_positions_by_detail: dict[str, list[str]] | None = None
     joint_root_types: list[str] | None = None
     rod_axis_positions: list[str] | None = None
     rebar_joint_types: list[str] | None = None
@@ -189,6 +191,40 @@ class WelderDocumentOut(BaseModel):
     created_at: datetime | None = None
 
 
+_WELDING_EXP_NUM_RE = re.compile(r"^\d+(?:\.\d+)?$")
+_WELDING_EXP_YEARS_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*(?:лет|года|год|г\.?)$", re.IGNORECASE)
+_WELDING_EXP_MONTHS_RE = re.compile(
+    r"^(\d+(?:\.\d+)?)\s*(?:месяцев|месяца|месяц|мес\.?)$", re.IGNORECASE
+)
+
+
+def _validate_welding_experience_value(value: str | None) -> str | None:
+    if value is None:
+        return None
+    raw = value.strip()
+    if not raw:
+        return None
+    normalized = raw.replace(",", ".")
+    if _WELDING_EXP_NUM_RE.match(normalized):
+        num = float(normalized)
+        if 0.0 <= num <= 70.0:
+            return normalized
+        raise ValueError("Стаж работы по сварке должен находиться в диапазоне от 0 до 70 лет.")
+    m_years = _WELDING_EXP_YEARS_RE.match(normalized)
+    if m_years:
+        num = float(m_years.group(1))
+        if 0.0 <= num <= 70.0:
+            return raw
+        raise ValueError("Стаж работы по сварке должен находиться в диапазоне от 0 до 70 лет.")
+    m_months = _WELDING_EXP_MONTHS_RE.match(normalized)
+    if m_months:
+        num = float(m_months.group(1))
+        if 0.0 <= num <= 840.0:
+            return raw
+        raise ValueError("Стаж работы по сварке не может превышать 70 лет.")
+    raise ValueError("Стаж работы по сварке должен указываться числом лет (от 0 до 70).")
+
+
 class WelderCreate(BaseModel):
     legacy_id: str | None = None
     stamp: str = Field(min_length=1, max_length=64)
@@ -207,7 +243,7 @@ class WelderCreate(BaseModel):
     admission_sheet_date: date | None = None
     admission_sheets: list[WelderAdmissionSheet] | None = None
     allowed_methods: list[str] = Field(default_factory=list)
-    crew_foreman: str = ""
+    crew_foreman: str | None = ""
     steel_groups: list[str] | None = None
     min_diameter_mm: float | None = None
     max_diameter_mm: float | None = None
@@ -215,6 +251,11 @@ class WelderCreate(BaseModel):
     max_wall_thickness_mm: float | None = None
     sort_order: int = 0
     naks_certs: list[WelderNaksCertIn] = Field(default_factory=list)
+
+    @field_validator("welding_experience")
+    @classmethod
+    def _validate_welding_experience(cls, value: str | None) -> str | None:
+        return _validate_welding_experience_value(value)
 
 
 class WelderUpdate(BaseModel):
@@ -244,6 +285,11 @@ class WelderUpdate(BaseModel):
     sort_order: int | None = None
     naks_certs: list[WelderNaksCertIn] | None = None
 
+    @field_validator("welding_experience")
+    @classmethod
+    def _validate_welding_experience(cls, value: str | None) -> str | None:
+        return _validate_welding_experience_value(value)
+
 
 class WelderOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -265,7 +311,7 @@ class WelderOut(BaseModel):
     admission_sheet_date: date | None = None
     admission_sheets: list[WelderAdmissionSheet] | None = None
     allowed_methods: list[str] = Field(default_factory=list)
-    crew_foreman: str
+    crew_foreman: str = ""
     steel_groups: list[str] | None = None
     min_diameter_mm: float | None = None
     max_diameter_mm: float | None = None
@@ -338,6 +384,7 @@ class TechCardInterruptionPolicy(BaseModel):
 class TechCardApprovalSignatory(BaseModel):
     role: str = Field(min_length=1, max_length=128)
     organization: str = Field(default="", max_length=255)
+    position: str | None = Field(default=None, max_length=255)
     full_name: str = Field(default="", max_length=255)
     signed_date: str | None = Field(default=None, max_length=32)
 
@@ -387,8 +434,11 @@ class TechCardCreate(BaseModel):
     elem2_max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
     recommended_materials: str = ""
     root_pass_materials: str | None = Field(default=None, max_length=1000)
+    root_pass_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     fill_pass_materials: str | None = Field(default=None, max_length=1000)
+    fill_pass_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     cap_pass_materials: str | None = Field(default=None, max_length=1000)
+    cap_pass_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     min_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     max_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     min_welders_count: int | None = Field(default=None, ge=1, le=20)
@@ -435,8 +485,11 @@ class TechCardUpdate(BaseModel):
     elem2_max_wall_thickness_mm: float | None = Field(default=None, ge=0.0)
     recommended_materials: str | None = None
     root_pass_materials: str | None = Field(default=None, max_length=1000)
+    root_pass_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     fill_pass_materials: str | None = Field(default=None, max_length=1000)
+    fill_pass_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     cap_pass_materials: str | None = Field(default=None, max_length=1000)
+    cap_pass_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     min_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     max_electrode_diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     min_welders_count: int | None = Field(default=None, ge=1, le=20)
@@ -485,8 +538,11 @@ class TechCardOut(BaseModel):
     elem2_max_wall_thickness_mm: float | None = None
     recommended_materials: str
     root_pass_materials: str | None = None
+    root_pass_electrode_diameter_mm: float | None = None
     fill_pass_materials: str | None = None
+    fill_pass_electrode_diameter_mm: float | None = None
     cap_pass_materials: str | None = None
+    cap_pass_electrode_diameter_mm: float | None = None
     min_electrode_diameter_mm: float | None = None
     max_electrode_diameter_mm: float | None = None
     min_welders_count: int | None = None
@@ -590,6 +646,35 @@ class InspectorOut(BaseModel):
     cert_level: str
     lab_name: str
     created_at: datetime | None = None
+
+
+class ResponsibleForemanCreate(BaseModel):
+    full_name: str = Field(min_length=1, max_length=255)
+    naks_level: str = Field(default="", max_length=64)
+    cert_number: str = Field(default="", max_length=128)
+    cert_date: date | None = None
+
+
+class ResponsibleForemanUpdate(BaseModel):
+    version: int = Field(ge=1)
+    full_name: str | None = Field(default=None, min_length=1, max_length=255)
+    naks_level: str | None = Field(default=None, max_length=64)
+    cert_number: str | None = Field(default=None, max_length=128)
+    cert_date: date | None = None
+
+
+class ResponsibleForemanOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    full_name: str
+    naks_level: str
+    cert_number: str
+    cert_date: date | None = None
+    record_status: RecordStatusEnum = RecordStatusEnum.DRAFT
+    created_by_id: uuid.UUID | None = None
+    version: int
+    created_at: datetime | None = None
+    updated_at: datetime | None = None
 
 
 # ---------------------------------------------------------------------------

@@ -137,9 +137,8 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
   onRemovePreheatRule,
 }) => {
   const tw: TechCardThermalWeatherRegime = tcForm.thermalWeatherRegime || {};
-  const ip: TechCardInterruptionPolicy = tcForm.interruptionPolicy || {
-    mode: 'allowed_with_conditions',
-  };
+  const ip: TechCardInterruptionPolicy | undefined = tcForm.interruptionPolicy;
+  const interruptionMode = ip?.mode;
 
   const patchThermal = (patch: Partial<TechCardThermalWeatherRegime>) => {
     setTcForm((prev) => ({
@@ -454,7 +453,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
             type="button"
             onClick={() => patchInterruption({ mode: 'continuous_only' })}
             className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
-              ip.mode === 'continuous_only'
+              interruptionMode === 'continuous_only'
                 ? 'border-amber-500 bg-amber-50/70'
                 : 'border-slate-200 bg-white hover:bg-slate-50'
             }`}
@@ -471,7 +470,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
             type="button"
             onClick={() => patchInterruption({ mode: 'allowed_with_conditions' })}
             className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
-              ip.mode !== 'continuous_only'
+              interruptionMode === 'allowed_with_conditions'
                 ? 'border-[#1e3799] bg-sky-50/60'
                 : 'border-slate-200 bg-white hover:bg-slate-50'
             }`}
@@ -485,7 +484,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
           </button>
         </div>
 
-        {ip.mode !== 'continuous_only' && (
+        {interruptionMode === 'allowed_with_conditions' && (
           <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
@@ -494,7 +493,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
                 </label>
                 <input
                   type="text"
-                  value={ip.minFillFraction || ''}
+                  value={ip?.minFillFraction || ''}
                   onChange={(e) =>
                     patchInterruption({ minFillFraction: e.target.value })
                   }
@@ -510,7 +509,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
                   type="number"
                   step="0.5"
                   min={0}
-                  value={ip.maxPauseHours ?? ''}
+                  value={ip?.maxPauseHours ?? ''}
                   placeholder="24"
                   onChange={(e) =>
                     patchInterruption({
@@ -526,7 +525,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
               <label className="inline-flex items-center gap-2 text-slate-700 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  checked={Boolean(ip.requireInsulationDuringPause)}
+                  checked={Boolean(ip?.requireInsulationDuringPause)}
                   onChange={(e) =>
                     patchInterruption({
                       requireInsulationDuringPause: e.target.checked,
@@ -540,7 +539,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
               <label className="inline-flex items-center gap-2 text-slate-700 cursor-pointer select-none">
                 <input
                   type="checkbox"
-                  checked={Boolean(ip.requireReheatBeforeResume)}
+                  checked={Boolean(ip?.requireReheatBeforeResume)}
                   onChange={(e) =>
                     patchInterruption({
                       requireReheatBeforeResume: e.target.checked,
@@ -560,7 +559,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
           </label>
           <textarea
             rows={2}
-            value={ip.notes || ''}
+            value={ip?.notes || ''}
             onChange={(e) => patchInterruption({ notes: e.target.value })}
             placeholder="Напр.: для Т+СДТ перерыв сварки запрещён в связи с риском холодных трещин"
             className="w-full px-3 py-2 border border-slate-300 rounded-md text-xs resize-none"

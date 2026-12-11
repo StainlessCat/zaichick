@@ -428,5 +428,55 @@ describe('passportSmartInput', () => {
       expect(afterFactory2.elem2HeatNumber).toBe('ПЛ-АВК-200');
       expect(afterFactory2.elem2BatchNumber).toBe('АВК-14');
     });
+
+    it('предлагает заводские номера только из АВК и отмечает исчерпанные номера флагом isExhausted', () => {
+      const usedElbowJoint1 = makeJoint({
+        id: 'j-u1',
+        elem1Name: 'Отвод 90°',
+        elem1FactoryNumber: 'SN-001',
+      });
+      const usedElbowJoint2 = makeJoint({
+        id: 'j-u2',
+        elem2Name: 'Отвод 90°',
+        elem2FactoryNumber: 'SN-001',
+      });
+      const elbowLrv = makeLrv({
+        id: 'lrv-elbow',
+        lrvCode: 'ЛРВ-ОТВ',
+        shortName: 'Отвод 90°',
+        unit: 'шт',
+        batches: [
+          {
+            id: 'b-elbow',
+            materialId: 'lrv-elbow',
+            actNumber: 'АВК-20',
+            actDate: '2026-06-01',
+            certificateNumber: 'СЕРТ-20',
+            serialNumbers: ['SN-001', 'SN-002'],
+            quantity: 2,
+            unit: 'шт',
+            verdict: 'accepted',
+          },
+        ],
+      });
+      const historyJointWithExtraFac = makeJoint({
+        id: 'j-extra',
+        lrv1Code: 'ЛРВ-ОТВ',
+        elem1Name: 'Отвод 90°',
+        elem1FactoryNumber: 'HIST-ONLY-999',
+      });
+
+      const res = buildElementTraceabilitySuggestions({
+        selectedLrvItem: elbowLrv,
+        allJoints: [usedElbowJoint1, usedElbowJoint2, historyJointWithExtraFac],
+        currentJointId: 'j-new',
+        elemName: 'Отвод 90°',
+      });
+
+      // Заводские номера только из АВК (без HIST-ONLY-999)
+      expect(res.factoryNumber.map((s) => s.value)).toEqual(['SN-001', 'SN-002']);
+      expect(res.factoryNumber[0].isExhausted).toBe(true);
+      expect(res.factoryNumber[1].isExhausted).toBe(false);
+    });
   });
 });

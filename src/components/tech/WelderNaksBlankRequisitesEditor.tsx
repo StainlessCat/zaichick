@@ -7,7 +7,6 @@ import {
 import { WelderNaksCert } from '../../types/welding';
 import {
   formatDateDDMMYYYY,
-  isValidHttpUrlInput,
   NAKS_ATTESTATION_KINDS,
 } from '../../utils/weldingLogic';
 
@@ -27,14 +26,11 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
     (cert.attestationPlace?.trim() ? 1 : 0) +
     (cert.specialPrepCert?.trim() ? 1 : 0) +
     (cert.attestationCenter?.trim() ? 1 : 0) +
-    (cert.attestationComplianceNumber?.trim() ? 1 : 0) +
-    (cert.naksCheckUrl?.trim() ? 1 : 0);
+    (cert.attestationComplianceNumber?.trim() ? 1 : 0);
 
   const [isExpanded, setIsExpanded] = useState(filledCount > 0);
   const centerListId = React.useId();
   const kindListId = React.useId();
-
-  const urlValid = isValidHttpUrlInput(cert.naksCheckUrl);
 
   return (
     <div className="rounded-md bg-white border border-slate-200 overflow-hidden">
@@ -219,27 +215,6 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
                 className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
               />
             </div>
-          </div>
-
-          {/* Строка 3: Ссылка проверки НАКС */}
-          <div>
-            <label className="flex items-center justify-between text-[10px] text-slate-500 mb-0.5">
-              <span>Ссылка проверки в реестре НАКС</span>
-              {!urlValid && (
-                <span className="text-rose-600 font-semibold">
-                  Допускаются только адреса http:// или https://
-                </span>
-              )}
-            </label>
-            <input
-              type="url"
-              value={cert.naksCheckUrl || ''}
-              onChange={(e) => onChange({ naksCheckUrl: e.target.value })}
-              placeholder="http://naks.ru/check/"
-              className={`w-full px-2 py-1 bg-white border rounded font-mono text-[11px] ${
-                urlValid ? 'border-slate-300' : 'border-rose-400 bg-rose-50/40'
-              }`}
-            />
           </div>
         </div>
       )}

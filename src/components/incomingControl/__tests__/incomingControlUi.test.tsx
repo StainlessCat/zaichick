@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { IncomingControlAct } from '../../../types/incomingControl';
+import { ActCertificatesSection } from '../ActCertificatesSection';
 import { ActCommissionSection } from '../ActCommissionSection';
 import { ActHeaderProductSection } from '../ActHeaderProductSection';
 import { IncomingControlActsTable } from '../IncomingControlActsTable';
@@ -203,5 +204,47 @@ describe('Incoming Control UI updates', () => {
     expect(incompleteRowSnippet).toContain('data-incomplete="true"');
     expect(incompleteRowSnippet).toContain('bg-amber-50/95');
     expect(incompleteRowSnippet).toContain('Не все поля заполнены');
+  });
+
+  it('warns on piece serial count mismatch and rejects certificate date later than actDate', () => {
+    const html = renderToStaticMarkup(
+      <ActCertificatesSection
+        actDate="2026-09-10"
+        certificates={[
+          {
+            key: 'c-1',
+            certificateTitle: 'Паспорт',
+            certificateNumber: '123',
+            certificateDate: '2026-09-12',
+            unit: 'шт',
+            quantity: '5',
+            secondaryQtyNote: '',
+            manufacturingNtd: 'ГОСТ 17375',
+            manufacturingNtd2: '',
+            manufacturer: 'ЧТПЗ',
+            serialNumbersText: '101-103',
+            batchAndBundle: '',
+            heatNumber: '',
+            verdict: 'accepted',
+            rejectionReason: '',
+          },
+        ]}
+        matchedLrv={null}
+        facilityId="fac-1"
+        productName="Отвод"
+        libraryDocuments={[]}
+        attachedDocIds={[]}
+        onAttachLibraryDoc={vi.fn()}
+        onDetachDoc={vi.fn()}
+        onUploadLocalFile={vi.fn()}
+        onError={vi.fn()}
+        onChangeCertificate={vi.fn()}
+        onAddCertificate={vi.fn()}
+        onRemoveCertificate={vi.fn()}
+      />
+    );
+
+    expect(html).toContain('Дата сертификата не может быть позже даты акта входного контроля');
+    expect(html).toContain('Количество заводских номеров для штучных изделий (3) не соответствует общему количеству изделий в акте (5 шт.)');
   });
 });

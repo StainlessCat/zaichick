@@ -188,20 +188,6 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
           onResizeStart={handleWelderResizeStart}
           onAutoFit={() => handleWelderAutoFit('admissionSheet', 170)}
         />
-        <TableColumnFilterHeader
-          columnKey="crewForeman"
-          label="Мастер / Прораб"
-          rows={preFilteredWelders}
-          getValue={welderGetters.crewForeman}
-          activeFilters={welderFilters}
-          onApplyFilter={handleApplyWelderFilter}
-          sortConfig={welderSort}
-          onSort={(k, dir) => setWelderSort({ key: k, direction: dir })}
-          width={getWelderColWidth('crewForeman')}
-          minWidth={110}
-          onResizeStart={handleWelderResizeStart}
-          onAutoFit={() => handleWelderAutoFit('crewForeman', 165)}
-        />
         {usageCounts && (
           <th
             style={{
@@ -242,7 +228,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
       {filteredWelders.length === 0 ? (
         <tr>
           <td
-            colSpan={usageCounts ? 10 : 9}
+            colSpan={usageCounts ? 9 : 8}
             className="py-10 text-center text-slate-500 text-xs"
           >
             {weldersTotalCount === 0
@@ -499,15 +485,6 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                       : ''}
                   </span>
                 )}
-              </td>
-              <td
-                style={{
-                  width: getWelderColWidth('crewForeman'),
-                  minWidth: getWelderColWidth('crewForeman'),
-                }}
-                className="py-2.5 px-3 text-slate-700"
-              >
-                {w.crewForeman || '—'}
               </td>
               {usageCounts && (
                 <td

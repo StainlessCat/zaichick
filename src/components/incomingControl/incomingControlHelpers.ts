@@ -351,3 +351,167 @@ export function formatDateRu(iso?: string): string {
   if (!y || !m || !d) return iso;
   return `${d}.${m}.${y}`;
 }
+
+const MAX_SERIAL_RANGE_EXPANSION = 1000;
+
+function formatExpandedSerialNumber(
+  prefix: string,
+  num: number,
+  startStr: string,
+  endStr: string
+): string {
+  const shouldPad =
+    startStr.length === endStr.length && startStr.startsWith('0');
+  const numStr = shouldPad
+    ? String(num).padStart(startStr.length, '0')
+    : String(num);
+  return `${prefix}${numStr}`;
+}
+
+/**
+ * Разбирает список заводских номеров с поддержкой диапазонов через дефис
+ * (напр., "101-105", "01-05", "КП-01-КП-05", "А10-А14", "Т-10-15").
+ * Одиночные заводские номера труб с дефисом (напр., "35-10168") сохраняются целиком.
+ */
+export function parseSerialNumbersWithRanges(rawText: string): string[] {
+  const tokens = (rawText || '')
+    .split(/[,;\n]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  const result: string[] = [];
+
+  for (const token of tokens) {
+    // 1. Чистый числовой диапазон: "101-105" или "01 - 05"
+    const pureMatch = token.match(/^(\d+)\s*-\s*(\d+)$/);
+    if (pureMatch) {
+      const start = parseInt(pureMatch[1], 10);
+      const end = parseInt(pureMatch[2], 10);
+      if (
+        !Number.isNaN(start) &&
+        !Number.isNaN(end) &&
+        end >= start &&
+        end - start <= MAX_SERIAL_RANGE_EXPANSION
+      ) {
+        for (let n = start; n <= end; n += 1) {
+          result.push(
+            formatExpandedSerialNumber('', n, pureMatch[1], pureMatch[2])
+          );
+        }
+        continue;
+      }
+      result.push(token);
+      continue;
+    }
+
+    // 2. Диапазон с одинаковым префиксом с обеих сторон: "КП-01 - КП-05", "А10-А14"
+    const dualPrefixMatch = token.match(
+      /^([^\d\s]+?)\s*(\d+)\s*-\s*([^\d\s]+?)\s*(\d+)$/
+    );
+    if (
+      dualPrefixMatch &&
+      dualPrefixMatch[1] === dualPrefixMatch[3]
+    ) {
+      const prefix = dualPrefixMatch[1];
+      const start = parseInt(dualPrefixMatch[2], 10);
+      const end = parseInt(dualPrefixMatch[4], 10);
+      if (
+        !Number.isNaN(start) &&
+        !Number.isNaN(end) &&
+        end >= start &&
+        end - start <= MAX_SERIAL_RANGE_EXPANSION
+      ) {
+        for (let n = start; n <= end; n += 1) {
+          result.push(
+            formatExpandedSerialNumber(
+              prefix,
+              n,
+              dualPrefixMatch[2],
+              dualPrefixMatch[4]
+            )
+          );
+        }
+        continue;
+      }
+    }
+
+    // 3. Диапазон с общим буквенным/символьным префиксом в начале: "Т-01-05" или "№1-10"
+    const shortPrefixMatch = token.match(
+      /^([A-Za-zА-Яа-яЁё№.#/_-]+?)(\d+)\s*-\s*(\d+)$/
+    );
+    if (shortPrefixMatch) {
+      const prefix = shortPrefixMatch[1];
+      const start = parseInt(shortPrefixMatch[2], 10);
+      const end = parseInt(shortPrefixMatch[3], 10);
+      if (
+        !Number.isNaN(start) &&
+        !Number.isNaN(end) &&
+        end >= start &&
+        end - start <= 500
+      ) {
+        for (let n = start; n <= end; n += 1) {
+          result.push(
+            formatExpandedSerialNumber(
+              prefix,
+              n,
+              shortPrefixMatch[2],
+              shortPrefixMatch[3]
+            )
+          );
+        }
+        continue;
+      }
+    }
+
+    result.push(token);
+  }
+
+  return result;
+}
+
+export interface PieceSerialValidationItem {
+  unit: string;
+  quantity: string | number;
+  serialNumbersText: string;
+}
+
+export interface PieceSerialValidationSummary {
+  hasPieceItems: boolean;
+  totalPieceQty: number;
+  totalPieceSerials: number;
+  hasCountMismatch: boolean;
+}
+
+export function validatePieceSerialNumbersSummary(
+  items: PieceSerialValidationItem[]
+): PieceSerialValidationSummary {
+  let hasPieceItems = false;
+  let totalPieceQty = 0;
+  let totalPieceSerials = 0;
+
+  for (const item of items) {
+    if (item.unit !== 'шт') continue;
+    hasPieceItems = true;
+    const qty =
+      typeof item.quantity === 'number'
+        ? item.quantity
+        : parseFloat(String(item.quantity || '').replace(',', '.'));
+    if (Number.isFinite(qty) && qty > 0) {
+      totalPieceQty += qty;
+    }
+    totalPieceSerials += parseSerialNumbersWithRanges(item.serialNumbersText).length;
+  }
+
+  const hasCountMismatch =
+    hasPieceItems &&
+    totalPieceQty > 0 &&
+    Math.abs(totalPieceSerials - totalPieceQty) > 1e-6;
+
+  return {
+    hasPieceItems,
+    totalPieceQty,
+    totalPieceSerials,
+    hasCountMismatch,
+  };
+}
+

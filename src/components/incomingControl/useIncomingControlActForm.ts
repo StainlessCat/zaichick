@@ -24,7 +24,9 @@ import type { CertificateDraft } from './ActCertificatesSection';
 import {
   buildResponsibleAutocompleteSources,
   filterLrvItemsByRdCode,
+  formatDateRu,
   normalizeInspectionMode,
+  parseSerialNumbersWithRanges,
   resolveLrvValidityForRdChange,
 } from './incomingControlHelpers';
 
@@ -635,10 +637,13 @@ export function useIncomingControlActForm({
         setError(`Сертификат № ${i + 1}: укажите корректное количество больше 0.`);
         return;
       }
-      const serials = cert.serialNumbersText
-        .split(/[,;\n]+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
+      if (cert.certificateDate && actDate && cert.certificateDate > actDate) {
+        setError(
+          `Сертификат № ${i + 1}: дата сертификата (${formatDateRu(cert.certificateDate)}) не может быть позже даты акта входного контроля (${formatDateRu(actDate)}).`
+        );
+        return;
+      }
+      const serials = parseSerialNumbersWithRanges(cert.serialNumbersText);
 
       builtItems.push({
         id: editingAct?.items[i]?.id || `draft-${i}`,

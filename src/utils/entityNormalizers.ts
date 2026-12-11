@@ -46,8 +46,11 @@ export function normalizeTechCard(tc: Partial<TechCardItem>): TechCardItem {
     maxJoinedWallThicknessMm: tc.maxJoinedWallThicknessMm ?? null,
     recommendedMaterials: tc.recommendedMaterials || '',
     rootPassMaterials: tc.rootPassMaterials || undefined,
+    rootPassElectrodeDiameterMm: tc.rootPassElectrodeDiameterMm ?? null,
     fillPassMaterials: tc.fillPassMaterials || undefined,
+    fillPassElectrodeDiameterMm: tc.fillPassElectrodeDiameterMm ?? null,
     capPassMaterials: tc.capPassMaterials || undefined,
+    capPassElectrodeDiameterMm: tc.capPassElectrodeDiameterMm ?? null,
     minWeldersCount:
       tc.minWeldersCount !== null && tc.minWeldersCount !== undefined
         ? Number(tc.minWeldersCount)
@@ -108,6 +111,11 @@ export function normalizeWelderProfile(w: Partial<WelderProfile>): WelderProfile
                 ? [...col.electrodeCoatingTypes]
                 : undefined,
               weldingPositions: col.weldingPositions ? [...col.weldingPositions] : undefined,
+              weldingPositionsByDetail: col.weldingPositionsByDetail
+                ? Object.fromEntries(
+                    Object.entries(col.weldingPositionsByDetail).map(([k, v]) => [k, [...v]])
+                  )
+                : undefined,
               jointRootTypes: col.jointRootTypes ? [...col.jointRootTypes] : undefined,
               rodAxisPositions: col.rodAxisPositions ? [...col.rodAxisPositions] : undefined,
               rebarJointTypes: col.rebarJointTypes ? [...col.rebarJointTypes] : undefined,

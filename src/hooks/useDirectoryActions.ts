@@ -5,6 +5,7 @@ import {
   LRVItem,
   NdtLabRequest,
   ProjectLineItem,
+  ResponsibleForeman,
   TechCardItem,
   UserAccount,
   WelderProfile,
@@ -17,6 +18,7 @@ import {
   useDirectoryErrorHandlers,
   useEnsureFacilityId,
   useFacilityPassportActions,
+  useForemenActions,
   useLineListActions,
   useLrvActions,
   useMaterialsActions,
@@ -44,6 +46,8 @@ export interface UseDirectoryActionsParams {
   setWeldingMaterials: React.Dispatch<
     React.SetStateAction<WeldingMaterialCertificate[]>
   >;
+  responsibleForemen: ResponsibleForeman[];
+  setResponsibleForemen: React.Dispatch<React.SetStateAction<ResponsibleForeman[]>>;
   serverFacilities: FacilityObject[];
   setServerFacilities: React.Dispatch<React.SetStateAction<FacilityObject[]>>;
   derivedFacilities: FacilityObject[];
@@ -109,6 +113,8 @@ export function useDirectoryActions(params: UseDirectoryActionsParams) {
     setTechCards,
     weldingMaterials,
     setWeldingMaterials,
+    responsibleForemen,
+    setResponsibleForemen,
     serverFacilities,
     setServerFacilities,
     derivedFacilities,
@@ -207,6 +213,18 @@ export function useDirectoryActions(params: UseDirectoryActionsParams) {
     reportError,
   });
 
+  const foremenActions = useForemenActions({
+    currentUser,
+    responsibleForemen,
+    setResponsibleForemen,
+    bumpRevisionMeta,
+    isAuthenticated,
+    setIsDbSyncing,
+    setIsLoginModalOpen,
+    notifyError,
+    reportError,
+  });
+
   const materialsActions = useMaterialsActions({
     currentUser,
     weldingMaterials,
@@ -293,6 +311,7 @@ export function useDirectoryActions(params: UseDirectoryActionsParams) {
     ...facilityPassportActions,
     ...weldersActions,
     ...techCardsActions,
+    ...foremenActions,
     ...materialsActions,
     ...lrvActions,
     ...systemActions,

@@ -56,6 +56,7 @@ export interface TechCardEditModalProps {
   setTcForm: React.Dispatch<React.SetStateAction<TechCardItem>>;
   techCards: TechCardItem[];
   materialSuggestions: string[];
+  positionSuggestions: string[];
   modalError: string;
   isSaving: boolean;
   setIsSaving: React.Dispatch<React.SetStateAction<boolean>>;
@@ -96,6 +97,7 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
   setTcForm,
   techCards,
   materialSuggestions,
+  positionSuggestions,
   modalError,
   isSaving,
   setIsSaving,
@@ -134,15 +136,12 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
     setTcForm((prev) => {
       const current = getTechCardElementCombinations(prev);
       const exists = current.includes(comb);
-      if (exists && current.length === 1) {
-        return prev;
-      }
       const next = exists
         ? current.filter((c) => c !== comb)
         : [...current, comb];
       return {
         ...prev,
-        elementCombination: next[0],
+        elementCombination: next[0] || ('' as ElementCombination),
         elementCombinations: next,
       };
     });
@@ -296,8 +295,12 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                     <option value="">— Создать с нуля —</option>
                     {techCards.map((tc) => (
                       <option key={tc.id} value={tc.id}>
-                        {tc.number} · {tc.weldingType} · Ø {tc.minDiameterMm}–{tc.maxDiameterMm} мм ·{' '}
-                        {tc.title}
+                        {tc.number}
+                        {tc.weldingType ? ` · ${tc.weldingType}` : ''}
+                        {tc.minDiameterMm != null && tc.maxDiameterMm != null
+                          ? ` · Ø ${tc.minDiameterMm}–${tc.maxDiameterMm} мм`
+                          : ''}
+                        {tc.title ? ` · ${tc.title}` : ''}
                       </option>
                     ))}
                   </select>
@@ -319,9 +322,9 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Способ сварки</label>
+                  <label className="block font-medium text-slate-700 mb-1">Способ сварки *</label>
                   <select
-                    value={tcForm.weldingType}
+                    value={tcForm.weldingType || ''}
                     onChange={(e) =>
                       setTcForm((prev) => ({
                         ...prev,
@@ -330,6 +333,7 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                     }
                     className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
                   >
+                    <option value="">— Выберите —</option>
                     <option value="РАД+РД">РАД+РД</option>
                     <option value="РАД">РАД</option>
                     <option value="РД">РД</option>
@@ -408,7 +412,7 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                     Тип соединения *
                   </label>
                   <select
-                    value={tcForm.jointKind || 'Стыковое'}
+                    value={tcForm.jointKind || ''}
                     onChange={(e) =>
                       setTcForm((prev) => ({
                         ...prev,
@@ -417,6 +421,7 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                     }
                     className="w-full px-3 py-2 border border-slate-300 rounded-md font-medium"
                   >
+                    <option value="">— Выберите —</option>
                     <option value="Стыковое">Стыковое соединение</option>
                     <option value="Угловое">Угловое соединение</option>
                   </select>
@@ -712,6 +717,7 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
               tcForm={tcForm}
               setTcForm={setTcForm}
               isEditingExisting={Boolean(tcModal.item)}
+              positionSuggestions={positionSuggestions}
               onOpenDocuments={
                 tcModal.item && onOpenDocuments
                   ? () => onOpenDocuments(tcModal.item!)

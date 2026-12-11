@@ -4,6 +4,7 @@ import {
 } from '../types/welding';
 import {
   buildUniqueLineId,
+  detectLrvElementType,
   formatDateDDMMYY,
   getLrvItemDn1,
   getLrvItemDn2,
@@ -11,6 +12,12 @@ import {
   mmToInchDiameter,
   resolveLrvFullName,
 } from './weldingLogic';
+import { getMaxWeldEndsForElement } from './integrity/jointValidation';
+import {
+  computeBasePipeSpoolUsage,
+  countFactoryNumberWeldEnds,
+  parseSpoolFactoryNumber,
+} from './pipe/pipeSpool';
 
 export interface CreateJointContextParams {
   objectName: string;
@@ -517,6 +524,9 @@ export interface TraceabilitySuggestion {
   value: string;
   source: 'avk' | 'history_same_lrv' | 'history_analog';
   meta: string;
+  isExhausted?: boolean;
+  usedCount?: number;
+  maxEnds?: number;
   bundle?: TraceabilityBundle;
 }
 
@@ -554,6 +564,7 @@ function mergeSuggestionList(
       map.set(key, {
         ...entry,
         value: val,
+        isExhausted: Boolean(entry.isExhausted || existing.isExhausted),
         bundle: {
           certNumber: entry.bundle?.certNumber || existing.bundle?.certNumber,
           heatNumber: entry.bundle?.heatNumber || existing.bundle?.heatNumber,
@@ -563,6 +574,7 @@ function mergeSuggestionList(
     } else {
       map.set(key, {
         ...existing,
+        isExhausted: Boolean(existing.isExhausted || entry.isExhausted),
         bundle: {
           certNumber: existing.bundle?.certNumber || entry.bundle?.certNumber,
           heatNumber: existing.bundle?.heatNumber || entry.bundle?.heatNumber,
@@ -651,16 +663,43 @@ export function buildElementTraceabilitySuggestions(params: {
       batchRaw.push({ value: batchNumber, source: 'avk', meta, bundle });
     }
 
+    const effectiveName = elemName || selectedLrvItem?.shortName || '';
+    const maxEnds = getMaxWeldEndsForElement(effectiveName);
+    const isPipeElement = detectLrvElementType(effectiveName) === 'Труба';
+
     for (const sn of batch.serialNumbers || []) {
       const cleanSn = (sn || '').trim();
-      if (cleanSn) {
-        factoryRaw.push({
-          value: cleanSn,
-          source: 'avk',
-          meta,
-          bundle: hasAnyBundleValue(bundle) ? bundle : undefined,
-        });
+      if (!cleanSn) continue;
+      const usedCount = countFactoryNumberWeldEnds(cleanSn, allJoints, currentJointId);
+      const spoolUsage = isPipeElement
+        ? computeBasePipeSpoolUsage(
+            parseSpoolFactoryNumber(cleanSn).baseFactoryNumber,
+            undefined,
+            allJoints,
+            currentJointId
+          )
+        : null;
+      const isExhausted =
+        usedCount >= maxEnds ||
+        Boolean(spoolUsage && spoolUsage.totalLengthM >= 12 - 1e-6);
+
+      const itemMetaParts = [...metaParts];
+      if (usedCount > 0) {
+        itemMetaParts.push(`исп. ${usedCount}/${maxEnds}`);
       }
+      if (spoolUsage && spoolUsage.totalLengthM > 0) {
+        itemMetaParts.push(`${spoolUsage.totalLengthM.toFixed(1)}/12 м`);
+      }
+
+      factoryRaw.push({
+        value: cleanSn,
+        source: 'avk',
+        meta: itemMetaParts.join(' · '),
+        isExhausted,
+        usedCount,
+        maxEnds,
+        bundle: hasAnyBundleValue(bundle) ? bundle : undefined,
+      });
     }
   }
 
@@ -740,14 +779,6 @@ export function buildElementTraceabilitySuggestions(params: {
       if (batchNumber) metaParts.push(`парт. ${batchNumber}`);
       const meta = metaParts.join(' · ');
 
-      if (factoryNumber) {
-        factoryRaw.push({
-          value: factoryNumber,
-          source,
-          meta,
-          bundle: hasAnyBundleValue(bundle) ? bundle : undefined,
-        });
-      }
       if (certNumber) {
         certRaw.push({
           value: certNumber,

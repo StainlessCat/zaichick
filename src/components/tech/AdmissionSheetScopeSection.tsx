@@ -111,12 +111,13 @@ export const AdmissionSheetScopeSection: React.FC<
             Способ сварки
           </label>
           <select
-            value={form.scopeWeldingType || form.weldingType}
+            value={form.scopeWeldingType || form.weldingType || ''}
             onChange={(e) =>
-              onChange({ scopeWeldingType: e.target.value as WeldingType })
+              onChange({ scopeWeldingType: (e.target.value || undefined) as WeldingType | undefined })
             }
             className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
           >
+            <option value="">— Выберите —</option>
             {allWeldingMethods.map((m) => (
               <option key={m} value={m}>
                 {m}
@@ -449,19 +450,20 @@ export const AdmissionSheetScopeSection: React.FC<
                 step="0.1"
                 min="1"
                 max="5"
-                value={form.maxWallThicknessRatio ?? 2.0}
+                value={form.maxWallThicknessRatio ?? ''}
                 onChange={(e) =>
                   onChange({
-                    maxWallThicknessRatio: parseNumOrUndefined(e.target.value) ?? 2.0,
+                    maxWallThicknessRatio: parseNumOrUndefined(e.target.value),
                   })
                 }
+                placeholder="2.0"
                 className="w-14 px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px]"
               />
             </label>
             <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-700 cursor-pointer select-none">
               <input
                 type="checkbox"
-                checked={form.requireInnerRootBackweldDn1000 !== false}
+                checked={Boolean(form.requireInnerRootBackweldDn1000)}
                 onChange={(e) =>
                   onChange({ requireInnerRootBackweldDn1000: e.target.checked })
                 }

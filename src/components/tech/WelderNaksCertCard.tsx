@@ -1,17 +1,16 @@
-import React, { useState } from 'react';
-import { Plus, ShieldCheck, Trash2, X } from 'lucide-react';
+import React from 'react';
+import { ShieldCheck, Trash2 } from 'lucide-react';
 import {
-  NaksOpoGroupScope,
   WelderNaksCert,
   WeldingType,
 } from '../../types/welding';
 import {
   checkNaksCertStatus,
   checkWorkConfirmationStatus,
-  NAKS_OPO_GROUPS,
 } from '../../utils/weldingLogic';
 import { WelderNaksScopeColumnsEditor } from './WelderNaksScopeColumnsEditor';
 import { WelderNaksBlankRequisitesEditor } from './WelderNaksBlankRequisitesEditor';
+import { NaksOpoGroupPicker } from './NaksOpoGroupPicker';
 
 export interface WelderNaksCertCardProps {
   index: number;
@@ -23,26 +22,14 @@ export interface WelderNaksCertCardProps {
   onRemove: () => void;
 }
 
-function parsePointsInput(raw: string): string[] {
-  return raw
-    .split(/[,;\s]+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
-}
-
 export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
   index,
   cert,
   allWeldingMethods,
   attestationCenterSuggestions = [],
-  opoPointsSuggestions = [],
   onChange,
   onRemove,
 }) => {
-  const [newOpoGroup, setNewOpoGroup] = useState('НГДО');
-  const [newOpoPoints, setNewOpoPoints] = useState('');
-  const opoPointsListId = React.useId();
-
   const opoGroups = cert.opoGroups || [];
 
   const certExpiryStatus = cert.expiryDate
@@ -50,44 +37,9 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
     : null;
 
   const workStatus =
-    cert.lastWorkConfirmationDate || cert.issueDate
+    cert.lastWorkConfirmationDate && cert.lastWorkConfirmationDate.trim()
       ? checkWorkConfirmationStatus(cert.lastWorkConfirmationDate, cert.issueDate)
       : null;
-
-  const handleAddOpoGroup = () => {
-    const code = newOpoGroup.trim().toUpperCase();
-    if (!code) return;
-    const pts = parsePointsInput(newOpoPoints);
-    const existsIdx = opoGroups.findIndex(
-      (g) => g.group.toUpperCase() === code
-    );
-    let next: NaksOpoGroupScope[];
-    if (existsIdx >= 0) {
-      next = opoGroups.map((g, i) =>
-        i === existsIdx
-          ? {
-              group: code,
-              points: Array.from(new Set([...(g.points || []), ...pts])),
-            }
-          : g
-      );
-    } else {
-      next = [...opoGroups, { group: code, points: pts }];
-    }
-    onChange({ opoGroups: next });
-    setNewOpoPoints('');
-  };
-
-  const handleRemoveOpoGroup = (gIdx: number) => {
-    onChange({ opoGroups: opoGroups.filter((_, i) => i !== gIdx) });
-  };
-
-  const handleUpdateOpoPoints = (gIdx: number, raw: string) => {
-    const next = opoGroups.map((g, i) =>
-      i === gIdx ? { ...g, points: parsePointsInput(raw) } : g
-    );
-    onChange({ opoGroups: next });
-  };
 
   return (
     <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
@@ -151,12 +103,13 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
             Способ
           </label>
           <select
-            value={cert.weldingType}
+            value={cert.weldingType || ''}
             onChange={(e) =>
               onChange({ weldingType: e.target.value as WeldingType })
             }
             className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
           >
+            <option value="">— Выберите —</option>
             {allWeldingMethods.map((m) => (
               <option key={m} value={m}>
                 {m}
@@ -199,8 +152,9 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
           />
         </div>
         <div>
-          <label className="block text-[10px] text-slate-500 mb-0.5">
-            Отметка о работе
+          <label className="flex items-center justify-between text-[10px] text-slate-500 mb-0.5">
+            <span>Отметка о работе</span>
+            <span className="text-slate-400">необязательно</span>
           </label>
           <input
             type="date"
@@ -227,94 +181,11 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
         </div>
       )}
 
-      {/* Группы ТУ ОПО */}
-      <div className="p-2.5 rounded-md bg-white border border-slate-200 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-wide text-slate-600">
-            Группы технических устройств ОПО
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <select
-              value={newOpoGroup}
-              onChange={(e) => setNewOpoGroup(e.target.value)}
-              aria-label="Группа ТУ ОПО"
-              className="px-2 py-1 bg-slate-50 border border-slate-300 rounded font-mono text-[11px]"
-            >
-              {NAKS_OPO_GROUPS.map((g) => (
-                <option key={g.code} value={g.code}>
-                  {g.code}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              list={opoPointsSuggestions.length > 0 ? opoPointsListId : undefined}
-              value={newOpoPoints}
-              onChange={(e) => setNewOpoPoints(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddOpoGroup();
-                }
-              }}
-              placeholder="Пункты: 1, 2, 3"
-              aria-label="Пункты ТУ ОПО"
-              className="w-28 px-2 py-1 bg-white border border-slate-300 rounded font-mono text-[11px]"
-            />
-            {opoPointsSuggestions.length > 0 && (
-              <datalist id={opoPointsListId}>
-                {opoPointsSuggestions.map((pts) => (
-                  <option key={pts} value={pts} />
-                ))}
-              </datalist>
-            )}
-            <button
-              type="button"
-              onClick={handleAddOpoGroup}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-sky-300 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
-            >
-              <Plus className="w-3 h-3" />
-              <span>Добавить</span>
-            </button>
-          </div>
-        </div>
-
-        {opoGroups.length === 0 ? (
-          <div className="text-[11px] text-slate-400">
-            Добавьте группы ТУ ОПО с удостоверения, например НГДО пп. 4, ОХНВП пп. 16 или СК пп. 1, 2, 3.
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {opoGroups.map((g, gIdx) => (
-              <div
-                key={`${g.group}-${gIdx}`}
-                className="inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded bg-slate-100 border border-slate-300 text-[11px]"
-              >
-                <span className="font-mono font-bold text-[#1e3799]">
-                  {g.group}
-                </span>
-                <span className="text-slate-400">пп.</span>
-                <input
-                  type="text"
-                  value={(g.points || []).join(', ')}
-                  onChange={(e) => handleUpdateOpoPoints(gIdx, e.target.value)}
-                  placeholder="—"
-                  aria-label={`Пункты для ${g.group}`}
-                  className="w-20 px-1 py-0.25 bg-white border border-slate-200 rounded font-mono text-[11px]"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveOpoGroup(gIdx)}
-                  className="p-0.5 text-slate-400 hover:text-red-600 cursor-pointer"
-                  aria-label={`Удалить группу ${g.group}`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* Группы ТУ ОПО — только выбор из справочника с описанием НАКС */}
+      <NaksOpoGroupPicker
+        value={opoGroups}
+        onChange={(next) => onChange({ opoGroups: next })}
+      />
 
       {/* Многоколоночная область распространения аттестации (стр. 3 бланка НАКС) */}
       <WelderNaksScopeColumnsEditor cert={cert} onChange={onChange} />

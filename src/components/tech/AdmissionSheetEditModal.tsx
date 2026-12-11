@@ -346,12 +346,13 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                   Способ сварки *
                 </label>
                 <select
-                  value={form.weldingType}
+                  value={form.weldingType || ''}
                   onChange={(e) =>
                     onChangeForm({ weldingType: e.target.value as WeldingType })
                   }
                   className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded font-mono text-xs"
                 >
+                  <option value="">— Выберите —</option>
                   {ALL_WELDING_METHODS.map((m) => (
                     <option key={m} value={m}>
                       {m}

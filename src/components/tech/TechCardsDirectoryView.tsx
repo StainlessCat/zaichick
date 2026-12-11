@@ -24,6 +24,7 @@ import {
 } from '../../types/welding';
 import {
   buildTechCardCopyDraft,
+  collectEnteredTechCardPositionSuggestions,
   collectEnteredWeldingMaterialSuggestions,
   createEmptyTechCardDraft,
   formatPreheatConditionLabel,
@@ -31,6 +32,7 @@ import {
   getTechCardElementCombinations,
   hasTechCardLayerMaterials,
   saveTechCardMaterialHistory,
+  saveTechCardPositionHistory,
   syncTechCardSummaryBoundsFromElements,
   validateTechCardDraft,
 } from '../../utils/weldingTechUtils';
@@ -310,10 +312,10 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       setTcForm({
         ...item,
         ...bounds,
-        jointKind: item.jointKind || 'Стыковое',
+        jointKind: (item.jointKind || '') as JointKind,
         elementCombination: combinations[0],
         elementCombinations: combinations,
-        approvalStatus: item.approvalStatus || 'Утверждена',
+        approvalStatus: (item.approvalStatus || '') as TechCardApprovalStatus,
         thermalWeatherRegime: item.thermalWeatherRegime
           ? { ...item.thermalWeatherRegime }
           : undefined,
@@ -428,8 +430,11 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
       steelGroup: tcForm.steelGroup.trim(),
       recommendedMaterials: tcForm.recommendedMaterials.trim(),
       rootPassMaterials: tcForm.rootPassMaterials?.trim() || undefined,
+      rootPassElectrodeDiameterMm: tcForm.rootPassElectrodeDiameterMm ?? null,
       fillPassMaterials: tcForm.fillPassMaterials?.trim() || undefined,
+      fillPassElectrodeDiameterMm: tcForm.fillPassElectrodeDiameterMm ?? null,
       capPassMaterials: tcForm.capPassMaterials?.trim() || undefined,
+      capPassElectrodeDiameterMm: tcForm.capPassElectrodeDiameterMm ?? null,
       minWeldersCount:
         tcForm.minWeldersCount !== null &&
         tcForm.minWeldersCount !== undefined &&
@@ -454,10 +459,11 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         .map((s) => ({
           role: s.role.trim(),
           organization: s.organization?.trim() || undefined,
+          position: s.position?.trim() || undefined,
           fullName: s.fullName?.trim() || undefined,
           signedDate: s.signedDate?.trim() || undefined,
         }))
-        .filter((s) => s.role || s.fullName),
+        .filter((s) => s.role || s.position || s.fullName),
       preheatRules: tcForm.preheatRules.map((r) => ({
         ...r,
         conditionLabel: formatPreheatConditionLabel(r),
@@ -473,6 +479,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         return;
       }
       saveTechCardMaterialHistory(payload);
+      saveTechCardPositionHistory(payload);
       setTcModal({ isOpen: false, item: null, copiedFromId: '', copiedFromNumber: '' });
       setConfirmModalDelete(false);
     } catch (err) {
@@ -486,6 +493,11 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
 
   const materialSuggestions = useMemo(
     () => collectEnteredWeldingMaterialSuggestions(uniqueCheckPool),
+    [uniqueCheckPool]
+  );
+
+  const positionSuggestions = useMemo(
+    () => collectEnteredTechCardPositionSuggestions(uniqueCheckPool),
     [uniqueCheckPool]
   );
 
@@ -907,27 +919,48 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                       )}
                       {hasTechCardLayerMaterials(tc) && (
                         <div className="pl-2.5 border-l border-slate-200 space-y-0.5 text-[11px]">
-                          {tc.rootPassMaterials && (
+                          {(tc.rootPassMaterials || tc.rootPassElectrodeDiameterMm != null) && (
                             <div>
                               <span className="text-slate-500">Корень: </span>
                               <span className="font-mono font-medium text-slate-800">
-                                {tc.rootPassMaterials}
+                                {[
+                                  tc.rootPassMaterials,
+                                  tc.rootPassElectrodeDiameterMm != null
+                                    ? `Ø ${tc.rootPassElectrodeDiameterMm} мм`
+                                    : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
                               </span>
                             </div>
                           )}
-                          {tc.fillPassMaterials && (
+                          {(tc.fillPassMaterials || tc.fillPassElectrodeDiameterMm != null) && (
                             <div>
                               <span className="text-slate-500">Заполнение: </span>
                               <span className="font-mono font-medium text-slate-800">
-                                {tc.fillPassMaterials}
+                                {[
+                                  tc.fillPassMaterials,
+                                  tc.fillPassElectrodeDiameterMm != null
+                                    ? `Ø ${tc.fillPassElectrodeDiameterMm} мм`
+                                    : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
                               </span>
                             </div>
                           )}
-                          {tc.capPassMaterials && (
+                          {(tc.capPassMaterials || tc.capPassElectrodeDiameterMm != null) && (
                             <div>
                               <span className="text-slate-500">Облицовка: </span>
                               <span className="font-mono font-medium text-slate-800">
-                                {tc.capPassMaterials}
+                                {[
+                                  tc.capPassMaterials,
+                                  tc.capPassElectrodeDiameterMm != null
+                                    ? `Ø ${tc.capPassElectrodeDiameterMm} мм`
+                                    : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
                               </span>
                             </div>
                           )}
@@ -1002,6 +1035,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
         setTcModal={setTcModal}
         techCards={techCards}
         materialSuggestions={materialSuggestions}
+        positionSuggestions={positionSuggestions}
         modalError={modalError}
         isSaving={isSaving}
         setIsSaving={setIsSaving}

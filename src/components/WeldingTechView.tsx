@@ -3,11 +3,13 @@ import { usePersistentState } from '../hooks/usePersistentState';
 import {
   ClipboardCheck,
   FileCheck2,
+  HardHat,
   Lock,
   PackageCheck,
   Users,
 } from 'lucide-react';
 import {
+  ResponsibleForeman,
   TechCardDocumentMeta,
   TechCardItem,
   WelderDocumentMeta,
@@ -19,6 +21,7 @@ import { WeldersDirectoryView } from './tech/WeldersDirectoryView';
 import { AdmissionSheetsDirectoryView } from './tech/AdmissionSheetsDirectoryView';
 import { TechCardsDirectoryView } from './tech/TechCardsDirectoryView';
 import { MaterialsDirectoryView } from './tech/MaterialsDirectoryView';
+import { ResponsibleForemenDirectoryView } from './tech/ResponsibleForemenDirectoryView';
 import { useAuth, useAppContext } from '../context';
 import { computeTechUsageCounts, filterTechCardsByObject } from '../utils/weldingTechUtils';
 
@@ -34,12 +37,15 @@ export interface WeldingTechViewProps {
   materials?: WeldingMaterialCertificate[];
   onSaveMaterial: (material: WeldingMaterialCertificate) => SaveActionResult;
   onDeleteMaterial?: (id: string) => SaveActionResult;
+  foremen?: ResponsibleForeman[];
+  onSaveForeman?: (foreman: ResponsibleForeman) => SaveActionResult;
+  onDeleteForeman?: (id: string) => SaveActionResult;
   joints?: WeldJoint[];
   canEdit?: boolean;
   currentUserRoleLabel?: string;
 }
 
-export type TechTab = 'welders' | 'admission_sheets' | 'tech_cards' | 'materials';
+export type TechTab = 'welders' | 'admission_sheets' | 'tech_cards' | 'materials' | 'responsible_persons';
 
 export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
   const auth = useAuth();
@@ -48,8 +54,12 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
   const welders = props.welders ?? app.welders;
   const techCards = props.techCards ?? app.techCards;
   const materials = props.materials ?? app.weldingMaterials;
+  const foremen = props.foremen ?? app.responsibleForemen ?? [];
   const joints = props.joints ?? app.joints;
   const canEdit = props.canEdit ?? auth.userPermissions.canEditWeldingTech;
+  const canEditForemen =
+    props.canEdit ??
+    (auth.userPermissions.canEditWeldingTech || auth.userPermissions.canEditPrepAndWeldingFields);
   const currentUserRoleLabel = props.currentUserRoleLabel ?? auth.userPermissions.categoryLabel;
 
   const {
@@ -59,6 +69,8 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
     onDeleteTechCard,
     onSaveMaterial,
     onDeleteMaterial,
+    onSaveForeman,
+    onDeleteForeman,
   } = props;
   const [activeTab, setActiveTab] = usePersistentState<TechTab>('weldingTech:activeTab', 'welders');
 
@@ -219,10 +231,32 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
               {materials.length}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('responsible_persons')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'responsible_persons'
+                ? 'bg-[#1e3799] text-white shadow-2xs'
+                : 'text-slate-700 hover:bg-white'
+            }`}
+          >
+            <HardHat className="w-3.5 h-3.5" />
+            <span>Ответственные лица</span>
+            <span
+              className={`px-1.5 py-0.25 rounded text-[10px] font-mono font-bold ${
+                activeTab === 'responsible_persons'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-slate-200/80 text-slate-700'
+              }`}
+            >
+              {foremen.length}
+            </span>
+          </button>
         </div>
       </div>
 
-      {!canEdit && (
+      {!(activeTab === 'responsible_persons' ? canEditForemen : canEdit) && (
         <div className="px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 font-semibold">
             <Lock className="w-4 h-4 text-amber-700 shrink-0" />
@@ -278,7 +312,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
         />
       )}
 
-      {/* ВКЛАДКА 3: СВАРОЧНЫЕ МАТЕРИАЛЫ И ВХОДНОЙ КОНТРОЛЬ */}
+      {/* ВКЛАДКА 4: СВАРОЧНЫЕ МАТЕРИАЛЫ И ВХОДНОЙ КОНТРОЛЬ */}
       {activeTab === 'materials' && (
         <MaterialsDirectoryView
           materials={materials}
@@ -286,6 +320,19 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
           onSaveMaterial={onSaveMaterial}
           onDeleteMaterial={onDeleteMaterial}
           canEdit={canEdit}
+        />
+      )}
+
+      {/* ВКЛАДКА 5: РЕЕСТР ОТВЕТСТВЕННЫХ ЛИЦ */}
+      {activeTab === 'responsible_persons' && (
+        <ResponsibleForemenDirectoryView
+          foremen={foremen}
+          onSaveForeman={
+            onSaveForeman ||
+            (async () => ({ ok: false, error: 'Обработчик сохранения не подключён.' }))
+          }
+          onDeleteForeman={onDeleteForeman}
+          canEdit={canEditForemen}
         />
       )}
     </div>

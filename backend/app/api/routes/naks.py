@@ -161,7 +161,7 @@ async def create_welder(
             else None
         ),
         allowed_methods=list(payload.allowed_methods),
-        crew_foreman=payload.crew_foreman.strip(),
+        crew_foreman=(payload.crew_foreman or "").strip(),
         steel_groups=list(payload.steel_groups) if payload.steel_groups is not None else None,
         min_diameter_mm=payload.min_diameter_mm,
         max_diameter_mm=payload.max_diameter_mm,
@@ -312,6 +312,9 @@ async def update_welder(
                     "DUPLICATE_WELDER_STAMP",
                     f"Сварщик/бригада с клеймом «{clean_stamp}» уже существует.",
                 )
+
+    if "crew_foreman" in patch_data:
+        patch_data["crew_foreman"] = (patch_data["crew_foreman"] or "").strip()
 
     old_snap = orm_snapshot(welder, WelderOut)
 

@@ -134,7 +134,7 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
                 Вид материалов *
               </label>
               <select
-                value={matForm.materialType}
+                value={matForm.materialType || ''}
                 onChange={(e) =>
                   setMatForm((prev) => ({
                     ...prev,
@@ -143,6 +143,7 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md"
               >
+                <option value="">— Выберите —</option>
                 <option value="Комбинированный комплект (РАД+РД)">
                   Комбинированный комплект РАД+РД
                 </option>
@@ -156,7 +157,7 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
                 Способ сварки *
               </label>
               <select
-                value={matForm.weldingMethod}
+                value={matForm.weldingMethod || ''}
                 onChange={(e) =>
                   setMatForm((prev) => ({
                     ...prev,
@@ -165,6 +166,7 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
               >
+                <option value="">— Выберите —</option>
                 <option value="РАД+РД">РАД+РД</option>
                 <option value="РАД">РАД</option>
                 <option value="РД">РД</option>
@@ -176,7 +178,7 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
             <div>
               <label className="block font-medium text-slate-700 mb-1">Статус *</label>
               <select
-                value={matForm.status}
+                value={matForm.status || ''}
                 onChange={(e) =>
                   setMatForm((prev) => ({
                     ...prev,
@@ -185,6 +187,7 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
                 }
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-semibold"
               >
+                <option value="">— Выберите —</option>
                 <option value="Допущен в производство">Допущен в производство</option>
                 <option value="На испытании">На испытании</option>
               </select>

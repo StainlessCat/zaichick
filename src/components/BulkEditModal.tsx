@@ -33,6 +33,10 @@ import {
   getUserRolePermissions,
 } from '../utils/rbac';
 import { AppContext } from '../context/AppContext';
+import {
+  SmartAutocompleteInput,
+  type SmartAutocompleteOption,
+} from './passport/SmartAutocompleteInput';
 
 interface BulkEditModalProps {
   isOpen: boolean;
@@ -62,6 +66,7 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
 }) => {
   const appCtx = useContext(AppContext);
   const allTestCircuits = appCtx?.testCircuits ?? [];
+  const responsibleForemen = appCtx?.responsibleForemen ?? [];
 
   const rbac = getUserRolePermissions(currentUser);
   const canSaveAnyBulk =
@@ -110,6 +115,9 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
   const [selectedStamp, setSelectedStamp] = useState<string>(
     welders[0]?.stamp || 'А142'
   );
+
+  const [enableResponsiblePerson, setEnableResponsiblePerson] = useState(false);
+  const [responsiblePerson, setResponsiblePerson] = useState<string>('');
 
   const [enableWeldingDate, setEnableWeldingDate] = useState(false);
   const [weldingDate, setWeldingDate] = useState<string>(() => getTodayIso());
@@ -161,11 +169,13 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
     if (singleJoint?.diameterMm) setDiameterMm(singleJoint.diameterMm);
     if (singleJoint?.wallThickness) setWallThickness(singleJoint.wallThickness);
     if (singleJoint?.welderStamp) setSelectedStamp(singleJoint.welderStamp);
+    setResponsiblePerson(singleJoint?.responsiblePerson || '');
 
     if (!rbac.canEditPrepAndWeldingFields) {
       setEnableDiameter(false);
       setEnableJointType(false);
       setEnableWelder(false);
+      setEnableResponsiblePerson(false);
       setEnableWeldingDate(false);
       setEnableWeldingSpecs(false);
       if (rbac.canEditNdtFields) {
@@ -213,6 +223,7 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
     enableDiameter ||
     enableJointType ||
     enableWelder ||
+    enableResponsiblePerson ||
     enableWeldingDate ||
     enableWeldingSpecs ||
     enableVik ||
@@ -275,7 +286,10 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
         rawPatch.brigadeStamp = activeWelder.isBrigade ? activeWelder.stamp : '';
         rawPatch.welderFullName = activeWelder.fullName;
         rawPatch.welderCertNumber = activeWelder.certNumber;
-        rawPatch.responsiblePerson = activeWelder.crewForeman;
+      }
+
+      if (enableResponsiblePerson) {
+        rawPatch.responsiblePerson = responsiblePerson.trim();
       }
 
       if (enableWeldingDate) {
@@ -459,7 +473,7 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
                 className="w-4 h-4 rounded border-slate-300 text-[#1e3799] focus:ring-[#1e3799]"
               />
               <span className="text-sm font-bold text-slate-900">
-                Присвоить клеймо сварщика, ФИО, № удостоверения НАКС и ответственного мастера
+                Присвоить клеймо сварщика, ФИО и № удостоверения НАКС
               </span>
             </label>
 
@@ -490,11 +504,62 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
                     <div className="text-slate-500">
                       НАКС: <span className="font-mono text-slate-800">{activeWelder.certNumber}</span>
                     </div>
-                    <div className="text-slate-500">
-                      Ответственный: <span className="text-slate-800">{activeWelder.crewForeman}</span>
-                    </div>
                   </div>
                 )}
+              </div>
+            )}
+          </div>
+
+          {/* 1б. Ответственное лицо (прораб / мастер) — независимо от сварщика */}
+          <div className="p-4 rounded-lg border border-slate-200 bg-slate-50/60 space-y-3">
+            <label className="flex items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enableResponsiblePerson}
+                onChange={(e) => setEnableResponsiblePerson(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-300 text-[#1e3799] focus:ring-[#1e3799]"
+              />
+              <span className="text-sm font-bold text-slate-900">
+                Назначить ответственное лицо
+              </span>
+            </label>
+
+            {enableResponsiblePerson && (
+              <div className="pt-1 pl-6 space-y-1.5">
+                <label className="block text-xs font-medium text-slate-600">
+                  Ответственный мастер / прораб из реестра или вручную
+                </label>
+                <SmartAutocompleteInput
+                  value={responsiblePerson}
+                  onChangeText={setResponsiblePerson}
+                  onSelectOption={(opt) => setResponsiblePerson(opt.value)}
+                  options={responsibleForemen
+                    .filter((f) => {
+                      const q = responsiblePerson.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        f.fullName.toLowerCase().includes(q) ||
+                        (f.naksLevel || '').toLowerCase().includes(q) ||
+                        (f.certNumber || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map(
+                      (f): SmartAutocompleteOption => ({
+                        key: f.id,
+                        value: f.fullName,
+                        label: f.fullName,
+                        accentLabel: f.naksLevel || undefined,
+                        meta: f.certNumber
+                          ? `Уд. № ${f.certNumber}${f.certDate ? ` от ${formatDateDDMMYY(f.certDate)}` : ''}`
+                          : undefined,
+                      })
+                    )}
+                  placeholder="Выберите ответственное лицо или введите ФИО"
+                  ariaLabel="Ответственное лицо"
+                  showChevron
+                  emptyText="Нет записей в реестре ответственных лиц"
+                  inputClassName="px-3 py-2 bg-white border border-slate-300 rounded-md text-xs font-medium"
+                />
               </div>
             )}
           </div>

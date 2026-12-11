@@ -55,6 +55,9 @@ class Facility(Base):
         JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
     )
     region: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    address: Mapped[str] = mapped_column(
+        String(512), nullable=False, default="", server_default=""
+    )
     latitude: Mapped[float | None] = mapped_column(Float, nullable=True)
     longitude: Mapped[float | None] = mapped_column(Float, nullable=True)
 

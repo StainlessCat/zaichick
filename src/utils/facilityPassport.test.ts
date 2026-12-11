@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FacilityObject } from '../types/welding';
 import {
   formatOrganizationRequisitesText,
+  formatRuPhoneNumber,
   hasOrganizationRequisitesData,
   joinObjectAndSubobject,
   joinProjectAndObjectTitle,
@@ -201,5 +202,22 @@ describe('Утилиты паспорта объекта и участников
     ).toBe(false);
 
     expect(canEditFacilityPassport(null)).toBe(false);
+  });
+
+  it('форматирует российский номер телефона в +7(XXX)XXX-XX-XX и хранит ИНН СРО', () => {
+    expect(formatRuPhoneNumber('8129967889')).toBe('+7(812)996-78-89');
+    expect(formatRuPhoneNumber('88129967889')).toBe('+7(812)996-78-89');
+    expect(formatRuPhoneNumber('+7 812 996 78 89')).toBe('+7(812)996-78-89');
+    expect(formatRuPhoneNumber('')).toBe('');
+
+    const orgs = normalizeFacilityOrganizations({
+      contractor: {
+        sroName: 'Ассоциация СРО «Строитель»',
+        sroInn: '7712345678',
+      },
+    });
+    expect(orgs.contractor.sroInn).toBe('7712345678');
+    const text = formatOrganizationRequisitesText('Подрядчик', orgs.contractor);
+    expect(text).toContain('СРО: Ассоциация СРО «Строитель», ИНН 7712345678');
   });
 });

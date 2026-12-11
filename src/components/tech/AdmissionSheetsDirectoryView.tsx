@@ -153,9 +153,8 @@ export const AdmissionSheetsDirectoryView: React.FC<
   }, [allRows, methodFilter, searchQuery]);
 
   const openCreateModal = () => {
-    const firstWelder = personalWelders[0];
-    setSelectedWelderStamp(firstWelder?.stamp || '');
-    setForm(createEmptyAdmissionSheet(firstWelder, defaultObjectName));
+    setSelectedWelderStamp('');
+    setForm(createEmptyAdmissionSheet(undefined, defaultObjectName));
     setEditingOriginalId(null);
     setModalError('');
     setModalOpen(true);
@@ -219,6 +218,10 @@ export const AdmissionSheetsDirectoryView: React.FC<
       setModalError('Укажите номер допускного листа.');
       return;
     }
+    if (!form.weldingType) {
+      setModalError('Выберите способ сварки контрольного сварного соединения.');
+      return;
+    }
     if (
       form.scopeMinDiameterMm !== undefined &&
       form.scopeMaxDiameterMm !== undefined &&
@@ -239,6 +242,7 @@ export const AdmissionSheetsDirectoryView: React.FC<
     const cleanedSheet: WelderAdmissionSheet = {
       ...form,
       number: form.number.trim(),
+      scopeWeldingType: form.scopeWeldingType || undefined,
       objectName: form.objectName?.trim() || undefined,
       naksCertNumber: form.naksCertNumber?.trim() || undefined,
       ntdAndTechCards: form.ntdAndTechCards?.trim() || undefined,

@@ -510,13 +510,11 @@ export const RegistryLabRequestModal: React.FC<RegistryLabRequestModalProps> = (
                 isSubmitting
               }
               onClick={handleConfirmSubmit}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1e3799] hover:bg-[#15276e] disabled:bg-slate-300 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1e3799] hover:bg-[#15276e] disabled:bg-slate-300 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
             >
               <Send className={`w-3.5 h-3.5 ${isSubmitting ? 'animate-pulse' : ''}`} />
               <span>
-                {isSubmitting
-                  ? 'Сохранение...'
-                  : `Направить заявку · ${candidateEvaluation.eligible.length} ст.`}
+                {isSubmitting ? 'Сохранение...' : 'Направить заявку'}
               </span>
             </button>
           </div>

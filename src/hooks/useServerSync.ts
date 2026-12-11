@@ -11,6 +11,7 @@ import {
   NdtLabRequest,
   OptimisticLockConflictPayload,
   ProjectLineItem,
+  ResponsibleForeman,
   ServerDbMetadata,
   TechCardItem,
   TestCircuit,
@@ -79,6 +80,7 @@ export interface UseServerSyncParams {
   setWelders: React.Dispatch<React.SetStateAction<WelderProfile[]>>;
   setTechCards: React.Dispatch<React.SetStateAction<TechCardItem[]>>;
   setWeldingMaterials: React.Dispatch<React.SetStateAction<WeldingMaterialCertificate[]>>;
+  setResponsibleForemen?: React.Dispatch<React.SetStateAction<ResponsibleForeman[]>>;
   setUserAccounts: React.Dispatch<React.SetStateAction<UserAccount[]>>;
   setAuditLogs: React.Dispatch<React.SetStateAction<AuditLogEntry[]>>;
   setTemplates?: React.Dispatch<React.SetStateAction<ColumnTemplate[]>>;
@@ -155,6 +157,7 @@ export function useServerSync({
   setWelders,
   setTechCards,
   setWeldingMaterials,
+  setResponsibleForemen,
   setUserAccounts,
   setAuditLogs,
   setTemplates,
@@ -341,6 +344,7 @@ export function useServerSync({
           labRequests,
           testCircuits,
           adminSessions,
+          responsibleForemen,
         ] = await Promise.all([
           zaychickApi.listFacilities(),
           zaychickApi.listLines(),
@@ -361,6 +365,7 @@ export function useServerSync({
           perms.canManageUsers
             ? zaychickApi.listAdminSessions().catch(() => null)
             : Promise.resolve(null),
+          zaychickApi.listResponsibleForemen().catch(() => [] as ResponsibleForeman[]),
         ]);
 
         isApplyingServerStateRef.current = true;
@@ -371,6 +376,7 @@ export function useServerSync({
         setWelders(welders);
         setTechCards(techCards);
         setWeldingMaterials(materials);
+        setResponsibleForemen?.(responsibleForemen);
         if (setTemplates && templates.length > 0) {
           setTemplates(templates);
         }

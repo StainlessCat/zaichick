@@ -55,6 +55,9 @@ export const FacilityPassportTab: React.FC<FacilityPassportTabProps> = ({
   const [objectFullName, setObjectFullName] = useState('');
   const [subObjectName, setSubObjectName] = useState('');
   const [fullName, setFullName] = useState('');
+  const [address, setAddress] = useState('');
+  const [latitudeInput, setLatitudeInput] = useState('');
+  const [longitudeInput, setLongitudeInput] = useState('');
   const [organizations, setOrganizations] = useState<FacilityOrganizationsMap>(() =>
     normalizeFacilityOrganizations(null)
   );
@@ -73,6 +76,17 @@ export const FacilityPassportTab: React.FC<FacilityPassportTabProps> = ({
     setObjectFullName(facility.objectFullName || '');
     setSubObjectName(facility.subObjectName || '');
     setFullName(facility.fullName || '');
+    setAddress(facility.address || '');
+    setLatitudeInput(
+      facility.latitude !== undefined && facility.latitude !== null && Number.isFinite(facility.latitude)
+        ? String(facility.latitude)
+        : ''
+    );
+    setLongitudeInput(
+      facility.longitude !== undefined && facility.longitude !== null && Number.isFinite(facility.longitude)
+        ? String(facility.longitude)
+        : ''
+    );
     setOrganizations(normalizeFacilityOrganizations(facility.organizations));
     setErrorMsg(null);
     setSuccessMsg(null);
@@ -80,6 +94,9 @@ export const FacilityPassportTab: React.FC<FacilityPassportTabProps> = ({
     facility?.id,
     facility?.name,
     facility?.version,
+    facility?.address,
+    facility?.latitude,
+    facility?.longitude,
   ]);
 
   const previewNaming = useMemo(() => {
@@ -129,6 +146,22 @@ export const FacilityPassportTab: React.FC<FacilityPassportTabProps> = ({
       return;
     }
 
+    const parseCoord = (raw: string, min: number, max: number, label: string): number | null | 'invalid' => {
+      const cleaned = raw.trim().replace(',', '.');
+      if (!cleaned) return null;
+      const num = Number(cleaned);
+      if (!Number.isFinite(num) || num < min || num > max) {
+        setErrorMsg(`${label} должна быть числом от ${min} до ${max}.`);
+        return 'invalid';
+      }
+      return num;
+    };
+
+    const parsedLat = parseCoord(latitudeInput, -90, 90, 'Широта объекта');
+    if (parsedLat === 'invalid') return;
+    const parsedLon = parseCoord(longitudeInput, -180, 180, 'Долгота объекта');
+    if (parsedLon === 'invalid') return;
+
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsSaving(true);
@@ -140,6 +173,9 @@ export const FacilityPassportTab: React.FC<FacilityPassportTabProps> = ({
         projectName: projectName.trim(),
         objectFullName: objectFullName.trim(),
         subObjectName: subObjectName.trim(),
+        address: address.trim(),
+        latitude: parsedLat,
+        longitude: parsedLon,
         organizations,
       });
       if (!res.ok) {
@@ -363,6 +399,75 @@ export const FacilityPassportTab: React.FC<FacilityPassportTabProps> = ({
                   }}
                   placeholder="Используется, если объект и подобъект не заданы отдельно"
                   className={`w-full h-9 px-3 rounded-lg border text-xs focus:outline-none ${
+                    canEditPassport
+                      ? 'bg-white border-slate-300 text-slate-900 focus:border-[#1e3799] focus:ring-2 focus:ring-[#1e3799]/15'
+                      : 'bg-slate-100 border-slate-200 text-slate-700'
+                  }`}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-6">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Адрес объекта
+                </label>
+                <input
+                  type="text"
+                  readOnly={!canEditPassport}
+                  value={address}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    setSuccessMsg(null);
+                  }}
+                  placeholder="Субъект РФ, населённый пункт, участок трассы"
+                  className={`w-full h-9 px-3 rounded-lg border text-xs focus:outline-none ${
+                    canEditPassport
+                      ? 'bg-white border-slate-300 text-slate-900 focus:border-[#1e3799] focus:ring-2 focus:ring-[#1e3799]/15'
+                      : 'bg-slate-100 border-slate-200 text-slate-700'
+                  }`}
+                />
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Широта, °
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  readOnly={!canEditPassport}
+                  value={latitudeInput}
+                  onChange={(e) => {
+                    setLatitudeInput(e.target.value);
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                  }}
+                  placeholder="Например: 66.5300"
+                  className={`w-full h-9 px-3 rounded-lg border text-xs font-mono tabular-nums focus:outline-none ${
+                    canEditPassport
+                      ? 'bg-white border-slate-300 text-slate-900 focus:border-[#1e3799] focus:ring-2 focus:ring-[#1e3799]/15'
+                      : 'bg-slate-100 border-slate-200 text-slate-700'
+                  }`}
+                />
+              </div>
+
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                  Долгота, °
+                </label>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  readOnly={!canEditPassport}
+                  value={longitudeInput}
+                  onChange={(e) => {
+                    setLongitudeInput(e.target.value);
+                    setErrorMsg(null);
+                    setSuccessMsg(null);
+                  }}
+                  placeholder="Например: 66.6000"
+                  className={`w-full h-9 px-3 rounded-lg border text-xs font-mono tabular-nums focus:outline-none ${
                     canEditPassport
                       ? 'bg-white border-slate-300 text-slate-900 focus:border-[#1e3799] focus:ring-2 focus:ring-[#1e3799]/15'
                       : 'bg-slate-100 border-slate-200 text-slate-700'
