@@ -1389,37 +1389,16 @@ def _populate_in_memory_sqlite_from_backup(
 
 async def _clear_domain_tables(session: AsyncSession) -> None:
     """Clear domain entities in FK-safe order prior to full restore or zero-reset."""
-    await session.execute(delete(WeldJoint))
-    await session.execute(delete(LrvItem))
-    await session.execute(delete(ProjectLine))
-    await session.execute(delete(WelderNaksCert))
-    await session.execute(delete(Welder))
-    await session.execute(delete(TechCardPreheatRule))
-    await session.execute(delete(TechCard))
-    await session.execute(delete(WeldingMaterial))
-    await session.execute(delete(CustomWeatherStation))
-    await session.execute(delete(FacilityRdCode))
-    await session.execute(delete(Facility))
-    await session.execute(delete(ColumnTemplate))
-    await session.execute(
-        delete(AppSetting).where(AppSetting.key == "active_template_id")
-    )
-    await session.flush()
+    from app.services.backup_serialization import clear_domain_tables_fk_safe
+
+    await clear_domain_tables_fk_safe(session)
 
 
-async def restore_backup_payload_to_postgres(
-    payload: dict[str, Any],
+async def _restore_legacy_json_via_sqlite(
+    data: dict[str, Any],
     session: AsyncSession,
 ) -> dict[str, Any]:
-    """
-    Replace domain tables in PostgreSQL with the contents of a ZAYCHICK_FULL_BACKUP_V1 JSON backup.
-    """
-    data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
-    if not isinstance(data, dict):
-        raise ValueError("Некорректная структура JSON-бэкапа (отсутствует объект data).")
-
-    await _clear_domain_tables(session)
-
+    """Convert legacy/offline ZAYCHICK_FULL_BACKUP_V1 JSON sections via in-memory SQLite into PostgreSQL."""
     report = MigrationReport(sqlite_path="json_backup_restore", dry_run=False)
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
@@ -1461,6 +1440,20 @@ async def restore_backup_payload_to_postgres(
         return report.to_dict()
     finally:
         conn.close()
+
+
+async def restore_backup_payload_to_postgres(
+    payload: dict[str, Any],
+    session: AsyncSession,
+) -> dict[str, Any]:
+    """
+    Replace domain tables in PostgreSQL with the contents of a ZAYCHICK_FULL_BACKUP_V1 JSON backup.
+    Delegates to app.services.backup_restore_service.restore_full_backup_to_postgres so all
+    sections (including Incoming Control, lab cycle, executive docs, and attachments) are restored.
+    """
+    from app.services.backup_restore_service import restore_full_backup_to_postgres
+
+    return await restore_full_backup_to_postgres(payload, session)
 
 
 async def zero_reset_postgres(

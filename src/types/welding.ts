@@ -1209,9 +1209,12 @@ export interface ResponsibleForeman {
   id: string;
   version?: number;
   fullName: string;
+  position?: string;
   naksLevel: string;
   certNumber: string;
   certDate?: string;
+  naksExpiryDate?: string;
+  opoGroups?: NaksOpoGroupScope[];
   recordStatus?: RecordStatus;
   createdById?: string | null;
 }

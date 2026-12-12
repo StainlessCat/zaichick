@@ -2,7 +2,9 @@ import {
   ElementCombination,
   JointKind,
   TechCardItem,
+  WeldJoint,
 } from '../../types/welding';
+import { extractCanonicalSteelGroups } from '../naksScopeUtils';
 import { detectLrvElementType } from './lrvElements';
 
 export interface Gost16037JointTypeOption {
@@ -249,34 +251,127 @@ export function classifyJointElements(
   return 'СДТ+ЗРА';
 }
 
+export interface TechCardMatchParams {
+  diameterMm: number;
+  wallThicknessMm: number;
+  wallThickness2Mm?: number;
+  weldingType?: string;
+  steelGrade?: string;
+  steelGrade2?: string;
+  jointKind?: JointKind;
+  elementCombination?: ElementCombination;
+}
+
+export function getJointTechCardMatchParams(
+  joint: Pick<
+    WeldJoint,
+    | 'diameterMm'
+    | 'wallThickness'
+    | 'elem1DiameterMm'
+    | 'elem1WallThickness'
+    | 'elem2WallThickness'
+    | 'elem1Name'
+    | 'elem2Name'
+    | 'elem1Material'
+    | 'elem2Material'
+    | 'weldingType'
+    | 'jointKind'
+  >
+): TechCardMatchParams {
+  const diam = Number(joint.elem1DiameterMm || joint.diameterMm) || 0;
+  const wall1 = Number(joint.elem1WallThickness || joint.wallThickness) || 0;
+  const wall2 = Number(joint.elem2WallThickness || joint.wallThickness) || wall1;
+  const hasBothElements = Boolean(joint.elem1Name?.trim() && joint.elem2Name?.trim());
+  const elementCombination = hasBothElements
+    ? classifyJointElements(undefined, joint.elem1Name, undefined, joint.elem2Name)
+    : undefined;
+
+  return {
+    diameterMm: diam,
+    wallThicknessMm: wall1,
+    wallThickness2Mm: wall2,
+    weldingType: joint.weldingType || undefined,
+    steelGrade: joint.elem1Material || undefined,
+    steelGrade2: joint.elem2Material || undefined,
+    jointKind: joint.jointKind || 'Стыковое',
+    elementCombination,
+  };
+}
+
+function doesTechCardCoverWalls(
+  tc: TechCardItem,
+  wall1: number,
+  wall2: number
+): boolean {
+  if (wall1 <= 0) return true;
+  const effectiveW2 = wall2 > 0 ? wall2 : wall1;
+  const hasPerElemWalls =
+    tc.elem1MinWallThicknessMm != null ||
+    tc.elem1MaxWallThicknessMm != null ||
+    tc.elem2MinWallThicknessMm != null ||
+    tc.elem2MaxWallThicknessMm != null;
+
+  if (hasPerElemWalls) {
+    const e1Min = tc.elem1MinWallThicknessMm ?? tc.minWallThicknessMm ?? 0;
+    const e1Max = tc.elem1MaxWallThicknessMm ?? tc.maxWallThicknessMm ?? 999;
+    const e2Min = tc.elem2MinWallThicknessMm ?? tc.minWallThicknessMm ?? 0;
+    const e2Max =
+      tc.elem2MaxWallThicknessMm ??
+      tc.maxJoinedWallThicknessMm ??
+      tc.maxWallThicknessMm ??
+      999;
+    const fitsDirect =
+      wall1 >= e1Min && wall1 <= e1Max && effectiveW2 >= e2Min && effectiveW2 <= e2Max;
+    const fitsSwapped =
+      wall1 >= e2Min && wall1 <= e2Max && effectiveW2 >= e1Min && effectiveW2 <= e1Max;
+    return fitsDirect || fitsSwapped;
+  }
+
+  const sMin = tc.minWallThicknessMm ?? 0;
+  const sMax = tc.maxWallThicknessMm ?? 999;
+  const snMax =
+    tc.maxJoinedWallThicknessMm !== null && tc.maxJoinedWallThicknessMm !== undefined
+      ? Math.max(sMax, tc.maxJoinedWallThicknessMm)
+      : sMax;
+  const minSide = Math.min(wall1, effectiveW2);
+  const maxSide = Math.max(wall1, effectiveW2);
+  return minSide >= sMin && minSide <= sMax && maxSide >= sMin && maxSide <= snMax;
+}
+
 /**
  * Автоматический подбор подходящей технологической карты (ТК) по геометрии стыка,
  * типу соединения, комбинации элементов, способу сварки и марке стали.
  */
 export function findMatchingTechCard(
   techCards: TechCardItem[],
-  params: {
-    diameterMm: number;
-    wallThicknessMm: number;
-    wallThickness2Mm?: number;
-    weldingType?: string;
-    steelGrade?: string;
-    jointKind?: JointKind;
-    elementCombination?: ElementCombination;
-  }
+  params: TechCardMatchParams
 ): TechCardItem | null {
   const diam = Number(params.diameterMm) || 0;
   const wall1 = Number(params.wallThicknessMm) || 0;
   const wall2 = Number(params.wallThickness2Mm) || wall1;
   if (!techCards || techCards.length === 0 || diam <= 0) return null;
 
-  // 1. Строгая фильтрация (Hard Constraints): способ сварки, тип соединения и диаметр
+  const jointSteelGroups = Array.from(
+    new Set([
+      ...extractCanonicalSteelGroups(params.steelGrade),
+      ...extractCanonicalSteelGroups(params.steelGrade2),
+    ])
+  ).sort();
+
+  // 1. Строгая фильтрация (Hard Constraints): статус, способ сварки, тип соединения,
+  //    сочетание элементов, диаметр, толщина стенки и совместимость группы сталей
   const strictPool = techCards.filter((tc) => {
+    if (tc.approvalStatus === 'Архив') {
+      return false;
+    }
+
     if (params.weldingType && params.weldingType.trim()) {
       const reqMethod = params.weldingType.trim();
       if (reqMethod === 'РАД' && tc.weldingType !== 'РАД') return false;
       if (reqMethod === 'РД' && tc.weldingType !== 'РД') return false;
       if (reqMethod === 'МП' && tc.weldingType !== 'МП') return false;
+      if (reqMethod === 'АФ' && tc.weldingType !== 'АФ') return false;
+      if (reqMethod === 'АПГ' && tc.weldingType !== 'АПГ') return false;
       if (
         reqMethod === 'РАД+РД' &&
         tc.weldingType !== 'РАД+РД' &&
@@ -293,10 +388,35 @@ export function findMatchingTechCard(
       }
     }
 
+    const tcCombs =
+      Array.isArray(tc.elementCombinations) && tc.elementCombinations.length > 0
+        ? tc.elementCombinations
+        : tc.elementCombination
+          ? [tc.elementCombination]
+          : [];
+    if (params.elementCombination && tcCombs.length > 0) {
+      if (!tcCombs.includes(params.elementCombination)) {
+        return false;
+      }
+    }
+
     const dMin = tc.minDiameterMm ?? 0;
     const dMax = tc.maxDiameterMm ?? 9999;
     if (diam < dMin || diam > dMax) {
       return false;
+    }
+
+    if (!doesTechCardCoverWalls(tc, wall1, wall2)) {
+      return false;
+    }
+
+    if (jointSteelGroups.length > 0) {
+      const tcSteelGroups = extractCanonicalSteelGroups(tc.steelGroup);
+      if (tcSteelGroups.length > 0) {
+        if (!jointSteelGroups.every((jg) => tcSteelGroups.includes(jg))) {
+          return false;
+        }
+      }
     }
 
     return true;
@@ -311,7 +431,7 @@ export function findMatchingTechCard(
   // - попадание обеих толщин стенок S1 / S2 с учётом предельной толщины присоединяемой детали Sn max
   // - точное совпадение способа сварки и типа соединения
   // - марка стали / класс прочности
-  // - приоритет утверждённых карт над черновиками и архивом
+  // - приоритет утверждённых карт над черновиками
   const scored = strictPool.map((tc) => {
     let score = 0;
     const tcCombs =
@@ -323,43 +443,8 @@ export function findMatchingTechCard(
       score += 40;
     }
 
-    if (wall1 > 0) {
-      const hasPerElemWalls =
-        tc.elem1MinWallThicknessMm != null ||
-        tc.elem1MaxWallThicknessMm != null ||
-        tc.elem2MinWallThicknessMm != null ||
-        tc.elem2MaxWallThicknessMm != null;
-      if (hasPerElemWalls) {
-        const e1Min = tc.elem1MinWallThicknessMm ?? tc.minWallThicknessMm ?? 0;
-        const e1Max = tc.elem1MaxWallThicknessMm ?? tc.maxWallThicknessMm ?? 999;
-        const e2Min = tc.elem2MinWallThicknessMm ?? tc.minWallThicknessMm ?? 0;
-        const e2Max =
-          tc.elem2MaxWallThicknessMm ??
-          tc.maxJoinedWallThicknessMm ??
-          tc.maxWallThicknessMm ??
-          999;
-        const fitsDirect = wall1 >= e1Min && wall1 <= e1Max && wall2 >= e2Min && wall2 <= e2Max;
-        const fitsSwapped = wall1 >= e2Min && wall1 <= e2Max && wall2 >= e1Min && wall2 <= e1Max;
-        if (fitsDirect || fitsSwapped) {
-          score += 30;
-        } else if ((wall1 >= e1Min && wall1 <= e1Max) || (wall1 >= e2Min && wall1 <= e2Max)) {
-          score += 18;
-        }
-      } else {
-        const sMin = tc.minWallThicknessMm ?? 0;
-        const sMax = tc.maxWallThicknessMm ?? 999;
-        const snMax =
-          tc.maxJoinedWallThicknessMm !== null && tc.maxJoinedWallThicknessMm !== undefined
-            ? Math.max(sMax, tc.maxJoinedWallThicknessMm)
-            : sMax;
-        const minSide = Math.min(wall1, wall2);
-        const maxSide = Math.max(wall1, wall2);
-        if (minSide >= sMin && minSide <= sMax && maxSide >= sMin && maxSide <= snMax) {
-          score += 30;
-        } else if (wall1 >= sMin && wall1 <= sMax) {
-          score += 18;
-        }
-      }
+    if (wall1 > 0 && doesTechCardCoverWalls(tc, wall1, wall2)) {
+      score += 30;
     }
 
     if (params.weldingType && tc.weldingType === params.weldingType) {
@@ -368,11 +453,23 @@ export function findMatchingTechCard(
     if (params.jointKind && tc.jointKind === params.jointKind) {
       score += 15;
     }
-    if (params.steelGrade) {
-      const cleanSteel = params.steelGrade.toLowerCase().replace(/сталь\s*|ст\.?\s*/g, '').trim();
+    if (params.steelGrade || params.steelGrade2) {
       const steelPool = `${tc.steelGroup || ''} ${tc.steelStrengthClass || ''}`.toLowerCase();
-      if (cleanSteel && steelPool.includes(cleanSteel)) {
-        score += 10;
+      const tcSteelGroups = extractCanonicalSteelGroups(tc.steelGroup);
+      if (
+        jointSteelGroups.length > 0 &&
+        tcSteelGroups.length > 0 &&
+        jointSteelGroups.every((jg) => tcSteelGroups.includes(jg))
+      ) {
+        score += 12;
+      } else {
+        const cleanSteel = (params.steelGrade || '')
+          .toLowerCase()
+          .replace(/сталь\s*|ст\.?\s*/g, '')
+          .trim();
+        if (cleanSteel && steelPool.includes(cleanSteel)) {
+          score += 10;
+        }
       }
     }
 
@@ -380,8 +477,6 @@ export function findMatchingTechCard(
       score += 8;
     } else if (tc.approvalStatus === 'На согласовании') {
       score += 2;
-    } else if (tc.approvalStatus === 'Архив') {
-      score -= 12;
     }
 
     return { tc, score };

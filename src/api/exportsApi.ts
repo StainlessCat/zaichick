@@ -192,6 +192,17 @@ export const exportsApi = {
     return apiUploadSpreadsheetWorkbook(file);
   },
 
+  async exportFullBackup(
+    comment?: string
+  ): Promise<import('../components/BackupAndResetModal').FullSystemBackupPayload> {
+    const q = new URLSearchParams();
+    if (comment && comment.trim()) {
+      q.set('comment', comment.trim());
+    }
+    const qs = q.toString() ? `?${q.toString()}` : '';
+    return apiRequest(`/api/imports/export-backup${qs}`);
+  },
+
   async restoreFullBackup(
     payload: Record<string, unknown>
   ): Promise<{ status: string; report?: Record<string, unknown> }> {

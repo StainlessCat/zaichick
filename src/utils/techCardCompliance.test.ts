@@ -167,6 +167,60 @@ describe('Tech Card extended auto-matching, preheat corridors, and compliance', 
     expect(matched?.number).toBe('ЛГСС-РД-9478');
   });
 
+  it('rejects archived cards, wall-thickness mismatches, elementCombination mismatches, and steel-group mismatches in findMatchingTechCard', () => {
+    const archivedOnly: TechCardItem = {
+      ...baseCard,
+      id: '33333333-3333-4333-8333-333333333333',
+      number: 'ТК-АРХИВ',
+      approvalStatus: 'Архив',
+    };
+    expect(
+      findMatchingTechCard([archivedOnly], {
+        diameterMm: 159,
+        wallThicknessMm: 7,
+        jointKind: 'Стыковое',
+        elementCombination: 'Труба+СДТ',
+        weldingType: 'РД',
+      })
+    ).toBeNull();
+
+    // Wall thickness out of range (S1=16 > maxWall=8 and > Sn max=12)
+    expect(
+      findMatchingTechCard([baseCard], {
+        diameterMm: 159,
+        wallThicknessMm: 16,
+        wallThickness2Mm: 16,
+        jointKind: 'Стыковое',
+        elementCombination: 'Труба+СДТ',
+        weldingType: 'РД',
+      })
+    ).toBeNull();
+
+    // Wrong element combination (baseCard only supports Труба+СДТ and СДТ+СДТ)
+    expect(
+      findMatchingTechCard([baseCard], {
+        diameterMm: 159,
+        wallThicknessMm: 7,
+        jointKind: 'Стыковое',
+        elementCombination: 'Труба+Труба',
+        weldingType: 'РД',
+      })
+    ).toBeNull();
+
+    // Steel mismatch (stainless M11 vs carbon M01)
+    expect(
+      findMatchingTechCard([baseCard], {
+        diameterMm: 159,
+        wallThicknessMm: 7,
+        jointKind: 'Стыковое',
+        elementCombination: 'Труба+СДТ',
+        weldingType: 'РД',
+        steelGrade: '12Х18Н10Т',
+        steelGrade2: '12Х18Н10Т',
+      })
+    ).toBeNull();
+  });
+
   it('validates preheat corridor min and max bounds', () => {
     const ok = validatePreheatTemperature('+65', '-10', baseCard);
     expect(ok.isValid).toBe(true);

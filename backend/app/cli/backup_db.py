@@ -2,75 +2,30 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import enum
 import gzip
 import hashlib
 import json
 import logging
-import uuid
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import undefer
 
 from app.core.config import get_settings
 from app.core.database import async_session_factory, verify_postgres_connection
-from app.models.audit import AuditLog
-from app.models.facility import CustomWeatherStation, Facility, FacilityRdCode
-from app.models.joint import WeldJoint
-from app.models.line import ProjectLine
-from app.models.lrv import LrvItem
-from app.models.settings import AppSetting, ColumnTemplate
-from app.models.user import User
-from app.models.welding_tech import (
-    TechCard,
-    TechCardPreheatRule,
-    Welder,
-    WelderNaksCert,
-    WeldingMaterial,
+from app.services.backup_serialization import (
+    ALL_CLI_TABLE_MODELS,
+    coerce_backup_record_types,
+    row_to_backup_dict,
 )
 
 logger = logging.getLogger(__name__)
 
-# Topological order respecting foreign-key constraints
-TABLE_MODELS = [
-    User,
-    Facility,
-    FacilityRdCode,
-    CustomWeatherStation,
-    ProjectLine,
-    LrvItem,
-    TechCard,
-    TechCardPreheatRule,
-    Welder,
-    WelderNaksCert,
-    WeldingMaterial,
-    WeldJoint,
-    ColumnTemplate,
-    AppSetting,
-    AuditLog,
-]
-
-
-def _row_to_dict(obj: Any) -> dict[str, Any]:
-    res: dict[str, Any] = {}
-    for col in obj.__class__.__mapper__.column_attrs:
-        val = getattr(obj, col.key)
-        if hasattr(val, "value"):  # Enum
-            res[col.key] = val.value
-        elif isinstance(val, (datetime, )):
-            res[col.key] = val.isoformat()
-        elif hasattr(val, "isoformat"):  # date
-            res[col.key] = val.isoformat()
-        elif hasattr(val, "hex"):  # UUID
-            res[col.key] = str(val)
-        elif hasattr(val, "exploded"):  # ipaddress IPv4/IPv6
-            res[col.key] = str(val)
-        else:
-            res[col.key] = val
-    return res
+# Topological order respecting foreign-key constraints across all 35 tables
+TABLE_MODELS = list(ALL_CLI_TABLE_MODELS)
 
 
 def compute_sha256(filepath: Path) -> str:
@@ -101,12 +56,13 @@ async def create_backup(
 
     for model_cls in TABLE_MODELS:
         table_name = model_cls.__tablename__
-        stmt = select(model_cls)
-        # Order by id or primary key
+        stmt = select(model_cls).options(undefer("*"))
         if hasattr(model_cls, "id"):
             stmt = stmt.order_by(model_cls.id)
+        elif hasattr(model_cls, "key"):
+            stmt = stmt.order_by(model_cls.key)
         rows = list((await session.execute(stmt)).scalars().all())
-        backup_data[table_name] = [_row_to_dict(r) for r in rows]
+        backup_data[table_name] = [row_to_backup_dict(r) for r in rows]
         stats[table_name] = len(rows)
 
     manifest = {
@@ -160,44 +116,6 @@ def verify_backup(backup_path: Path) -> dict[str, Any]:
     return manifest
 
 
-def _coerce_record_types(model_cls: Any, raw: dict[str, Any]) -> dict[str, Any]:
-    coerced: dict[str, Any] = {}
-    col_map = {col.key: col for col in model_cls.__mapper__.column_attrs}
-    for k, v in raw.items():
-        col = col_map.get(k)
-        if col is None or v is None:
-            coerced[k] = v
-            continue
-        col_type = col.columns[0].type if getattr(col, "columns", None) else None
-        try:
-            py_type = getattr(col_type, "python_type", None)
-        except (NotImplementedError, AttributeError, Exception):
-            py_type = None
-        if py_type is None:
-            coerced[k] = v
-            continue
-        try:
-            if issubclass(py_type, datetime) and isinstance(v, str):
-                coerced[k] = datetime.fromisoformat(v)
-            elif issubclass(py_type, date) and isinstance(v, str):
-                coerced[k] = date.fromisoformat(v)
-            elif issubclass(py_type, uuid.UUID) and isinstance(v, str):
-                coerced[k] = uuid.UUID(v)
-            elif issubclass(py_type, enum.Enum) and isinstance(v, str):
-                coerced[k] = py_type(v)
-            elif issubclass(py_type, float) and not isinstance(v, float):
-                coerced[k] = float(v)
-            elif issubclass(py_type, int) and not isinstance(v, int):
-                coerced[k] = int(v)
-            elif issubclass(py_type, bool) and not isinstance(v, bool):
-                coerced[k] = bool(v)
-            else:
-                coerced[k] = v
-        except Exception:
-            coerced[k] = v
-    return coerced
-
-
 async def restore_backup(
     session: AsyncSession,
     backup_path: Path,
@@ -222,7 +140,7 @@ async def restore_backup(
         table_name = model_cls.__tablename__
         records = data.get(table_name, [])
         for rec in records:
-            coerced = _coerce_record_types(model_cls, rec)
+            coerced = coerce_backup_record_types(model_cls, rec)
             session.add(model_cls(**coerced))
         await session.flush()
         inserted_stats[table_name] = len(records)

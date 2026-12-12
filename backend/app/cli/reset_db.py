@@ -19,23 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.database import async_session_factory, verify_postgres_connection
+from app.services.backup_serialization import DOMAIN_TABLE_MODELS
 
-RESET_TABLES: tuple[str, ...] = (
-    "weld_joints",
-    "ndt_lab_requests",
-    "project_lines",
-    "lrv_items",
-    "facility_rd_codes",
-    "custom_weather_stations",
-    "facilities",
-    "welder_naks_certs",
-    "welders",
-    "tech_card_preheat_rules",
-    "tech_cards",
-    "welding_materials",
-    "inspectors",
-    "column_templates",
-    "app_settings",
+RESET_TABLES: tuple[str, ...] = tuple(
+    m.__tablename__ for m in reversed(DOMAIN_TABLE_MODELS)
 )
 
 

@@ -3,21 +3,29 @@ import {
   IC_DOC_TYPE_LABELS,
   type IncomingControlAct,
 } from '../../../types/incomingControl';
+import type { FacilityObject } from '../../../types/welding';
+import type { SvokRdEntry } from '../../../utils/svokValidation';
 import { normalizeInspectionMode } from '../incomingControlHelpers';
 import {
+  cleanCommaFragments,
   collectUniqueNtdList,
   formatDateLongRu,
   formatDateShortRu,
   formatItemIdentParts,
   formatNoValue,
+  formatVsn012ExtraRoleTitle,
   mapCommissionToVsn012Slots,
   normalizeNoSignSpaces,
+  normalizeRdCodeForPrint,
   preventSingleWordAfterSentence,
+  resolveSvokRdTitleForAct,
   summarizeActQuantities,
 } from './printFormatters';
 
 interface Form33Vsn012SheetProps {
   act: IncomingControlAct;
+  facilities?: FacilityObject[];
+  svokEntries?: SvokRdEntry[];
 }
 
 const DEFAULT_CONCLUSION_TEXT =
@@ -39,11 +47,21 @@ function renderTextWithBoundNo(text: string): React.ReactNode {
   );
 }
 
-export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => {
+export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
+  act,
+  facilities = [],
+  svokEntries,
+}) => {
   const firstItem = act.items[0];
-  const rdCode = (act.rdCode || firstItem?.rdCode || '').trim();
+  const rdCode = normalizeRdCodeForPrint(act.rdCode || firstItem?.rdCode || '');
   const productName = firstItem?.productName?.trim() || '';
   const constructionObjectText = (act.constructionObject || act.objectName || '').trim();
+  const svokRdTitle = resolveSvokRdTitleForAct(rdCode, act, facilities, svokEntries);
+  const siteSectionText =
+    cleanCommaFragments([act.orgSite, act.pipelineBinding]) ||
+    svokRdTitle ||
+    constructionObjectText;
+
   const inspectionWord =
     normalizeInspectionMode(act.inspectionType) === 'Выборочный'
       ? 'выборочный'
@@ -76,23 +94,14 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
     .filter(Boolean)
     .join('; ');
 
-  // Форма № 3.3: не выводим описание несоответствия, сохраняем заводской номер
-  const geometrySummary = act.items
-    .map((item) => {
-      const ident = formatItemIdentParts(item);
-      const qtyPart = `${item.quantity} ${item.unit}${
-        item.secondaryQtyNote ? ` (${item.secondaryQtyNote})` : ''
-      }`;
-      return [
-        item.geometry?.trim() || item.productName?.trim(),
-        `в кол-ве ${qtyPart}`,
-        ident,
-      ]
+  // Форма № 3.3 п. 1 («по своим геометрическим размерам»): выводим ТОЛЬКО значение из поля «Геометрия»
+  const geometrySummary = Array.from(
+    new Set(
+      act.items
+        .map((item) => (item.geometry || '').trim())
         .filter(Boolean)
-        .join(', ');
-    })
-    .filter(Boolean)
-    .join('; ');
+    )
+  ).join('; ');
 
   const certEntries = act.items
     .map((item) => {
@@ -157,9 +166,9 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
     const rightText = (fullName || '').trim();
 
     return (
-      <div key={key} className="pt-[1.5pt] text-black">
-        <div className="text-[10pt] leading-[1.15]">{roleHeading}</div>
-        <div className="ntd-ruled-lines w-full min-h-[13.5pt] text-[9.5pt] italic flex items-end justify-between gap-3 px-1">
+      <div key={key} className="pt-[1pt] text-black">
+        <div className="text-[9.5pt] leading-[1.1]">{roleHeading}</div>
+        <div className="border-b border-black w-full min-h-[12.5pt] pb-[1px] text-[9pt] leading-[1.12] italic flex items-end justify-between gap-3 px-1">
           <span className="min-w-0 text-left">
             {leftText ? renderTextWithBoundNo(leftText) : '\u00A0'}
           </span>
@@ -167,54 +176,96 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
             <span className="shrink-0 text-right whitespace-nowrap">{rightText}</span>
           ) : null}
         </div>
-        <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+        <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
           (должность, организация, фамилия, инициалы)
         </div>
       </div>
     );
   };
 
+  const renderSignatureRow = (
+    key: string,
+    roleTitle: string,
+    fullName?: string,
+    hasMember?: boolean
+  ) => (
+    <tr key={key} className="ic-sig-row bg-transparent text-black">
+      <td className="align-bottom p-0 pr-[3.5mm] pb-[2.5pt] bg-transparent text-black">
+        <div className="min-h-[21pt] flex flex-col justify-end text-[9.5pt] leading-[10.5pt] whitespace-pre-line">
+          {roleTitle}
+        </div>
+        <div className="text-[7pt] leading-[1.05] pt-[0.5pt] select-none" aria-hidden="true">
+          {'\u00A0'}
+        </div>
+      </td>
+      <td className="align-bottom p-0 px-[2mm] pb-[2.5pt] bg-transparent text-black">
+        <div className="border-b border-black px-1 h-[13pt] leading-[13pt] text-center italic truncate">
+          {fullName?.trim() || '\u00A0'}
+        </div>
+        <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
+          (Фамилия И.О.)
+        </div>
+      </td>
+      <td className="align-bottom p-0 px-[2mm] pb-[2.5pt] bg-transparent text-black">
+        <div className="border-b border-black h-[13pt] leading-[13pt]">
+          {'\u00A0'}
+        </div>
+        <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
+          (подпись)
+        </div>
+      </td>
+      <td className="align-bottom p-0 pl-[2mm] pb-[2.5pt] bg-transparent text-black">
+        <div className="border-b border-black px-1 h-[13pt] leading-[13pt] text-center italic whitespace-nowrap">
+          {hasMember ? formatDateShortRu(act.actDate) || '\u00A0' : '\u00A0'}
+        </div>
+        <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
+          (дата)
+        </div>
+      </td>
+    </tr>
+  );
+
   return (
-    <div className="ic-print-sheet ntd-times-font mx-auto w-[210mm] min-h-[297mm] bg-white pt-[13mm] pr-[10mm] pb-[12mm] pl-[20mm] text-[10pt] leading-[1.2] font-normal text-black shadow-lg">
+    <div className="ic-print-sheet ic-print-sheet-33 ntd-times-font mx-auto w-[210mm] min-h-[297mm] bg-white pt-[10mm] pr-[10mm] pb-[9mm] pl-[20mm] text-[9.5pt] leading-[1.15] font-normal text-black shadow-lg">
       {/* Соосная 4-строчная шапка бланка по ВСН 012-88 (часть II) Форма № 3.3 */}
-      <table className="w-full table-fixed border-collapse text-[9.5pt] leading-[13.5pt] text-black">
+      <table className="w-full table-fixed border-collapse text-[9pt] leading-[12.5pt] text-black">
         <colgroup>
           <col className="w-[43%]" />
           <col className="w-[57%]" />
         </colgroup>
         <tbody>
           <tr>
-            <td className="align-baseline p-0 pr-[5mm] pb-[2pt] bg-transparent text-black">
+            <td className="align-baseline p-0 pr-[5mm] pb-[1pt] bg-transparent text-black">
               <div className="flex items-baseline gap-1.5">
-                <span className="shrink-0 leading-[13.5pt]">Министерство</span>
-                <span className="flex-1 min-w-0 border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] italic">
+                <span className="shrink-0 leading-[12.5pt]">Министерство</span>
+                <span className="flex-1 min-w-0 border-b border-black px-1 min-h-[12.5pt] leading-[12.5pt] italic">
                   {ministryText ? renderTextWithBoundNo(ministryText) : '\u00A0'}
                 </span>
               </div>
             </td>
-            <td className="align-baseline p-0 pb-[2pt] bg-transparent text-black">
-              <div className="leading-[13.5pt]">
+            <td className="align-baseline p-0 pb-[1pt] bg-transparent text-black">
+              <div className="leading-[12.5pt]">
                 {renderTextWithBoundNo('Форма №\u00A03.3 (рекомендуемая)')}
               </div>
             </td>
           </tr>
           <tr>
-            <td className="align-top p-0 pr-[5mm] pb-[2pt] bg-transparent text-black">
+            <td className="align-top p-0 pr-[5mm] pb-[1pt] bg-transparent text-black">
               <div className="flex items-baseline gap-1.5">
-                <span className="shrink-0 leading-[13.5pt]">Объединение, трест</span>
-                <span className="flex-1 min-w-0 border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] italic">
+                <span className="shrink-0 leading-[12.5pt]">Объединение, трест</span>
+                <span className="flex-1 min-w-0 border-b border-black px-1 min-h-[12.5pt] leading-[12.5pt] italic">
                   {trustText ? renderTextWithBoundNo(trustText) : '\u00A0'}
                 </span>
               </div>
             </td>
-            <td className="align-top p-0 pb-[2pt] bg-transparent text-black">
+            <td className="align-top p-0 pb-[1pt] bg-transparent text-black">
               <div className="flex items-start gap-1.5">
-                <span className="shrink-0 leading-[13.5pt]">Основание</span>
+                <span className="shrink-0 leading-[12.5pt]">Основание</span>
                 <div className="flex-1 min-w-0 text-center">
-                  <div className="border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt]">
+                  <div className="border-b border-black px-1 min-h-[12.5pt] leading-[12.5pt]">
                     ВСН 012-88 (часть II)
                   </div>
-                  <div className="text-[7.5pt] leading-[1.05] pt-[1pt]">
+                  <div className="text-[7pt] leading-[1.05] pt-[0.5pt]">
                     Миннефтегазстрой
                   </div>
                 </div>
@@ -222,16 +273,16 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
             </td>
           </tr>
           <tr>
-            <td className="align-top p-0 pr-[5mm] pt-[1.5pt] pb-[2pt] bg-transparent text-black">
+            <td className="align-top p-0 pr-[5mm] pt-[1pt] pb-[1pt] bg-transparent text-black">
               <div className="flex items-baseline gap-1.5">
-                <span className="shrink-0 leading-[13.5pt]">СМУ, СУ, ПМК, КТП</span>
-                <span className="flex-1 min-w-0 border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] italic">
+                <span className="shrink-0 leading-[12.5pt]">СМУ, СУ, ПМК, КТП</span>
+                <span className="flex-1 min-w-0 border-b border-black px-1 min-h-[12.5pt] leading-[12.5pt] italic">
                   {smuText ? renderTextWithBoundNo(smuText) : '\u00A0'}
                 </span>
               </div>
             </td>
-            <td className="align-top p-0 pt-[1.5pt] pb-[2pt] bg-transparent text-black">
-              <div className="ntd-ruled-lines text-[9.5pt] min-h-[13.5pt]">
+            <td className="align-top p-0 pt-[1pt] pb-[1pt] bg-transparent text-black">
+              <div className="ntd-ruled-lines text-[9pt] min-h-[12.5pt]">
                 <span className="ntd-ruled-label pb-[1px]">Строительство:</span>
                 <span className="italic">
                   {projectText ? renderTextWithBoundNo(projectText) : '\u00A0'}
@@ -240,16 +291,16 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
             </td>
           </tr>
           <tr>
-            <td className="align-top p-0 pr-[5mm] pt-[1.5pt] bg-transparent text-black">
+            <td className="align-top p-0 pr-[5mm] pt-[1pt] bg-transparent text-black">
               <div className="flex items-baseline gap-1.5">
-                <span className="shrink-0 leading-[13.5pt]">Участок</span>
-                <span className="flex-1 min-w-0 border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] italic">
+                <span className="shrink-0 leading-[12.5pt]">Участок</span>
+                <span className="flex-1 min-w-0 border-b border-black px-1 min-h-[12.5pt] leading-[12.5pt] italic">
                   {siteText ? renderTextWithBoundNo(siteText) : '\u00A0'}
                 </span>
               </div>
             </td>
-            <td className="align-top p-0 pt-[1.5pt] bg-transparent text-black">
-              <div className="ntd-ruled-lines text-[9.5pt] min-h-[13.5pt]">
+            <td className="align-top p-0 pt-[1pt] bg-transparent text-black">
+              <div className="ntd-ruled-lines text-[9pt] min-h-[12.5pt]">
                 <span className="ntd-ruled-label pb-[1px]">Объект:</span>
                 <span className="italic">
                   {objectText ? renderTextWithBoundNo(objectText) : '\u00A0'}
@@ -261,40 +312,42 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
       </table>
 
       {/* Заголовок и дата в строгой последовательности */}
-      <div className="mt-[6pt] text-center">
-        <div className="text-[11pt] leading-[1.2]">
+      <div className="mt-[4pt] text-center">
+        <div className="text-[10.5pt] leading-[1.15]">
           <span className="inline-flex items-baseline whitespace-nowrap">
             <span className="font-bold">АКТ №{'\u00A0'}</span>
-            <span className="inline-block min-w-[24mm] border-b border-black px-2 font-bold align-baseline">
+            <span className="inline-block min-w-[26mm] border-b border-black px-2 font-bold align-baseline">
               {actNoClean || '\u00A0'}
             </span>
           </span>
         </div>
-        <div className="mt-[2pt] text-[10.5pt] font-bold leading-[1.15]">
+        <div className="mt-[1.5pt] text-[10pt] font-bold leading-[1.15]">
           о результатах проверки изделий
         </div>
-        <div className="mt-[2.5pt] text-left">
-          <div className="ntd-ruled-lines text-center text-[10pt] italic min-h-[13.5pt]">
+        <div className="mt-[2pt] text-left">
+          <div className="ntd-ruled-lines text-center text-[9.5pt] italic min-h-[13pt]">
             {titleItemsSummary ? renderTextWithBoundNo(titleItemsSummary) : '\u00A0'}
           </div>
-          <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+          <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
             (вид изделий: трубы, детали, синтетические силовые пояса для балластирующих устройств, ...)
           </div>
         </div>
-        <div className="mt-[2pt] text-[10pt] leading-[1.15]">
+        <div className="mt-[1.5pt] text-[9.5pt] leading-[1.15] text-center">
           на соответствие техдокументации
         </div>
-        <div className="mt-[2pt] text-[10pt] leading-[1.2]">
-          <span className="font-bold">от</span>{' '}
-          <span className="inline-block min-w-[52mm] border-b border-black px-2 text-center italic align-baseline">
-            {formatDateLongRu(act.actDate)}
+        <div className="mt-[1.5pt] text-[9.5pt] leading-[1.15] text-center">
+          <span className="inline-flex items-baseline justify-center whitespace-nowrap">
+            <span className="font-bold">от</span>{'\u00A0'}
+            <span className="inline-block min-w-[50mm] border-b border-black px-2 text-center italic align-baseline">
+              {formatDateLongRu(act.actDate)}
+            </span>
           </span>
         </div>
       </div>
 
-      {/* Состав комиссии: под заголовком роли строка с должностью/организацией слева и ФИО справа */}
-      <div className="mt-[5pt] space-y-[2pt]">
-        <div className="text-[10pt] leading-[1.15]">Составлен представителями:</div>
+      {/* Состав комиссии: единая нижняя граница на строке члена комиссии без промежуточных линий между перенесёнными строками */}
+      <div className="mt-[3.5pt] space-y-[1pt]">
+        <div className="text-[9.5pt] leading-[1.1]">Составлен представителями:</div>
         {vsnSlots.map((slot) =>
           renderRepresentativeRow(
             slot.roleKey,
@@ -307,7 +360,7 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
         {extraMembers.map((m, idx) =>
           renderRepresentativeRow(
             `extra-top-${idx}`,
-            m.roleLabel || 'представителя',
+            formatVsn012ExtraRoleTitle(m, { inlineCase: true }),
             m.position,
             m.organization,
             m.fullName
@@ -316,53 +369,51 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
       </div>
 
       {/* Повествовательная часть бланка ВСН 012-88 (часть II) Форма № 3.3 */}
-      <div className="mt-[4pt] space-y-[3pt] text-[10pt]">
-        <div className="leading-[1.15]">в том, что</div>
+      <div className="mt-[3pt] space-y-[2pt] text-[9.5pt]">
+        <div className="leading-[1.1]">в том, что</div>
 
         <div className="flex items-start gap-1.5">
-          <span className="shrink-0 leading-[13.5pt]">произведен</span>
+          <span className="shrink-0 leading-[13pt]">произведен</span>
           <span className="inline-flex flex-col shrink-0 min-w-[26mm] align-baseline">
-            <span className="border-b border-black px-1.5 min-h-[13.5pt] leading-[13.5pt] text-center italic">
+            <span className="border-b border-black px-1.5 min-h-[13pt] leading-[13pt] text-center italic">
               {inspectionWord}
             </span>
-            <span className="text-center text-[7pt] leading-[1.1] pt-[1pt] whitespace-nowrap">
+            <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt] whitespace-nowrap">
               (сплошной, выборочный)
             </span>
           </span>
-          <span className="shrink-0 leading-[13.5pt]">осмотр</span>
+          <span className="shrink-0 leading-[13pt]">осмотр</span>
           <span className="inline-flex flex-col flex-1 min-w-[45mm] align-baseline">
-            <span className="ntd-ruled-lines w-full px-1.5 min-h-[13.5pt] italic">
+            <span className="ntd-ruled-lines w-full px-1.5 min-h-[13pt] italic">
               {baseProductTitle ? renderTextWithBoundNo(baseProductTitle) : '\u00A0'}
             </span>
-            <span className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+            <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
               (наименование изделий)
             </span>
           </span>
         </div>
 
         <div className="flex items-start gap-2">
-          <span className="shrink-0 leading-[13.5pt]">предназначенных проектом</span>
+          <span className="shrink-0 leading-[13pt]">предназначенных проектом</span>
           <span className="inline-flex flex-col flex-1 min-w-[45mm] align-baseline">
-            <span className="ntd-ruled-lines w-full px-1.5 min-h-[13.5pt] italic">
+            <span className="ntd-ruled-lines w-full px-1.5 min-h-[13pt] italic">
               {rdCode ? renderTextWithBoundNo(rdCode) : '\u00A0'}
             </span>
-            <span className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+            <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
               (номер проекта, чертежа, дата)
             </span>
           </span>
         </div>
 
         <div className="flex items-start gap-2">
-          <span className="shrink-0 leading-[13.5pt]">
+          <span className="shrink-0 leading-[13pt]">
             для строительства на участке трубопровода
           </span>
           <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
-            <span className="ntd-ruled-lines w-full px-1.5 min-h-[13.5pt] italic">
-              {act.pipelineBinding?.trim()
-                ? renderTextWithBoundNo(act.pipelineBinding.trim())
-                : '\u00A0'}
+            <span className="ntd-ruled-lines w-full px-1.5 min-h-[13pt] italic">
+              {siteSectionText ? renderTextWithBoundNo(siteSectionText) : '\u00A0'}
             </span>
-            <span className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+            <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
               (привязка, км/ПК)
             </span>
           </span>
@@ -370,7 +421,7 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
 
         {/* Пункт 1 */}
         <div>
-          <div className="ntd-ruled-lines min-h-[13.5pt]">
+          <div className="ntd-ruled-lines min-h-[13pt]">
             <span className="ntd-ruled-label pb-[1px]">
               1. Осмотром геометрических размеров и маркировки
             </span>
@@ -380,56 +431,56 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
                 : '\u00A0'}
             </span>
           </div>
-          <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+          <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
             (труб, деталей, силовых поясов и т.д.)
           </div>
         </div>
 
         <div className="flex items-start gap-1.5">
-          <span className="shrink-0 leading-[13.5pt]">совместно с проектом и</span>
+          <span className="shrink-0 leading-[13pt]">совместно с проектом и</span>
           <span className="inline-flex flex-col shrink-0 align-baseline">
-            <span className="leading-[13.5pt]">сопроводительной документацией</span>
-            <span className="text-center text-[7pt] leading-[1.1] pt-[1pt]">
+            <span className="leading-[13pt]">сопроводительной документацией</span>
+            <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
               (сертификатами, паспортами)
             </span>
           </span>
-          <span className="flex-1 min-w-[42mm] ntd-ruled-lines px-1.5 min-h-[13.5pt] italic">
+          <span className="flex-1 min-w-[42mm] ntd-ruled-lines px-1.5 min-h-[13pt] italic">
             {allDocsText ? renderTextWithBoundNo(allDocsText) : '\u00A0'}
           </span>
         </div>
 
         <div>
-          <div className="ntd-ruled-lines min-h-[13.5pt]">
+          <div className="ntd-ruled-lines min-h-[13pt]">
             <span className="ntd-ruled-label pb-[1px]">на изделия установлено, что</span>
             <span className="italic">
               {baseProductTitle ? renderTextWithBoundNo(baseProductTitle) : '\u00A0'}
             </span>
           </div>
-          <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+          <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
             (труб, деталей, силовых поясов и т.д.)
           </div>
         </div>
 
         <div>
-          <div className="ntd-ruled-lines min-h-[13.5pt]">
+          <div className="ntd-ruled-lines min-h-[13pt]">
             <span className="ntd-ruled-label pb-[1px]">по своим геометрическим размерам</span>
             <span className="italic">
               {geometrySummary ? renderTextWithBoundNo(geometrySummary) : '\u00A0'}
             </span>
           </div>
-          <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+          <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
             (для труб указать диаметр, толщину стенки, мм, для отводов — угол изгиба, град. и т.д.)
           </div>
         </div>
 
-        <div className="space-y-[1.5pt]">
-          <div className="leading-[13.5pt]">
+        <div className="space-y-[1pt]">
+          <div className="leading-[13pt]">
             <span>и номеру технических условий, указанному на изделии, </span>
             <span className="inline-flex flex-col align-baseline mx-[2pt] min-w-[34mm]">
-              <span className="border-b border-black px-1.5 min-h-[13pt] leading-[13pt] text-center italic">
+              <span className="border-b border-black px-1.5 min-h-[12.5pt] leading-[12.5pt] text-center italic">
                 {hasRejected ? 'не соответствует' : 'соответствует'}
               </span>
-              <span className="text-center text-[7pt] leading-[1.1] pt-[1pt]">
+              <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
                 (соответствует, не соответствует)
               </span>
             </span>
@@ -443,57 +494,57 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
             </span>
           </div>
           <div className="flex items-start gap-2">
-            <span className="shrink-0 leading-[13.5pt]">и техническим условиям</span>
-            <span className="flex-1 min-w-0 ntd-ruled-lines px-1.5 min-h-[13.5pt] italic">
+            <span className="shrink-0 leading-[13pt]">и техническим условиям</span>
+            <span className="flex-1 min-w-0 ntd-ruled-lines px-1.5 min-h-[13pt] italic">
               {ntdSummary ? renderTextWithBoundNo(ntdSummary) : '\u00A0'}
             </span>
           </div>
         </div>
 
         {/* Пункт 2 */}
-        <div className="pt-[1.5pt]">
+        <div className="pt-[1pt]">
           <div className="flex items-start gap-2">
-            <span className="shrink-0 leading-[13.5pt]">2. Сопроводительная документация</span>
+            <span className="shrink-0 leading-[13pt]">2. Сопроводительная документация</span>
             <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
-              <span className="ntd-ruled-lines w-full px-1.5 min-h-[13.5pt] italic">
+              <span className="ntd-ruled-lines w-full px-1.5 min-h-[13pt] italic">
                 {allDocsText ? renderTextWithBoundNo(allDocsText) : '\u00A0'}
               </span>
-              <span className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+              <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
                 (перечислить паспорта, сертификаты, накладные и др.)
               </span>
             </span>
           </div>
-          <div className="leading-[1.2] pt-[1pt]">
+          <div className="leading-[1.15] pt-[0.5pt]">
             {hasRejected ? 'имеется с замечаниями.' : 'имеется в полном комплекте.'}
           </div>
         </div>
 
         {/* Пункт 3 */}
-        <div className="pt-[1pt]">
+        <div className="pt-[0.5pt]">
           <div className="flex items-start gap-2">
-            <span className="shrink-0 leading-[13.5pt]">
+            <span className="shrink-0 leading-[13pt]">
               3. Характеристики механических свойств
             </span>
             <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
-              <span className="border-b border-black w-full px-1.5 min-h-[13.5pt] leading-[13.5pt] text-center italic">
+              <span className="border-b border-black w-full px-1.5 min-h-[13pt] leading-[13pt] text-center italic">
                 по данным сопроводительной документации
               </span>
-              <span className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
+              <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
                 (по данным сопроводительной документации, при необходимости — результатам испытаний)
               </span>
             </span>
           </div>
 
-          <div className="mt-[2pt] space-y-[1.5pt]">
-            <div className="leading-[13.5pt]">
+          <div className="mt-[1.5pt] space-y-[1pt]">
+            <div className="leading-[13pt]">
               <span>соответствуют требованиям проекта</span>
               {rdCode ? (
-                <span className="italic ml-3">{renderTextWithBoundNo(rdCode)}</span>
+                <span className="italic ml-2.5">{renderTextWithBoundNo(rdCode)}</span>
               ) : null}
             </div>
             <div className="flex items-start gap-2">
-              <span className="shrink-0 leading-[13.5pt]">и технических условий</span>
-              <span className="flex-1 min-w-0 ntd-ruled-lines px-1.5 min-h-[13.5pt] italic">
+              <span className="shrink-0 leading-[13pt]">и технических условий</span>
+              <span className="flex-1 min-w-0 ntd-ruled-lines px-1.5 min-h-[13pt] italic">
                 {ntdSummary ? renderTextWithBoundNo(ntdSummary) : '\u00A0'}
               </span>
             </div>
@@ -501,7 +552,7 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
         </div>
 
         {(customConclusion || uploadedDocsText.length > 0) && (
-          <div className="pt-[2pt] space-y-[1.5pt] text-[9.5pt] leading-[1.2] text-black">
+          <div className="pt-[1.5pt] space-y-[1pt] text-[9pt] leading-[1.15] text-black">
             {customConclusion && (
               <div>
                 <span>Заключение комиссии: </span>
@@ -520,87 +571,32 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({ act }) => 
         )}
       </div>
 
-      {/* Подписи представителей: выравнивание по нижнему краю, строго чёрный текст на белом фоне */}
-      <table className="w-full table-fixed border-collapse mt-[7pt] text-[10pt] text-black bg-white">
+      {/* Подписи представителей: фиксированная единая высота шага строк для 1- и 2-строчных ролей */}
+      <table className="w-full table-fixed border-collapse mt-[4pt] text-[9.5pt] text-black bg-white">
         <colgroup>
-          <col className="w-[33%]" />
+          <col className="w-[34%]" />
           <col className="w-[27%]" />
           <col className="w-[21%]" />
-          <col className="w-[19%]" />
+          <col className="w-[18%]" />
         </colgroup>
         <tbody>
-          {vsnSlots.map((slot) => {
-            const m = slot.member;
-            return (
-              <tr key={slot.roleKey} className="ic-sig-row bg-transparent text-black">
-                <td className="align-bottom p-0 pr-[4mm] pt-[1pt] pb-[5pt] leading-[1.15] bg-transparent text-black">
-                  <div className="whitespace-pre-line">{slot.roleTitleSignature}</div>
-                  <div className="text-[7.5pt] leading-[1.1] pt-[1pt] select-none" aria-hidden="true">
-                    {'\u00A0'}
-                  </div>
-                </td>
-                <td className="align-bottom p-0 px-[2.5mm] pb-[5pt] bg-transparent text-black">
-                  <div className="border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] text-center italic">
-                    {m?.fullName?.trim() || '\u00A0'}
-                  </div>
-                  <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
-                    (Фамилия И.О.)
-                  </div>
-                </td>
-                <td className="align-bottom p-0 px-[2.5mm] pb-[5pt] bg-transparent text-black">
-                  <div className="border-b border-black min-h-[13.5pt] leading-[13.5pt]">
-                    {'\u00A0'}
-                  </div>
-                  <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
-                    (подпись)
-                  </div>
-                </td>
-                <td className="align-bottom p-0 pl-[2.5mm] pb-[5pt] bg-transparent text-black">
-                  <div className="border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] text-center italic">
-                    {m ? formatDateShortRu(act.actDate) || '\u00A0' : '\u00A0'}
-                  </div>
-                  <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
-                    (дата)
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
+          {vsnSlots.map((slot) =>
+            renderSignatureRow(
+              slot.roleKey,
+              slot.roleTitleSignature,
+              slot.member?.fullName,
+              Boolean(slot.member)
+            )
+          )}
 
-          {extraMembers.map((m, idx) => (
-            <tr key={`extra-sig-${idx}`} className="ic-sig-row bg-transparent text-black">
-              <td className="align-bottom p-0 pr-[4mm] pt-[1pt] pb-[5pt] leading-[1.15] bg-transparent text-black">
-                <div>{m.roleLabel || 'Представитель'}</div>
-                <div className="text-[7.5pt] leading-[1.1] pt-[1pt] select-none" aria-hidden="true">
-                  {'\u00A0'}
-                </div>
-              </td>
-              <td className="align-bottom p-0 px-[2.5mm] pb-[5pt] bg-transparent text-black">
-                <div className="border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] text-center italic">
-                  {m.fullName?.trim() || '\u00A0'}
-                </div>
-                <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
-                  (Фамилия И.О.)
-                </div>
-              </td>
-              <td className="align-bottom p-0 px-[2.5mm] pb-[5pt] bg-transparent text-black">
-                <div className="border-b border-black min-h-[13.5pt] leading-[13.5pt]">
-                  {'\u00A0'}
-                </div>
-                <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
-                  (подпись)
-                </div>
-              </td>
-              <td className="align-bottom p-0 pl-[2.5mm] pb-[5pt] bg-transparent text-black">
-                <div className="border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] text-center italic">
-                  {formatDateShortRu(act.actDate) || '\u00A0'}
-                </div>
-                <div className="text-center text-[7.5pt] leading-[1.1] pt-[1pt]">
-                  (дата)
-                </div>
-              </td>
-            </tr>
-          ))}
+          {extraMembers.map((m, idx) =>
+            renderSignatureRow(
+              `extra-sig-${idx}`,
+              formatVsn012ExtraRoleTitle(m),
+              m.fullName,
+              true
+            )
+          )}
         </tbody>
       </table>
     </div>

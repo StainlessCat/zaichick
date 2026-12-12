@@ -52,23 +52,30 @@ function makeBaseAct(overrides: Partial<IncomingControlAct> = {}): IncomingContr
 }
 
 describe('Form33Vsn012Sheet', () => {
-  it('renders pure Cyrillic static labels and full VSN 012-88 Form 3.3 wording', () => {
+  it('renders pure Cyrillic static labels, 7pt subcaptions, site object fallback, and full VSN 012-88 Form 3.3 wording', () => {
     const html = renderToStaticMarkup(<Form33Vsn012Sheet act={makeBaseAct()} />);
 
     expect(html).toContain('АКТ №');
     expect(html).not.toContain('AKT No');
+    expect(html).not.toContain('\u039C');
     expect(html).toContain('>от<');
     expect(html).toContain('«20» июля 2026 г.');
+    expect(html).toContain('text-[7pt] leading-[1.05]');
 
-    // All 3 standard representatives have role headings and ruled rows with left/right alignment
+    // All 3 standard representatives have role headings and single row bottom border without ruled intermediate lines
     expect(html).toContain('строительной организации');
     expect(html).toContain('службы контроля качества');
     expect(html).toContain('заказчика');
     expect(html).toContain('(должность, организация, фамилия, инициалы)');
 
-    // Empty pipelineBinding still renders underlined slot before hint
-    expect(html).toContain('для строительства на участке трубопровода');
-    expect(html).toContain('(привязка, км/ПК)');
+    // When pipelineBinding is empty, constructionObject / site fills "для строительства на участке трубопровода"
+    const siteStart = html.indexOf('для строительства на участке трубопровода');
+    const siteEnd = html.indexOf('(привязка, км/ПК)');
+    expect(siteStart).toBeGreaterThan(-1);
+    expect(siteEnd).toBeGreaterThan(siteStart);
+    expect(html.slice(siteStart, siteEnd)).toContain(
+      'Куст скважин <span class="whitespace-nowrap">№\u00A0201</span>'
+    );
 
     // Point 1 exact structure, cases, and subcaptions
     expect(html).toContain('1. Осмотром геометрических размеров и маркировки');
@@ -95,10 +102,11 @@ describe('Form33Vsn012Sheet', () => {
     expect(html).toContain('соответствуют требованиям проекта');
     expect(html).toContain('и технических условий');
 
-    // Signature block without duplication, bottom-aligned, monochrome
+    // Signature block without duplication, bottom-aligned, uniform row height, no '|' artifacts
     const builderTitleMatches = html.match(/Представитель\nстроительной организации/g) || [];
     expect(builderTitleMatches).toHaveLength(1);
     expect(html).toContain('align-bottom');
+    expect(html).toContain('min-h-[21pt]');
     expect(html).toContain('(Фамилия И.О.)');
     expect(html).toContain('(подпись)');
     expect(html).toContain('(дата)');
@@ -112,7 +120,7 @@ describe('Form33Vsn012Sheet', () => {
     expect(html).toContain('«___» ____________ 20__ г.');
   });
 
-  it('does not concatenate productName with geometry and omits supplier and waybill', () => {
+  it('outputs strictly only geometry in "по своим геометрическим размерам" and omits supplier and waybill', () => {
     const act = makeBaseAct({
       supplierName: 'ООО «Поставщик МТР»',
       contractOrWaybill: 'ТТН № 777 от 01.07.2026',
@@ -129,7 +137,9 @@ describe('Form33Vsn012Sheet', () => {
           certificateNumber: '379-02',
           certificateDate: '2025-12-07',
           manufacturingNtd: 'ТУ 1496-004-48151375-2004',
-          serialNumbers: [],
+          serialNumbers: ['SN-901'],
+          batchNumber: 'B-12',
+          heatNumber: 'H-55',
           verdict: 'accepted',
           sortOrder: 0,
         },
@@ -142,8 +152,16 @@ describe('Form33Vsn012Sheet', () => {
     expect(html).not.toContain('Задвижка клиновая 31лс551нж DN 150 PN 25 МПа Ø159×12');
     expect(html).not.toContain('Задвижка клиновая 31лс551нж DN 150 PN 25 МПа, Ø159×12');
 
-    // Geometry appears strictly in the "по своим геометрическим размерам" section
-    expect(html).toContain('Ø159×12, в кол-ве 5 шт');
+    // "по своим геометрическим размерам" contains ONLY geometry value without product name, quantity, serial, batch, heat
+    const geomStart = html.indexOf('по своим геометрическим размерам');
+    const geomEnd = html.indexOf('(для труб указать диаметр');
+    const geomSlice = html.slice(geomStart, geomEnd);
+    expect(geomSlice).toContain('Ø159×12');
+    expect(geomSlice).not.toContain('в кол-ве');
+    expect(geomSlice).not.toContain('SN-901');
+    expect(geomSlice).not.toContain('B-12');
+    expect(geomSlice).not.toContain('H-55');
+    expect(geomSlice).not.toContain('Задвижка');
 
     // Supplier and TTN/waybill are omitted in Form 3.3
     expect(html).not.toContain('ООО «Поставщик МТР»');
@@ -151,13 +169,14 @@ describe('Form33Vsn012Sheet', () => {
     expect(html).not.toContain('поставщик');
   });
 
-  it('omits manufacturer and rejectionReason while preserving serial numbers and bound № spaces', () => {
+  it('omits manufacturer and rejectionReason while preserving serial numbers in item description and bound № spaces', () => {
     const act = makeBaseAct({
+      rdCode: '120-004/УОР,000-TX',
       items: [
         {
           id: 'item-1',
           lrvCode: 'ЗК-1',
-          rdCode: 'АГР221-Р-2233-ТХ',
+          rdCode: '120-004/УОР,000-TX',
           productName: 'Задвижка клиновая DN 150',
           geometry: 'DN 150',
           quantity: 2,
@@ -177,6 +196,10 @@ describe('Form33Vsn012Sheet', () => {
 
     const html = renderToStaticMarkup(<Form33Vsn012Sheet act={act} />);
 
+    // RD code comma before 000-TX normalized to dot
+    expect(html).toContain('120-004/УОР.000-TX');
+    expect(html).not.toContain('120-004/УОР,000-TX');
+
     // Manufacturer & nonconformity description omitted in Form 3.3
     expect(html).not.toContain('АО «Тяжпромарматура»');
     expect(html).not.toContain('изготовитель');
@@ -192,7 +215,7 @@ describe('Form33Vsn012Sheet', () => {
     expect(html).toContain('14/2');
   });
 
-  it('renders representative position/org left-aligned and FIO right-aligned below the role heading', () => {
+  it('renders representative position/org without intermediate ruled lines and uses nominative 4th role title instead of "представителя"', () => {
     const act = makeBaseAct({
       commissionMembers: [
         {
@@ -200,6 +223,24 @@ describe('Form33Vsn012Sheet', () => {
           position: 'Инженер ГСК ПИЛ ППС-21',
           organization: 'АО "Ленгазспецстрой"',
           fullName: 'Данилов И.С.',
+        },
+        {
+          roleLabel: 'СК подрядчика',
+          position: 'Инженер СК',
+          organization: 'ООО "Подрядчик"',
+          fullName: 'Петров П.П.',
+        },
+        {
+          roleLabel: 'Застройщик / тех. заказчик',
+          position: 'Представитель',
+          organization: 'ООО "Заказчик"',
+          fullName: 'Сидоров С.С.',
+        },
+        {
+          roleLabel: '',
+          position: 'Ведущий инженер',
+          organization: 'АО "Генподрядчик"',
+          fullName: 'Смирнов В.В.',
         },
       ],
     });
@@ -210,9 +251,21 @@ describe('Form33Vsn012Sheet', () => {
     expect(html).toContain('Инженер ГСК ПИЛ ППС-21 АО &quot;Ленгазспецстрой&quot;');
     expect(html).toContain('text-left');
     expect(html).toContain('text-right whitespace-nowrap">Данилов И.С.');
-    // Role heading appears before the position/org block
-    expect(html.indexOf('строительной организации')).toBeLessThan(
-      html.indexOf('Инженер ГСК ПИЛ ППС-21')
-    );
+
+    // Commission member block uses container border-b rather than repeating ntd-ruled-lines
+    const membersStart = html.indexOf('Составлен представителями:');
+    const membersEnd = html.indexOf('в том, что');
+    const membersSlice = html.slice(membersStart, membersEnd);
+    expect(membersSlice).not.toContain('ntd-ruled-lines');
+    expect(membersSlice).toContain('border-b border-black');
+    expect(membersSlice).not.toContain('>представителя<');
+    expect(membersSlice).toContain('Представитель генподрядчика');
+
+    // Bottom signature block also uses the nominative title and same uniform height wrapper
+    const sigStart = html.indexOf('<table class="w-full table-fixed border-collapse mt-[4pt]');
+    const sigSlice = html.slice(sigStart);
+    expect(sigSlice).toContain('Представитель генподрядчика');
+    expect((sigSlice.match(/min-h-\[21pt\]/g) || []).length).toBe(4);
   });
 });
+

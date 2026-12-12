@@ -1,10 +1,14 @@
-import React, { useEffect } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, X } from 'lucide-react';
+import { FileSpreadsheet, Printer, X } from 'lucide-react';
 import type { IncomingControlAct } from '../../types/incomingControl';
 import type { FacilityObject } from '../../types/welding';
 import { Form21Sp392Sheet } from './print/Form21Sp392Sheet';
 import { Form33Vsn012Sheet } from './print/Form33Vsn012Sheet';
+import { exportForm33ToXlsx } from './print/form33ExcelExport';
+import { buildActExportBaseName } from './print/printFormatters';
+
+export const DEFAULT_APP_PAGE_TITLE = 'zaychick — Учёт сварных стыков трубопроводов';
 
 interface IncomingControlPrintModalProps {
   act: IncomingControlAct | null;
@@ -17,6 +21,12 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
   facilities = [],
   onClose,
 }) => {
+  const restoreDefaultTitle = useCallback(() => {
+    if (typeof document !== 'undefined') {
+      document.title = DEFAULT_APP_PAGE_TITLE;
+    }
+  }, []);
+
   useEffect(() => {
     if (!act) return;
     document.body.classList.add('ic-printing-act');
@@ -28,11 +38,23 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('afterprint', restoreDefaultTitle);
     return () => {
       document.body.classList.remove('ic-printing-act');
       window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('afterprint', restoreDefaultTitle);
+      restoreDefaultTitle();
     };
-  }, [act, onClose]);
+  }, [act, onClose, restoreDefaultTitle]);
+
+  const handlePrint = useCallback(() => {
+    if (!act || typeof window === 'undefined') return;
+    if (typeof document !== 'undefined') {
+      document.title = buildActExportBaseName(act);
+    }
+    window.addEventListener('afterprint', restoreDefaultTitle, { once: true });
+    window.print();
+  }, [act, restoreDefaultTitle]);
 
   if (!act || typeof document === 'undefined') return null;
 
@@ -43,7 +65,8 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
       <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-3 print:hidden">
         <div>
           <div className="text-sm font-semibold text-slate-900">
-            Печать акта входного контроля № {act.actNumber}
+            Печать акта входного контроля №{'\u00A0'}
+            {act.actNumber}
           </div>
           <div className="text-xs text-slate-500">
             {isForm33
@@ -52,9 +75,19 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {isForm33 && (
+            <button
+              type="button"
+              onClick={() => exportForm33ToXlsx(act, facilities)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1e3799] cursor-pointer"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+              <span>Выгрузить в Excel</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={handlePrint}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1e3799] px-4 text-xs font-semibold text-white hover:bg-[#15276e] cursor-pointer"
           >
             <Printer className="h-4 w-4" />
@@ -73,7 +106,7 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
 
       <div className="ic-print-scroll min-h-0 flex-1 overflow-y-auto p-6">
         {isForm33 ? (
-          <Form33Vsn012Sheet act={act} />
+          <Form33Vsn012Sheet act={act} facilities={facilities} />
         ) : (
           <Form21Sp392Sheet act={act} facilities={facilities} />
         )}
@@ -100,14 +133,35 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
           line-height: 13.5pt;
           background-image: linear-gradient(
             to bottom,
-            transparent calc(13.5pt - 0.75px),
-            #000000 calc(13.5pt - 0.75px),
+            transparent calc(13.5pt - 1px),
+            #000000 calc(13.5pt - 1px),
             #000000 13.5pt
           );
           background-size: 100% 13.5pt;
           background-repeat: repeat-y;
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
+        }
+        .ntd-ruled-field {
+          line-height: 13.5pt;
+          border-bottom: 1px solid #000000;
+          background-image: linear-gradient(
+            to bottom,
+            transparent calc(13.5pt - 1px),
+            #000000 calc(13.5pt - 1px),
+            #000000 13.5pt
+          );
+          background-size: 100% 13.5pt;
+          background-position: 0 1px;
+          background-repeat: repeat-y;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .ntd-inline-underline {
+          border-bottom: 1px solid #000000;
+          padding-bottom: 0.5px;
+          box-decoration-break: clone;
+          -webkit-box-decoration-break: clone;
         }
         .ntd-ruled-label {
           background: #ffffff;
@@ -191,6 +245,9 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             box-sizing: border-box !important;
             page-break-inside: avoid;
             break-inside: avoid;
+          }
+          .ic-print-sheet.ic-print-sheet-33 {
+            padding: 9mm 10mm 8mm 20mm !important;
           }
         }
       `}</style>

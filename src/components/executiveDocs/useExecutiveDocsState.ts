@@ -145,6 +145,18 @@ export function useExecutiveDocsState({
     void reloadFromServer();
   }, [reloadFromServer]);
 
+  useEffect(() => {
+    const onSystemRestored = () => {
+      if (isDbConnected && isAuthenticated) {
+        void reloadFromServer();
+      } else {
+        setDocByLineId(readStoredDocs());
+      }
+    };
+    window.addEventListener('zaychick:system-restored', onSystemRestored);
+    return () => window.removeEventListener('zaychick:system-restored', onSystemRestored);
+  }, [isAuthenticated, isDbConnected, reloadFromServer]);
+
   const saveRowPatch = useCallback(
     async (row: ExecutiveDocRow, patch: ExecutiveDocPatch) => {
       const lineId = row.lineId;

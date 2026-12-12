@@ -241,7 +241,7 @@ export function evaluateJointTechCardCompliance(params: {
   }
 
   // 2. Сочетание элементов
-  if (joint.elem1Name || joint.elem2Name) {
+  if (joint.elem1Name?.trim() && joint.elem2Name?.trim()) {
     const actualComb = classifyJointElements(
       undefined,
       joint.elem1Name,

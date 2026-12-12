@@ -650,26 +650,35 @@ class InspectorOut(BaseModel):
 
 class ResponsibleForemanCreate(BaseModel):
     full_name: str = Field(min_length=1, max_length=255)
+    position: str = Field(default="", max_length=255)
     naks_level: str = Field(default="", max_length=64)
     cert_number: str = Field(default="", max_length=128)
     cert_date: date | None = None
+    naks_expiry_date: date | None = None
+    opo_groups: list[NaksOpoGroupScope] | None = None
 
 
 class ResponsibleForemanUpdate(BaseModel):
     version: int = Field(ge=1)
     full_name: str | None = Field(default=None, min_length=1, max_length=255)
+    position: str | None = Field(default=None, max_length=255)
     naks_level: str | None = Field(default=None, max_length=64)
     cert_number: str | None = Field(default=None, max_length=128)
     cert_date: date | None = None
+    naks_expiry_date: date | None = None
+    opo_groups: list[NaksOpoGroupScope] | None = None
 
 
 class ResponsibleForemanOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     full_name: str
+    position: str = ""
     naks_level: str
     cert_number: str
     cert_date: date | None = None
+    naks_expiry_date: date | None = None
+    opo_groups: list[NaksOpoGroupScope] | None = None
     record_status: RecordStatusEnum = RecordStatusEnum.DRAFT
     created_by_id: uuid.UUID | None = None
     version: int

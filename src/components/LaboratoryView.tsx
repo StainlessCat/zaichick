@@ -217,7 +217,7 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
     onSaveLabConclusions,
   });
 
-  // Живая синхронизация новых разделов ЛНК по SSE-событиям
+  // Живая синхронизация новых разделов ЛНК по SSE-событиям и при восстановлении бэкапа
   useEffect(() => {
     const onLabSync = (ev: Event) => {
       const detail = (ev as CustomEvent<{ entityType?: string }>).detail;
@@ -226,8 +226,17 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
       if (detail.entityType === 'lab_document') void reloadDocuments();
       if (detail.entityType === 'lab_conclusion') void reloadConclusions();
     };
+    const onSystemRestored = () => {
+      void reloadResources();
+      void reloadDocuments();
+      void reloadConclusions();
+    };
     window.addEventListener('zaychick:lab-sync', onLabSync);
-    return () => window.removeEventListener('zaychick:lab-sync', onLabSync);
+    window.addEventListener('zaychick:system-restored', onSystemRestored);
+    return () => {
+      window.removeEventListener('zaychick:lab-sync', onLabSync);
+      window.removeEventListener('zaychick:system-restored', onSystemRestored);
+    };
   }, [reloadConclusions, reloadDocuments, reloadResources]);
 
   const [drawerState, setDrawerState] = useState<{

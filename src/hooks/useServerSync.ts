@@ -610,6 +610,9 @@ export function useServerSync({
           }
         } else if (entityType === 'system') {
           await fetchServerDbState(true);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('zaychick:system-restored'));
+          }
           return;
         }
         if (getUserRolePermissions(currentUser).canViewAuditLogs) {

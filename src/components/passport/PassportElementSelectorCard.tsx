@@ -29,6 +29,7 @@ import {
   computeBasePipeSpoolUsage,
   getNextPipeSpoolNumber,
   parseSpoolFactoryNumber,
+  resolveEffectivePipeLengthLimitM,
 } from '../../utils/pipe/pipeSpool';
 import {
   applyTraceabilitySuggestionToElement,
@@ -324,19 +325,30 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
     () => parseSpoolFactoryNumber(factoryNumber),
     [factoryNumber]
   );
+  const pipeLengthLimit = useMemo(
+    () =>
+      resolveEffectivePipeLengthLimitM({
+        lrvItem: selectedLrvItem,
+        baseFactoryNumber: parsedPipeSpool.baseFactoryNumber || factoryNumber,
+      }),
+    [selectedLrvItem, parsedPipeSpool.baseFactoryNumber, factoryNumber]
+  );
+  const maxAllowedPipeLengthM = pipeLengthLimit.maxLengthM;
   const pipeSpoolUsage = useMemo(() => {
     if (!isPipeElement || !parsedPipeSpool.baseFactoryNumber) return null;
     return computeBasePipeSpoolUsage(
       parsedPipeSpool.baseFactoryNumber,
       form,
-      allJoints
+      allJoints,
+      undefined,
+      maxAllowedPipeLengthM
     );
-  }, [isPipeElement, parsedPipeSpool.baseFactoryNumber, form, allJoints]);
+  }, [isPipeElement, parsedPipeSpool.baseFactoryNumber, form, allJoints, maxAllowedPipeLengthM]);
 
   const pipeLenNum = parseDecimalNumber(lengthVal);
   const minPipeLenM = diam > 0 ? 2 * (diam / 1000) : 0;
   const isPipeTooLong =
-    isPipeElement && pipeLenNum !== undefined && pipeLenNum > 12;
+    isPipeElement && pipeLenNum !== undefined && pipeLenNum > maxAllowedPipeLengthM + 1e-6;
   const isPipeTooShort =
     isPipeElement &&
     pipeLenNum !== undefined &&
@@ -344,7 +356,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
     diam > 0 &&
     pipeLenNum < minPipeLenM - 1e-6;
   const isSpoolTotalExceeded = Boolean(
-    pipeSpoolUsage && pipeSpoolUsage.totalLengthM > 12 + 1e-6
+    pipeSpoolUsage && pipeSpoolUsage.totalLengthM > maxAllowedPipeLengthM + 1e-6
   );
 
   const handleSelectTraceability = (
@@ -785,8 +797,8 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
       <div className="pt-2 border-t border-slate-200 space-y-2">
         <div className="grid grid-cols-12 gap-2">
           <div className="col-span-7">
-            <div className="flex items-center justify-between gap-1 mb-1">
-              <label className="block text-[11px] font-bold text-slate-700">
+            <div className="h-5 flex items-center justify-between gap-1.5 flex-nowrap mb-1">
+              <label className="text-[11px] font-bold text-slate-700 leading-none whitespace-nowrap">
                 Заводской номер
               </label>
               {isPipeElement && !disabled && factoryNumber.trim() && (
@@ -805,8 +817,8 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
                         : { ...prev, elem2FactoryNumber: nextSpool }
                     );
                   }}
-                  title="Присвоить номер катушки (/1, /2…)"
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-sky-200 bg-sky-50 text-[10px] font-semibold text-[#1e3799] hover:bg-sky-100 transition-colors cursor-pointer whitespace-nowrap"
+                  title="Присвоить номер катушки"
+                  className="inline-flex items-center gap-1 h-5 px-1.5 py-0 rounded border border-sky-200 bg-sky-50 text-[10px] font-semibold leading-none text-[#1e3799] hover:bg-sky-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Scissors className="w-2.5 h-2.5" />
                   <span>Катушка</span>
@@ -839,9 +851,11 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
             />
           </div>
           <div className="col-span-5">
-            <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Длина, м
-            </label>
+            <div className="h-5 flex items-center mb-1">
+              <label className="text-[11px] font-bold text-slate-700 leading-none whitespace-nowrap">
+                Длина, м
+              </label>
+            </div>
             <div className="relative flex items-center">
               <input
                 type="text"
@@ -893,7 +907,15 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
               {isPipeTooLong && (
                 <div className="flex items-center gap-1 text-amber-800 font-medium">
                   <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" />
-                  <span>Длина трубы превышает 12 м</span>
+                  <span>
+                    {pipeLengthLimit.limitSource === 'normative'
+                      ? 'Длина трубы превышает 12 м'
+                      : `Длина трубы превышает остаток по ${
+                          pipeLengthLimit.limitSource === 'lrv_spec'
+                            ? 'базе материалов'
+                            : 'акту ВК'
+                        } (${maxAllowedPipeLengthM.toFixed(2)} м)`}
+                  </span>
                 </div>
               )}
               {isPipeTooShort && (
@@ -920,7 +942,17 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
                     )}
                     <span>
                       Труба {pipeSpoolUsage.baseFactoryNumber}: сумма катушек{' '}
-                      {pipeSpoolUsage.totalLengthM.toFixed(2)} / 12 м
+                      {pipeSpoolUsage.totalLengthM.toFixed(2)} /{' '}
+                      {maxAllowedPipeLengthM % 1 === 0
+                        ? maxAllowedPipeLengthM
+                        : maxAllowedPipeLengthM.toFixed(2)}{' '}
+                      м
+                      {pipeLengthLimit.limitSource !== 'normative' &&
+                        ` · лимит ${
+                          pipeLengthLimit.limitSource === 'lrv_spec'
+                            ? 'ЛРВ'
+                            : 'АВК'
+                        }`}
                       {!isSpoolTotalExceeded &&
                         ` · остаток ${pipeSpoolUsage.remainingLengthM.toFixed(2)} м`}
                     </span>

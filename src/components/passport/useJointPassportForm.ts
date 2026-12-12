@@ -54,6 +54,10 @@ import {
 } from '../../utils/passportSmartInput';
 import { PassportTab } from './PassportTabBar';
 import { usePassportElementHandlers } from './usePassportElementHandlers';
+import {
+  findMatchingTechCard,
+  getJointTechCardMatchParams,
+} from '../../utils/pipe/weldingNorms';
 
 export type { PassportTab };
 
@@ -209,6 +213,7 @@ export function useJointPassportForm({
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const initialSnapshotRef = useRef<string>('');
   const prevWeldingDateRef = useRef<string>('');
+  const userTouchedTechCardRef = useRef<boolean>(false);
 
   const [form, setForm] = useState<WeldJoint>(() => {
     if (initialJoint) return { ...initialJoint };
@@ -365,6 +370,7 @@ export function useJointPassportForm({
     setElem2AutoSelectedCode(null);
 
     if (mode === 'edit' && initialJoint) {
+      userTouchedTechCardRef.current = Boolean(initialJoint.techCardNumber);
       setForm({ ...initialJoint });
       initialSnapshotRef.current = JSON.stringify(initialJoint);
       prevWeldingDateRef.current = initialJoint.weldingDate || '';
@@ -391,6 +397,7 @@ export function useJointPassportForm({
     }
 
     // Режим создания: гарантированный полный сброс с сохранением только объекта, РД и линии
+    userTouchedTechCardRef.current = false;
     setElem1TypeFilter('Все типы');
     setElem1SizeFilter('all');
     setElem2TypeFilter('Все типы');
@@ -617,7 +624,57 @@ export function useJointPassportForm({
     applyWeldersPair(nextW1, nextW2, canonicalBrig);
   };
 
+  const suggestedTechCard = useMemo(() => {
+    const matchParams = getJointTechCardMatchParams(form);
+    if (!techCards.length || matchParams.diameterMm <= 0) return undefined;
+    return findMatchingTechCard(techCards, matchParams) || undefined;
+  }, [
+    techCards,
+    form.elem1DiameterMm,
+    form.diameterMm,
+    form.elem1WallThickness,
+    form.elem2WallThickness,
+    form.wallThickness,
+    form.elem1Name,
+    form.elem2Name,
+    form.elem1Material,
+    form.elem2Material,
+    form.weldingType,
+    form.jointKind,
+  ]);
+
+  useEffect(() => {
+    if (!isOpen || !effectiveRbac.canEditPrepAndWeldingFields) return;
+    if (userTouchedTechCardRef.current) return;
+    const diam = Number(form.elem1DiameterMm || form.diameterMm) || 0;
+    if (diam <= 0) return;
+
+    if (suggestedTechCard) {
+      if (form.techCardNumber !== suggestedTechCard.number) {
+        setForm((prev) => ({
+          ...prev,
+          techCardNumber: suggestedTechCard.number,
+          weldingType: prev.weldingType || suggestedTechCard.weldingType,
+          weldingMaterials: prev.weldingMaterials || suggestedTechCard.recommendedMaterials,
+        }));
+      }
+    } else if (form.techCardNumber) {
+      setForm((prev) => ({
+        ...prev,
+        techCardNumber: '',
+      }));
+    }
+  }, [
+    isOpen,
+    effectiveRbac.canEditPrepAndWeldingFields,
+    suggestedTechCard,
+    form.techCardNumber,
+    form.elem1DiameterMm,
+    form.diameterMm,
+  ]);
+
   const handleSelectTechCard = (tcNumber: string) => {
+    userTouchedTechCardRef.current = true;
     const tc = techCards.find((c) => c.number === tcNumber);
     setForm((prev) => ({
       ...prev,

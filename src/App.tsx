@@ -9,7 +9,6 @@ import {
 import { getUserRolePermissions } from './utils/rbac';
 import { exportAllJointsToFile } from './utils/excelUtils';
 import { syncLabRequestStatusWithJoints } from './utils/laboratoryLogic';
-import { FullSystemBackupPayload } from './components/BackupAndResetModal';
 import {
   useAppState,
   useDirectoryActions,
@@ -29,6 +28,10 @@ import {
 } from './components/layout';
 import { zaychickApi } from './api';
 import { AppProvider, AuthProvider, SyncStatusProvider } from './context';
+import { useBackupRestoreAction } from './hooks/appState/useBackupRestoreAction';
+import {
+  readOfflineBackupExtras,
+} from './utils/offlineBackupHelpers';
 
 export const App: React.FC = () => {
   const appState = useAppState();
@@ -422,60 +425,33 @@ export const App: React.FC = () => {
     setProjectLineList,
   ]);
 
-  const handleRestoreFullBackup = useCallback(
-    (payload: FullSystemBackupPayload) => {
-      const data = payload.data;
-      recordUndoSnapshot('Восстановление представления из JSON-бэкапа');
-      if (Array.isArray(data.joints)) setJoints(data.joints);
-      if (Array.isArray(data.projectLineList)) setProjectLineList(data.projectLineList);
-      if (Array.isArray(data.lrvCatalog)) setLrvCatalog(data.lrvCatalog);
-      if (Array.isArray(data.welders)) setWelders(data.welders);
-      if (Array.isArray(data.techCards)) setTechCards(data.techCards);
-      if (Array.isArray(data.weldingMaterials)) setWeldingMaterials(data.weldingMaterials);
-      if (Array.isArray(data.auditLogs)) setAuditLogs(data.auditLogs);
-      if (Array.isArray(data.labRequests)) setLabRequests(data.labRequests);
-      if (Array.isArray(data.userAccounts) && data.userAccounts.length > 0 && !isAuthenticated) {
-        setUserAccounts(data.userAccounts);
-      }
-      if (data.facilityGeoOverrides && typeof data.facilityGeoOverrides === 'object') {
-        setFacilityGeoOverrides(data.facilityGeoOverrides);
-      }
-      if (Array.isArray(data.templates) && data.templates.length > 0) {
-        setTemplates(data.templates);
-      }
-      if (data.activeTemplateId) setActiveTemplateId(data.activeTemplateId);
-
-      appendSystemAuditEntry(
-        'Восстановление базы данных из резервной копии (JSON / WAL)',
-        'СИСТЕМА',
-        `${data.joints?.length || 0} ст.`,
-        'Резервная копия',
-        'Текущее состояние',
-        `Восстановлено: ${data.joints?.length || 0} стыков, ${data.projectLineList?.length || 0} линий, ${data.lrvCatalog?.length || 0} ЛРВ`,
-        'backup-restore',
-        'bulk_edit'
-      );
-      bumpRevisionMeta('Восстановление БД из резервной копии', currentUser.fullName);
-    },
-    [
-      appendSystemAuditEntry,
-      bumpRevisionMeta,
-      currentUser.fullName,
-      isAuthenticated,
-      recordUndoSnapshot,
-      setActiveTemplateId,
-      setAuditLogs,
-      setFacilityGeoOverrides,
-      setJoints,
-      setLrvCatalog,
-      setProjectLineList,
-      setTechCards,
-      setTemplates,
-      setUserAccounts,
-      setWelders,
-      setWeldingMaterials,
-    ]
-  );
+  const handleRestoreFullBackup = useBackupRestoreAction({
+    currentUser,
+    isDbConnected,
+    isAuthenticated,
+    selectedObjectName,
+    setSelectedObjectName,
+    setSelectedRdCode,
+    fetchServerDbState,
+    bumpRevisionMeta,
+    recordUndoSnapshot,
+    appendSystemAuditEntry,
+    setServerFacilities,
+    setJoints,
+    setProjectLineList,
+    setLrvCatalog,
+    setWelders,
+    setTechCards,
+    setWeldingMaterials,
+    setResponsibleForemen,
+    setTestCircuits,
+    setAuditLogs,
+    setLabRequests,
+    setUserAccounts,
+    setFacilityGeoOverrides,
+    setTemplates,
+    setActiveTemplateId,
+  });
 
   const {
     handleSaveManagedUser,
@@ -893,6 +869,7 @@ export const App: React.FC = () => {
         backupModalState={backupModalState}
         onCloseBackupModal={() => setBackupModalState((prev) => ({ ...prev, isOpen: false }))}
         currentPayload={{
+          facilities: serverFacilities,
           joints,
           projectLineList,
           lrvCatalog,
@@ -901,11 +878,19 @@ export const App: React.FC = () => {
           welders,
           techCards,
           weldingMaterials,
+          responsibleForemen,
+          testCircuits,
+          ...(backupModalState.isOpen ? readOfflineBackupExtras() : {}),
           userAccounts: sanitizedBackupUsers,
           facilityGeoOverrides,
           templates,
           activeTemplateId,
         }}
+        onExportBackup={
+          isDbConnected && isAuthenticated
+            ? (comment) => zaychickApi.exportFullBackup(comment)
+            : undefined
+        }
         onRestoreBackup={handleRestoreFullBackup}
         onAuthorRestoreDemoSeed={handleAuthorRestoreDemoSeed}
         onLoadKharasaveyDemo={handleLoadKharasaveyDemo}

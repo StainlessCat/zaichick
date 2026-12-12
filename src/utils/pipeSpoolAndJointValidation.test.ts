@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LRVItem, WeldJoint } from '../types/welding';
+import type { LRVItem, TechCardItem, WeldJoint } from '../types/welding';
 import { createBlankJointForCreateMode } from './passportSmartInput';
 import { validateWeldJointComprehensive } from './integrity/jointValidation';
 import { findMatchingBatchForElement } from './jointMaterialValidator';
@@ -7,6 +7,7 @@ import {
   computeBasePipeSpoolUsage,
   getNextPipeSpoolNumber,
   parseSpoolFactoryNumber,
+  resolveEffectivePipeLengthLimitM,
 } from './pipe/pipeSpool';
 
 function makeJoint(overrides: Partial<WeldJoint>): WeldJoint {
@@ -148,6 +149,185 @@ describe('pipeSpool и проверки паспорта стыка', () => {
     expect(
       noResp.warnings.some((w) => w.id === 'tech-responsible-person-empty')
     ).toBe(true);
+  });
+
+  it('ограничивает длину трубы и катушек по минимуму из 12 м, базы материалов ЛРВ и акта входного контроля', () => {
+    const lrvShorterSpec: LRVItem = {
+      id: 'lrv-short-spec',
+      lrvCode: 'Т-SPEC-9',
+      rdCode: '0092-ТХ3',
+      objectName: 'УКПГ-2В',
+      shortName: 'Труба',
+      material: '09Г2С',
+      ntd: 'ГОСТ 8732',
+      diameterMm: 530,
+      wallThickness: 10,
+      specQty: 9,
+      unit: 'м',
+    };
+    expect(
+      resolveEffectivePipeLengthLimitM({ lrvItem: lrvShorterSpec })
+    ).toMatchObject({ maxLengthM: 9, limitSource: 'lrv_spec' });
+
+    const lrvShorterAvk: LRVItem = {
+      ...lrvShorterSpec,
+      id: 'lrv-short-avk',
+      lrvCode: 'Т-AVK-8',
+      specQty: 100,
+      batches: [
+        {
+          id: 'b-8',
+          materialId: 'lrv-short-avk',
+          actNumber: 'АВК-8',
+          actDate: '2026-05-01',
+          certificateNumber: 'С-8',
+          serialNumbers: ['35-10168'],
+          quantity: 8,
+          unit: 'м',
+          verdict: 'accepted',
+        },
+        {
+          id: 'b-10',
+          materialId: 'lrv-short-avk',
+          actNumber: 'АВК-10',
+          actDate: '2026-05-02',
+          certificateNumber: 'С-10',
+          serialNumbers: ['35-10169'],
+          quantity: 10,
+          unit: 'м',
+          verdict: 'accepted',
+        },
+      ],
+    };
+    expect(
+      resolveEffectivePipeLengthLimitM({
+        lrvItem: lrvShorterAvk,
+        baseFactoryNumber: '35-10168/2',
+      })
+    ).toMatchObject({ maxLengthM: 8, limitSource: 'avk_batch' });
+
+    // Катушки 35-10168/1 (5.0 м) + 35-10168/2 (4.5 м) = 9.5 м <= 12 м, но > 8 м по партии АВК
+    const prevSpool = makeJoint({
+      id: 'j-avk-1',
+      jointNumber: '010',
+      lrv1Code: 'Т-AVK-8',
+      elem1Name: 'Труба БШ',
+      elem1FactoryNumber: '35-10168/1',
+      elem1Length: '5.0',
+    });
+    const overAvkSpool = validateWeldJointComprehensive({
+      allJoints: [prevSpool],
+      projectLineList: [],
+      lrvCatalog: [lrvShorterAvk],
+      welders: [],
+      techCards: [],
+      weldingMaterials: [],
+      joint: makeJoint({
+        id: 'j-avk-2',
+        jointNumber: '020',
+        lrv1Code: 'Т-AVK-8',
+        elem1Name: 'Труба БШ',
+        elem1FactoryNumber: '35-10168/2',
+        elem1Length: '4.5',
+      }),
+    });
+    expect(
+      overAvkSpool.warnings.some((w) => w.id === 'tech-pipe-spool-length-1')
+    ).toBe(true);
+
+    // Если суммарно принято по АВК 7 м (меньше нормы 12 м и меньше 9.5 м), также срабатывает tech-lrv-overuse-avk-m-1
+    const lrvTotalAvk7: LRVItem = {
+      ...lrvShorterAvk,
+      batches: [{ ...lrvShorterAvk.batches![0], quantity: 7 }],
+    };
+    const overAvkTotal = validateWeldJointComprehensive({
+      allJoints: [prevSpool],
+      projectLineList: [],
+      lrvCatalog: [lrvTotalAvk7],
+      welders: [],
+      techCards: [],
+      weldingMaterials: [],
+      joint: makeJoint({
+        id: 'j-avk-2',
+        jointNumber: '020',
+        lrv1Code: 'Т-AVK-8',
+        elem1Name: 'Труба БШ',
+        elem1FactoryNumber: '35-10168/2',
+        elem1Length: '4.5',
+      }),
+    });
+    expect(
+      overAvkTotal.warnings.some((w) => w.id === 'tech-pipe-spool-length-1')
+    ).toBe(true);
+    expect(
+      overAvkTotal.warnings.some((w) => w.id === 'tech-lrv-overuse-avk-m-1')
+    ).toBe(true);
+
+    // Одиночная труба 10 м <= 12 м, но > 9 м по базе материалов ЛРВ
+    const overLrvSpecPipe = validateWeldJointComprehensive({
+      allJoints: [],
+      projectLineList: [],
+      lrvCatalog: [lrvShorterSpec],
+      welders: [],
+      techCards: [],
+      weldingMaterials: [],
+      joint: makeJoint({
+        id: 'j-spec-1',
+        lrv1Code: 'Т-SPEC-9',
+        elem1Name: 'Труба БШ',
+        elem1FactoryNumber: '99-1',
+        elem1Length: '10',
+      }),
+    });
+    expect(
+      overLrvSpecPipe.warnings.some((w) => w.id === 'tech-pipe-length-max-1')
+    ).toBe(true);
+    expect(
+      overLrvSpecPipe.warnings.some((w) => w.id === 'tech-lrv-overuse-m-1')
+    ).toBe(true);
+  });
+
+  it('выдаёт предупреждение tech-no-matching-tc при отсутствии подходящей техкарты', () => {
+    const narrowCard: TechCardItem = {
+      id: 'tc-159',
+      number: 'ТК-159',
+      title: 'ТК Ø159',
+      weldingType: 'РД',
+      jointKind: 'Стыковое',
+      elementCombination: 'Труба+Труба',
+      steelGroup: 'М01',
+      minDiameterMm: 159,
+      maxDiameterMm: 159,
+      minWallThicknessMm: 6,
+      maxWallThicknessMm: 8,
+      ntd: 'ГОСТ 16037-80',
+      recommendedMaterials: 'УОНИ-13/55',
+      approvalStatus: 'Утверждена',
+      preheatRules: [],
+    };
+
+    const res = validateWeldJointComprehensive({
+      allJoints: [],
+      projectLineList: [],
+      lrvCatalog: [],
+      welders: [],
+      techCards: [narrowCard],
+      weldingMaterials: [],
+      joint: makeJoint({
+        techCardNumber: '',
+        diameterMm: 530,
+        wallThickness: 10,
+        elem1Name: 'Труба БШ',
+        elem2Name: 'Труба БШ',
+        elem1DiameterMm: 530,
+        elem2DiameterMm: 530,
+        elem1WallThickness: 10,
+        elem2WallThickness: 10,
+        weldingType: 'РД',
+      }),
+    });
+
+    expect(res.warnings.some((w) => w.id === 'tech-no-matching-tc')).toBe(true);
   });
 
   it('сопоставляет катушку трубы 35-10168/1 с партией АВК базового номера 35-10168', () => {

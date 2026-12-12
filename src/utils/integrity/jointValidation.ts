@@ -30,8 +30,14 @@ import {
 } from './jointSanitizer';
 import {
   computeBasePipeSpoolUsage,
+  getLrvAcceptedMeters,
   parseSpoolFactoryNumber,
+  resolveEffectivePipeLengthLimitM,
 } from '../pipe/pipeSpool';
+import {
+  findMatchingTechCard,
+  getJointTechCardMatchParams,
+} from '../pipe/weldingNorms';
 
 export function getMaxWeldEndsForElement(elementName: string): number {
   const cat = detectLrvElementType(elementName);
@@ -682,6 +688,42 @@ export function validateWeldJointComprehensive(params: {
         message: `Сталь элемента (${joint.elem1Material} / ${joint.elem2Material}) не входит в область применения техкарты ${selectedTc.number} (${selectedTc.steelGroup}).`,
       });
     }
+  } else {
+    const matchParams = getJointTechCardMatchParams(joint);
+    const hasRelevantParams =
+      matchParams.diameterMm > 0 &&
+      Boolean(
+        joint.elem1Name?.trim() ||
+          joint.elem2Name?.trim() ||
+          joint.weldingType?.trim() ||
+          joint.weldingDate?.trim()
+      );
+    if (hasRelevantParams) {
+      const matchedTc = findMatchingTechCard(techCards, matchParams);
+      if (!matchedTc) {
+        issues.push({
+          id: 'tech-no-matching-tc',
+          category: 'tech',
+          severity: 'warning',
+          field: 'techCardNumber',
+          title: 'Подходящая технологическая карта не найдена',
+          message:
+            techCards.length === 0
+              ? 'В справочнике не найдено ни одной технологической карты. Добавьте подходящую ТК в разделе «Технология и персонал».'
+              : `Для параметров стыка (Ø${matchParams.diameterMm} мм${
+                  matchParams.wallThicknessMm > 0
+                    ? `, S=${matchParams.wallThicknessMm} мм`
+                    : ''
+                }${
+                  matchParams.elementCombination
+                    ? `, ${matchParams.elementCombination}`
+                    : ''
+                }${
+                  matchParams.weldingType ? `, ${matchParams.weldingType}` : ''
+                }) не найдено подходящей технологической карты.`,
+        });
+      }
+    }
   }
 
   // 2.3 Контроль свариваемости разнородных сталей
@@ -715,34 +757,62 @@ export function validateWeldJointComprehensive(params: {
     });
   }
 
-  // 2.5 Контроль остатков материалов по спецификации ЛРВ (с приоритетом по шифру РД стыка)
-  for (const [elemIdx, code, lenNum] of [
-    [1, joint.lrv1Code, len1Num] as const,
-    [2, joint.lrv2Code, len2Num] as const,
+  // 2.5 Контроль остатков материалов по спецификации ЛРВ и актам ВК (с приоритетом по шифру РД стыка)
+  const findLrvForElem = (code?: string | null) => {
+    if (!code) return undefined;
+    return (
+      lrvCatalog.find((i) => i.lrvCode === code && i.rdCode === joint.rdCode) ||
+      lrvCatalog.find((i) => i.lrvCode === code)
+    );
+  };
+
+  for (const [elemIdx, code, lenNum, curFac] of [
+    [1, joint.lrv1Code, len1Num, joint.elem1FactoryNumber] as const,
+    [2, joint.lrv2Code, len2Num, joint.elem2FactoryNumber] as const,
   ]) {
     if (!code) continue;
-    const lrvItem =
-      lrvCatalog.find(
-        (i) => i.lrvCode === code && i.rdCode === joint.rdCode
-      ) || lrvCatalog.find((i) => i.lrvCode === code);
+    const lrvItem = findLrvForElem(code);
     if (!lrvItem) continue;
 
-    if (lrvItem.unit === 'м' && lenNum !== undefined && lenNum > 0) {
-      // Считаем суммарный расход метров по данному коду ЛРВ во всех остальных стыках этого же шифра РД
-      let usedMeters = lenNum;
+    const avkAcceptedMeters = getLrvAcceptedMeters(lrvItem);
+    const tracksMeters = lrvItem.unit === 'м' || (avkAcceptedMeters !== null && avkAcceptedMeters > 0);
+    if (tracksMeters && lenNum !== undefined && lenNum > 0) {
+      // Считаем суммарный расход метров по данному коду ЛРВ, не дублируя один и тот же серийный номер (катушку)
+      const bySerial = new Map<string, number>();
+      let unnumberedMeters = 0;
+
+      const addMeterUsage = (facRaw: string | undefined, slotLen: number | undefined, preferIncoming: boolean) => {
+        if (!slotLen || slotLen <= 0) return;
+        const cleanFac = sanitizeCleanString(facRaw);
+        if (cleanFac && cleanFac !== '—' && cleanFac.toLowerCase() !== 'б/н') {
+          const key = cleanFac.toLowerCase();
+          const prev = bySerial.get(key);
+          if (prev === undefined || (preferIncoming ? slotLen > 0 : slotLen > prev)) {
+            bySerial.set(key, preferIncoming ? slotLen : Math.max(prev ?? 0, slotLen));
+          }
+        } else {
+          unnumberedMeters += slotLen;
+        }
+      };
+
       for (const other of allJoints) {
         if (other.id === joint.id) continue;
         if (lrvItem.rdCode && other.rdCode && other.rdCode !== lrvItem.rdCode) {
           continue;
         }
         if (other.lrv1Code === code) {
-          usedMeters += parseDecimalNumber(other.elem1Length) || 0;
+          addMeterUsage(other.elem1FactoryNumber, parseDecimalNumber(other.elem1Length), false);
         }
         if (other.lrv2Code === code) {
-          usedMeters += parseDecimalNumber(other.elem2Length) || 0;
+          addMeterUsage(other.elem2FactoryNumber, parseDecimalNumber(other.elem2Length), false);
         }
       }
-      if (usedMeters > lrvItem.specQty) {
+      addMeterUsage(curFac, lenNum, true);
+
+      const usedMeters =
+        unnumberedMeters + Array.from(bySerial.values()).reduce((sum, m) => sum + m, 0);
+
+      if (lrvItem.unit === 'м' && lrvItem.specQty > 0 && usedMeters > lrvItem.specQty + 1e-6) {
         issues.push({
           id: `tech-lrv-overuse-m-${elemIdx}`,
           category: 'tech',
@@ -752,13 +822,23 @@ export function validateWeldJointComprehensive(params: {
           message: `Суммарная длина труб по коду ${code} во всех стыках (${lrvItem.rdCode}) составляет ${usedMeters.toFixed(2)} м, что превышает объем по спецификации (${lrvItem.specQty} м).`,
         });
       }
+      if (avkAcceptedMeters !== null && avkAcceptedMeters > 0 && usedMeters > avkAcceptedMeters + 1e-6) {
+        issues.push({
+          id: `tech-lrv-overuse-avk-m-${elemIdx}`,
+          category: 'tech',
+          severity: 'warning',
+          field: elemIdx === 1 ? 'elem1Length' : 'elem2Length',
+          title: `Превышен допущенный по акту ВК объём (${code})`,
+          message: `Суммарный расход труб по коду ${code} составляет ${usedMeters.toFixed(2)} м, что превышает допущенный по акту входного контроля объём (${avkAcceptedMeters.toFixed(2)} м).`,
+        });
+      }
     }
   }
 
-  // 2.6 Проверка корректности длин для фасонных деталей и труб (> 12 м, < 2D, сумма катушек <= 12 м)
-  for (const [elemIdx, name, lenNum, elemDiamMm, facNum] of [
-    [1, joint.elem1Name, len1Num, elem1Diam, joint.elem1FactoryNumber] as const,
-    [2, joint.elem2Name, len2Num, elem2Diam, joint.elem2FactoryNumber] as const,
+  // 2.6 Проверка корректности длин для фасонных деталей и труб (> 12 м / АВК / ЛРВ, < 2D, сумма катушек)
+  for (const [elemIdx, name, lenNum, elemDiamMm, facNum, lrvCode] of [
+    [1, joint.elem1Name, len1Num, elem1Diam, joint.elem1FactoryNumber, joint.lrv1Code] as const,
+    [2, joint.elem2Name, len2Num, elem2Diam, joint.elem2FactoryNumber, joint.lrv2Code] as const,
   ]) {
     if (!name) continue;
     const cat = detectLrvElementType(name);
@@ -782,15 +862,35 @@ export function validateWeldJointComprehensive(params: {
     }
 
     if (cat === 'Труба') {
+      const cleanFac = sanitizeCleanString(facNum);
+      const lrvItem = findLrvForElem(lrvCode);
+      const pipeLimit = resolveEffectivePipeLengthLimitM({
+        lrvItem,
+        baseFactoryNumber: cleanFac,
+      });
+
       if (lenNum !== undefined && lenNum > 0) {
-        if (lenNum > 12) {
+        if (lenNum > pipeLimit.maxLengthM + 1e-6) {
+          const limitLabel =
+            pipeLimit.limitSource === 'normative'
+              ? '12 м'
+              : `${pipeLimit.maxLengthM.toFixed(2)} м (${
+                  pipeLimit.limitSource === 'lrv_spec'
+                    ? 'база материалов'
+                    : 'акт входного контроля'
+                })`;
           issues.push({
             id: `tech-pipe-length-max-${elemIdx}`,
             category: 'tech',
             severity: 'warning',
             field: elemIdx === 1 ? 'elem1Length' : 'elem2Length',
-            title: `Превышена максимальная длина трубы (> 12 м)`,
-            message: `Для трубы Элемента ${elemIdx} «${name}» указана длина ${lenNum} м, что превышает допустимую длину 12 м.`,
+            title:
+              pipeLimit.limitSource === 'normative'
+                ? `Превышена максимальная длина трубы (> 12 м)`
+                : `Длина трубы превышает доступную по ${
+                    pipeLimit.limitSource === 'lrv_spec' ? 'базе материалов' : 'акту ВК'
+                  }`,
+            message: `Для трубы Элемента ${elemIdx} «${name}» указана длина ${lenNum} м, что превышает допустимую длину ${limitLabel}.`,
           });
         }
         if (elemDiamMm > 0) {
@@ -808,22 +908,31 @@ export function validateWeldJointComprehensive(params: {
         }
       }
 
-      const cleanFac = sanitizeCleanString(facNum);
       if (cleanFac && cleanFac !== '—' && cleanFac.toLowerCase() !== 'б/н') {
         const parsedSpool = parseSpoolFactoryNumber(cleanFac);
         const usage = computeBasePipeSpoolUsage(
           parsedSpool.baseFactoryNumber,
           joint,
-          allJoints
+          allJoints,
+          undefined,
+          pipeLimit.maxLengthM
         );
-        if (usage.totalLengthM > 12 + 1e-6) {
+        if (usage.totalLengthM > pipeLimit.maxLengthM + 1e-6) {
+          const limitSuffix =
+            pipeLimit.limitSource === 'normative'
+              ? '12 м'
+              : `${pipeLimit.maxLengthM.toFixed(2)} м (${
+                  pipeLimit.limitSource === 'lrv_spec'
+                    ? 'база материалов'
+                    : 'акт входного контроля'
+                })`;
           issues.push({
             id: `tech-pipe-spool-length-${elemIdx}`,
             category: 'tech',
             severity: 'warning',
             field: elemIdx === 1 ? 'elem1Length' : 'elem2Length',
             title: `Превышена общая длина катушек по трубе № ${parsedSpool.baseFactoryNumber}`,
-            message: `Суммарная длина катушек по базовому заводскому номеру трубы «${parsedSpool.baseFactoryNumber}» составляет ${usage.totalLengthM.toFixed(2)} м, что превышает 12 м.`,
+            message: `Суммарная длина катушек по базовому заводскому номеру трубы «${parsedSpool.baseFactoryNumber}» составляет ${usage.totalLengthM.toFixed(2)} м, что превышает ${limitSuffix}.`,
           });
         }
       }

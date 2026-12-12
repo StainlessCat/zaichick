@@ -1,4 +1,4 @@
-import React, { useContext, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import {
   Flame,
   Lock,
@@ -34,13 +34,14 @@ import {
   Input,
   Select,
 } from '../ui';
-import { classifyJointElements, findMatchingTechCard } from '../../utils/pipe/weldingNorms';
+import {
+  findMatchingTechCard,
+  getJointTechCardMatchParams,
+} from '../../utils/pipe/weldingNorms';
 import { WelderStampCombobox } from './WelderStampCombobox';
 import { PassportWelderAdmissionSummary } from './PassportWelderAdmissionSummary';
 import { PassportTechCardSummary } from './PassportTechCardSummary';
-import { SmartAutocompleteInput, type SmartAutocompleteOption } from './SmartAutocompleteInput';
-import { AppContext } from '../../context/AppContext';
-import type { ResponsibleForeman } from '../../types/welding';
+import { ResponsiblePersonField } from './ResponsiblePersonField';
 
 export const WELDING_TYPE_OPTIONS: WeldingType[] = [
   'РАД',
@@ -81,50 +82,6 @@ export interface PassportWeldingTabProps {
   handleWelder2Change: (newStamp: string) => void;
   handleBrigadeStampChange: (newStamp: string) => void;
 }
-
-const ResponsiblePersonField: React.FC<{
-  value: string;
-  onChange: (nextVal: string) => void;
-}> = ({ value, onChange }) => {
-  const appCtx = useContext(AppContext);
-  const foremen: ResponsibleForeman[] = appCtx?.responsibleForemen ?? [];
-
-  const options = useMemo<SmartAutocompleteOption[]>(() => {
-    const q = value.trim().toLowerCase();
-    return foremen
-      .filter((f) => {
-        if (!q) return true;
-        return (
-          f.fullName.toLowerCase().includes(q) ||
-          (f.naksLevel || '').toLowerCase().includes(q) ||
-          (f.certNumber || '').toLowerCase().includes(q)
-        );
-      })
-      .map((f) => ({
-        key: f.id,
-        value: f.fullName,
-        label: f.fullName,
-        accentLabel: f.naksLevel || undefined,
-        meta: f.certNumber
-          ? `Уд. № ${f.certNumber}${f.certDate ? ` от ${formatDateDDMMYY(f.certDate)}` : ''}`
-          : undefined,
-      }));
-  }, [foremen, value]);
-
-  return (
-    <SmartAutocompleteInput
-      value={value}
-      onChangeText={onChange}
-      onSelectOption={(opt) => onChange(opt.value)}
-      options={options}
-      placeholder="Выберите из реестра или введите ФИО"
-      ariaLabel="Ответственное лицо"
-      showChevron
-      emptyText="Нет записей в реестре ответственных лиц"
-      inputClassName="h-9 px-3 bg-white border border-slate-300 rounded-md text-xs font-medium"
-    />
-  );
-};
 
 export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
   form,
@@ -175,27 +132,7 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
     [personalWelders, brigadeProfiles]
   );
 
-  const suggestedTechCard = useMemo(() => {
-    const diam = Number(form.elem1DiameterMm || form.diameterMm) || 0;
-    const wall1 = Number(form.elem1WallThickness || form.wallThickness) || 0;
-    const wall2 = Number(form.elem2WallThickness || form.wallThickness) || wall1;
-    if (!techCards.length || diam <= 0) return undefined;
-    const elementCombination =
-      form.elem1Name || form.elem2Name
-        ? classifyJointElements(undefined, form.elem1Name, undefined, form.elem2Name)
-        : undefined;
-    return (
-      findMatchingTechCard(techCards, {
-        diameterMm: diam,
-        wallThicknessMm: wall1,
-        wallThickness2Mm: wall2,
-        jointKind: form.jointKind || 'Стыковое',
-        elementCombination,
-        weldingType: form.weldingType || undefined,
-      }) || undefined
-    );
-  }, [
-    techCards,
+  const techCardMatchParams = useMemo(() => getJointTechCardMatchParams(form), [
     form.elem1DiameterMm,
     form.diameterMm,
     form.elem1WallThickness,
@@ -204,13 +141,51 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
     form.jointKind,
     form.elem1Name,
     form.elem2Name,
+    form.elem1Material,
+    form.elem2Material,
     form.weldingType,
   ]);
+
+  const suggestedTechCard = useMemo(() => {
+    if (!techCards.length || techCardMatchParams.diameterMm <= 0) return undefined;
+    return findMatchingTechCard(techCards, techCardMatchParams) || undefined;
+  }, [techCards, techCardMatchParams]);
 
   const showSuggestTechCardAction =
     Boolean(suggestedTechCard) &&
     suggestedTechCard?.number !== form.techCardNumber &&
     rbac.canEditPrepAndWeldingFields;
+
+  const noMatchingTechCardWarning = useMemo(() => {
+    if (techCardMatchParams.diameterMm <= 0 || suggestedTechCard) return null;
+    if (techCards.length === 0) {
+      return 'В справочнике нет технологических карт. Добавьте техкарту в разделе «Технология и персонал».';
+    }
+    const parts: string[] = [`Ø${techCardMatchParams.diameterMm} мм`];
+    if (techCardMatchParams.wallThicknessMm > 0) {
+      const w2 = techCardMatchParams.wallThickness2Mm;
+      parts.push(
+        w2 && w2 !== techCardMatchParams.wallThicknessMm
+          ? `S=${techCardMatchParams.wallThicknessMm}/${w2} мм`
+          : `S=${techCardMatchParams.wallThicknessMm} мм`
+      );
+    }
+    if (techCardMatchParams.elementCombination) {
+      parts.push(techCardMatchParams.elementCombination);
+    } else if (techCardMatchParams.jointKind) {
+      parts.push(techCardMatchParams.jointKind);
+    }
+    if (techCardMatchParams.weldingType) {
+      parts.push(techCardMatchParams.weldingType);
+    }
+    const steels = [techCardMatchParams.steelGrade, techCardMatchParams.steelGrade2]
+      .filter(Boolean)
+      .join(' / ');
+    if (steels) {
+      parts.push(steels);
+    }
+    return `Для параметров стыка (${parts.join(', ')}) не найдено ни одной подходящей технологической карты.`;
+  }, [techCards.length, techCardMatchParams, suggestedTechCard]);
 
   return (
     <div className="space-y-4">
@@ -317,7 +292,11 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
                 value={form.techCardNumber}
                 onChange={(e) => handleSelectTechCard(e.target.value)}
                 aria-label="Технологическая карта на сварку"
-                className="w-full font-mono font-bold"
+                className={`w-full font-mono font-bold ${
+                  noMatchingTechCardWarning && !form.techCardNumber
+                    ? 'border-amber-400 bg-amber-50/40'
+                    : ''
+                }`}
               >
                 <option value="">— Выберите техкарту —</option>
                 {techCards.map((tc) => (
@@ -435,6 +414,16 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
             </FormField>
           </div>
         </div>
+
+        {noMatchingTechCardWarning && (
+          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold">Подходящая техкарта не найдена: </span>
+              <span>{noMatchingTechCardWarning}</span>
+            </div>
+          </div>
+        )}
 
         {/* Строка 2: Поиск и выбор сварщиков по номеру клейма во время ввода */}
         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">

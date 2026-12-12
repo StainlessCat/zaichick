@@ -539,20 +539,35 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
                       if (!q) return true;
                       return (
                         f.fullName.toLowerCase().includes(q) ||
+                        (f.position || '').toLowerCase().includes(q) ||
                         (f.naksLevel || '').toLowerCase().includes(q) ||
-                        (f.certNumber || '').toLowerCase().includes(q)
+                        (f.certNumber || '').toLowerCase().includes(q) ||
+                        (f.opoGroups || []).some((g) => g.group.toLowerCase().includes(q))
                       );
                     })
                     .map(
-                      (f): SmartAutocompleteOption => ({
-                        key: f.id,
-                        value: f.fullName,
-                        label: f.fullName,
-                        accentLabel: f.naksLevel || undefined,
-                        meta: f.certNumber
-                          ? `Уд. № ${f.certNumber}${f.certDate ? ` от ${formatDateDDMMYY(f.certDate)}` : ''}`
-                          : undefined,
-                      })
+                      (f): SmartAutocompleteOption => {
+                        const metaParts: string[] = [];
+                        if (f.position) metaParts.push(f.position);
+                        if (f.certNumber) {
+                          metaParts.push(
+                            `Уд. № ${f.certNumber}${
+                              f.naksExpiryDate
+                                ? ` до ${formatDateDDMMYY(f.naksExpiryDate)}`
+                                : f.certDate
+                                  ? ` от ${formatDateDDMMYY(f.certDate)}`
+                                  : ''
+                            }`
+                          );
+                        }
+                        return {
+                          key: f.id,
+                          value: f.fullName,
+                          label: f.fullName,
+                          accentLabel: f.naksLevel || undefined,
+                          meta: metaParts.length > 0 ? metaParts.join(' · ') : undefined,
+                        };
+                      }
                     )}
                   placeholder="Выберите ответственное лицо или введите ФИО"
                   ariaLabel="Ответственное лицо"

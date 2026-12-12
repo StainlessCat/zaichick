@@ -138,7 +138,8 @@ export interface AppModalsContainerProps {
   };
   onCloseBackupModal: () => void;
   currentPayload: FullSystemBackupPayload['data'];
-  onRestoreBackup: (payload: FullSystemBackupPayload) => void;
+  onExportBackup?: (comment: string) => Promise<FullSystemBackupPayload>;
+  onRestoreBackup: (payload: FullSystemBackupPayload) => Promise<void> | void;
   onAuthorRestoreDemoSeed: () => Promise<boolean>;
   onLoadKharasaveyDemo: () => Promise<void>;
 
@@ -256,6 +257,7 @@ export const AppModalsContainer: React.FC<AppModalsContainerProps> = (props) => 
     backupModalState,
     onCloseBackupModal,
     currentPayload,
+    onExportBackup,
     onRestoreBackup,
     onAuthorRestoreDemoSeed,
     onLoadKharasaveyDemo,
@@ -405,6 +407,7 @@ export const AppModalsContainer: React.FC<AppModalsContainerProps> = (props) => 
         onClose={onCloseBackupModal}
         currentUser={currentUser}
         currentPayload={currentPayload}
+        onExportBackup={onExportBackup}
         onRestoreBackup={onRestoreBackup}
         onAuthorRestoreDemoSeed={onAuthorRestoreDemoSeed}
         onLoadKharasaveyDemo={onLoadKharasaveyDemo}

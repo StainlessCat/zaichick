@@ -1,18 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { CommissionMember, IncomingControlActItem } from '../../../types/incomingControl';
 import {
+  applyForm21Typography,
+  buildActExportBaseName,
+  cleanCommaFragments,
   collectUniqueNtdList,
   formatDateLongRu,
   formatDateLongRuPlain,
   formatDateShortRu,
   formatItemIdentParts,
   formatNoValue,
+  formatSignatoryOrgPosition,
+  formatVsn012ExtraRoleTitle,
   mapCommissionToSp392Slots,
   mapCommissionToVsn012Slots,
   normalizeNoSignSpaces,
+  normalizeRdCodeForPrint,
   preventSingleWordAfterSentence,
   summarizeActQuantities,
 } from '../print/printFormatters';
+import { buildForm33XlsxBinary } from '../print/form33ExcelExport';
 
 describe('printFormatters', () => {
   it('always returns all 4 standard SP 392 signatory slots even when commission is empty', () => {
@@ -182,4 +189,123 @@ describe('printFormatters', () => {
       'г. Уфа. Обустройство\u00A0ДКС-2'
     );
   });
+
+  it('cleans comma fragments, applies Form 2.1 typography, and formats signatory org/position without dangling commas', () => {
+    expect(
+      cleanCommaFragments(['Обустройство КС,', ' , Площадка КС,,', 'Площадка КС'])
+    ).toBe('Обустройство КС, Площадка КС');
+
+    expect(
+      applyForm21Typography(
+        'Паспорт № 159-6-444; — 152 шт, агрегат 16 МВт. В акте и в паспорте.'
+      )
+    ).toBe(
+      'Паспорт №\u00A0159-6-444 — 152\u00A0шт, агрегат 16\u00A0МВт. В\u00A0акте\u00A0и\u00A0в\u00A0паспорте.'
+    );
+
+    expect(
+      formatSignatoryOrgPosition({
+        roleLabel: 'СК застройщика',
+        organization: 'ООО «Газпром Стройконтроль»,',
+        position: '',
+        fullName: 'Иванов И.И.',
+      })
+    ).toBe('ООО «Газпром Стройконтроль» —');
+  });
+
+  it('builds sanitized PDF/Excel filename, normalizes RD code commas before 000-TX, formats nominative 4th role, and exports A4 Form 3.3 XLSX', () => {
+    expect(
+      buildActExportBaseName({
+        actNumber: '120-004/УОР/001-TX',
+        actDate: '2026-03-24',
+        items: [
+          {
+            id: '1',
+            lrvCode: 'Т-1',
+            rdCode: '120-004/УОР.000-TX',
+            productName: 'Труба ОШ-D-1020x22,0-K60-140/60',
+            quantity: 12,
+            unit: 'м',
+            certificateNumber: '1',
+            manufacturingNtd: 'ТУ',
+            serialNumbers: [],
+            verdict: 'accepted',
+            sortOrder: 0,
+          },
+        ],
+      })
+    ).toBe('Акт № 120-004_УОР_001-TX Труба ОШ-D-1020x22,0-K60-140_60 от 24.03.2026');
+
+    expect(normalizeRdCodeForPrint('120-004/УОР,000-TX')).toBe('120-004/УОР.000-TX');
+
+    expect(
+      formatVsn012ExtraRoleTitle({
+        roleLabel: '',
+        organization: 'АО «Генподрядчик»',
+        position: 'Инженер ПТО',
+        fullName: 'Смирнов В.В.',
+      })
+    ).toBe('Представитель генподрядчика');
+
+    expect(
+      formatVsn012ExtraRoleTitle({
+        roleLabel: 'Застройщик / тех. заказчик',
+        organization: 'ООО «Застройщик»',
+        position: 'Главный инженер',
+        fullName: 'Кононов М.А.',
+      })
+    ).toBe('Представитель застройщика');
+
+    const bytes = buildForm33XlsxBinary({
+      id: 'act-33-xls',
+      facilityId: 'fac-1',
+      objectName: 'УКПГ-1С',
+      actNumber: '120-004/УОР/001-TX',
+      actDate: '2026-03-24',
+      formType: 'FORM_3_3',
+      inspectionType: 'Сплошной',
+      rdCode: '120-004/УОР,000-TX',
+      orgMinistry: 'ПАО «Газпром»',
+      orgTrust: 'Трест-1',
+      orgSmu: 'СМУ-2',
+      orgSite: 'Участок № 3',
+      constructionProject: 'Обустройство',
+      constructionObject: 'УКПГ-1С',
+      pipelineBinding: 'ПК 10+00',
+      recordStatus: 'DRAFT',
+      version: 1,
+      items: [
+        {
+          id: 'item-1',
+          lrvCode: 'Т-1',
+          rdCode: '120-004/УОР,000-TX',
+          productName: 'Труба ОШ-D-1020x22,0-K60-140/60',
+          geometry: 'Ø 1020×22',
+          quantity: 12,
+          unit: 'м',
+          certificateNumber: '44',
+          manufacturingNtd: 'ТУ 14-3Р-55-2001',
+          serialNumbers: ['77'],
+          verdict: 'accepted',
+          sortOrder: 0,
+        },
+      ],
+      supportingDocs: [],
+      commissionMembers: [],
+      documents: [],
+    });
+
+    // Verify ZIP signature PK\x03\x04 and XML contents inside STORE ZIP
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+    const decoded = new TextDecoder().decode(bytes);
+    expect(decoded).toContain('Times New Roman');
+    expect(decoded).toContain('fitToPage="1"');
+    expect(decoded).toContain('fitToWidth="1" fitToHeight="1"');
+    expect(decoded).toContain('120-004/УОР.000-TX');
+    expect(decoded).toContain('Ø 1020×22');
+    expect(decoded).toContain('АКТ №\u00A0120-004/УОР/001-TX');
+  });
 });
+
+

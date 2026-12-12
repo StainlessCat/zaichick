@@ -17,15 +17,20 @@ import {
 import {
   AuditLogEntry,
   ColumnTemplate,
+  FacilityObject,
   LRVItem,
   NdtLabRequest,
   ProjectLineItem,
+  ResponsibleForeman,
   TechCardItem,
+  TestCircuit,
   UserAccount,
   WelderProfile,
   WeldingMaterialCertificate,
   WeldJoint,
 } from '../types/welding';
+import type { OfflineIncomingControlBackup } from '../utils/offlineBackupHelpers';
+import { formatApiErrorForUser } from '../utils/apiErrorTranslator';
 import { formatTimestampDDMMYY } from '../utils/weldingLogic';
 
 export interface FullSystemBackupPayload {
@@ -36,12 +41,16 @@ export interface FullSystemBackupPayload {
   createdByFullName: string;
   comment: string;
   data: {
+    facilities?: FacilityObject[];
     joints: WeldJoint[];
     projectLineList: ProjectLineItem[];
     lrvCatalog: LRVItem[];
     welders: WelderProfile[];
     techCards: TechCardItem[];
     weldingMaterials: WeldingMaterialCertificate[];
+    responsibleForemen?: ResponsibleForeman[];
+    testCircuits?: TestCircuit[];
+    executiveDocs?: unknown[];
     userAccounts: UserAccount[];
     auditLogs: AuditLogEntry[];
     labRequests?: NdtLabRequest[];
@@ -57,6 +66,8 @@ export interface FullSystemBackupPayload {
     >;
     templates: ColumnTemplate[];
     activeTemplateId: string;
+    incomingControl?: Partial<OfflineIncomingControlBackup>;
+    serverDbSnapshot?: Record<string, unknown>;
   };
 }
 
@@ -73,7 +84,8 @@ interface BackupAndResetModalProps {
   onClose: () => void;
   currentUser: UserAccount;
   currentPayload: FullSystemBackupPayload['data'];
-  onRestoreBackup: (payload: FullSystemBackupPayload) => void;
+  onExportBackup?: (comment: string) => Promise<FullSystemBackupPayload>;
+  onRestoreBackup: (payload: FullSystemBackupPayload) => Promise<void> | void;
   onAuthorRestoreDemoSeed?: () => void;
   onLoadKharasaveyDemo?: () => void;
 }
@@ -85,6 +97,7 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
   onClose,
   currentUser,
   currentPayload,
+  onExportBackup,
   onRestoreBackup,
   onAuthorRestoreDemoSeed,
   onLoadKharasaveyDemo,
@@ -98,6 +111,8 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [restoreError, setRestoreError] = useState('');
   const [statusBanner, setStatusBanner] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
+  const [isRestoring, setIsRestoring] = useState(false);
 
   const [snapshots, setSnapshots] = useState<LocalSnapshotItem[]>(() => {
     try {
@@ -117,6 +132,8 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
     if (isOpen) {
       setRestoreError('');
       setStatusBanner('');
+      setIsExporting(false);
+      setIsRestoring(false);
     }
   }, [isOpen]);
 
@@ -130,41 +147,75 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
     createdByFullName: currentUser.fullName,
     comment: commentText.trim() || 'Полная резервная копия системы ZAYCHICK',
     data: {
+      ...(currentPayload.facilities ? { facilities: currentPayload.facilities } : {}),
       joints: currentPayload.joints,
       projectLineList: currentPayload.projectLineList,
       lrvCatalog: currentPayload.lrvCatalog,
       welders: currentPayload.welders,
       techCards: currentPayload.techCards,
       weldingMaterials: currentPayload.weldingMaterials,
+      ...(currentPayload.responsibleForemen
+        ? { responsibleForemen: currentPayload.responsibleForemen }
+        : {}),
+      ...(currentPayload.testCircuits
+        ? { testCircuits: currentPayload.testCircuits }
+        : {}),
+      ...(currentPayload.executiveDocs
+        ? { executiveDocs: currentPayload.executiveDocs }
+        : {}),
       userAccounts: currentPayload.userAccounts,
       auditLogs: currentPayload.auditLogs,
       labRequests: currentPayload.labRequests || [],
       facilityGeoOverrides: currentPayload.facilityGeoOverrides,
       templates: currentPayload.templates,
       activeTemplateId: currentPayload.activeTemplateId,
+      ...(currentPayload.incomingControl
+        ? { incomingControl: currentPayload.incomingControl }
+        : {}),
+      ...(currentPayload.serverDbSnapshot
+        ? { serverDbSnapshot: currentPayload.serverDbSnapshot }
+        : {}),
     },
   });
 
-  const handleDownloadBackupJson = (customPayload?: FullSystemBackupPayload) => {
-    const payload = customPayload || buildBackupObject(backupComment);
-    const jsonStr = JSON.stringify(payload, null, 2);
-    const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const fileName = `ZAYCHICK_Backup_${now.getFullYear()}-${pad(
-      now.getMonth() + 1
-    )}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}.json`;
+  const handleDownloadBackupJson = async (customPayload?: FullSystemBackupPayload) => {
+    setRestoreError('');
+    setStatusBanner('');
+    setIsExporting(true);
+    try {
+      const payload =
+        customPayload ||
+        (onExportBackup
+          ? await onExportBackup(backupComment)
+          : buildBackupObject(backupComment));
+      const jsonStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const fileName = `ZAYCHICK_Backup_${now.getFullYear()}-${pad(
+        now.getMonth() + 1
+      )}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}.json`;
 
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(url), 2500);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 2500);
 
-    setStatusBanner(`Файл резервной копии «${fileName}» успешно сформирован и скачан.`);
+      setStatusBanner(`Файл резервной копии «${fileName}» успешно сформирован и скачан.`);
+    } catch (err) {
+      setRestoreError(
+        formatApiErrorForUser(
+          err,
+          'Не удалось сформировать резервную копию на сервере.'
+        )
+      );
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const handleCreateLocalSnapshot = () => {
@@ -235,15 +286,30 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
     e.target.value = '';
   };
 
-  const handleConfirmRestore = (payload: FullSystemBackupPayload) => {
-    onRestoreBackup(payload);
-    setParsedBackup(null);
-    setUploadedFileName('');
-    setStatusBanner(
-      `Система восстановлена из резервной копии от ${formatTimestampDDMMYY(
-        payload.createdAt
-      )}: ${payload.data.joints.length} стыков, ${payload.data.projectLineList.length} линий.`
-    );
+  const handleConfirmRestore = async (payload: FullSystemBackupPayload) => {
+    setRestoreError('');
+    setStatusBanner('');
+    setIsRestoring(true);
+    try {
+      await onRestoreBackup(payload);
+      setParsedBackup(null);
+      setUploadedFileName('');
+      const icActsCount = payload.data.incomingControl?.acts?.length ?? 0;
+      setStatusBanner(
+        `Система восстановлена из резервной копии от ${formatTimestampDDMMYY(
+          payload.createdAt
+        )}: ${payload.data.joints.length} стыков, ${payload.data.projectLineList.length} линий, ${icActsCount} актов ВК.`
+      );
+    } catch (err) {
+      setRestoreError(
+        formatApiErrorForUser(
+          err,
+          'Не удалось восстановить данные резервной копии в базе данных.'
+        )
+      );
+    } finally {
+      setIsRestoring(false);
+    }
   };
 
   const uniqueObjectsCount = new Set(
@@ -401,11 +467,12 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
               <div className="pt-2">
                 <button
                   type="button"
-                  onClick={() => handleDownloadBackupJson()}
-                  className="w-full h-9 inline-flex items-center justify-center gap-2 px-4 rounded-lg bg-[#1e3799] text-white font-semibold hover:bg-[#15276e] transition-colors cursor-pointer"
+                  disabled={isExporting || isRestoring}
+                  onClick={() => void handleDownloadBackupJson()}
+                  className="w-full h-9 inline-flex items-center justify-center gap-2 px-4 rounded-lg bg-[#1e3799] text-white font-semibold hover:bg-[#15276e] disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   <HardDriveDownload className="w-4 h-4" />
-                  <span>Скачать полный бэкап данных</span>
+                  <span>{isExporting ? 'Формирование бэкапа...' : 'Скачать полный бэкап данных'}</span>
                 </button>
               </div>
             </div>
@@ -440,7 +507,7 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
                     <div className="text-[11px] text-emerald-800">
                       Автор: <b>{parsedBackup.createdByFullName}</b> · {parsedBackup.comment}
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5 pt-1 text-[11px] font-mono text-slate-800">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 text-[11px] font-mono text-slate-800">
                       <div className="bg-white/90 px-2 py-1 rounded border border-emerald-200">
                         Стыков: <b>{parsedBackup.data.joints.length}</b>
                       </div>
@@ -450,6 +517,9 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
                       <div className="bg-white/90 px-2 py-1 rounded border border-emerald-200">
                         ЛРВ: <b>{parsedBackup.data.lrvCatalog.length}</b>
                       </div>
+                      <div className="bg-white/90 px-2 py-1 rounded border border-emerald-200">
+                        Акты ВК: <b>{parsedBackup.data.incomingControl?.acts?.length ?? 0}</b>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -458,8 +528,9 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
               <div className="pt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
+                  disabled={isRestoring || isExporting}
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex-1 h-9 inline-flex items-center justify-center gap-2 px-4 rounded-lg border border-[#1e3799] bg-[#f4f8fe] text-[#1e3799] font-semibold hover:bg-sky-100 transition-colors cursor-pointer"
+                  className="flex-1 h-9 inline-flex items-center justify-center gap-2 px-4 rounded-lg border border-[#1e3799] bg-[#f4f8fe] text-[#1e3799] font-semibold hover:bg-sky-100 disabled:opacity-60 transition-colors cursor-pointer"
                 >
                   <Upload className="w-4 h-4" />
                   <span>Выбрать файл бэкапа</span>
@@ -468,11 +539,12 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
                 {parsedBackup && (
                   <button
                     type="button"
-                    onClick={() => handleConfirmRestore(parsedBackup)}
-                    className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800 transition-colors cursor-pointer"
+                    disabled={isRestoring || isExporting}
+                    onClick={() => void handleConfirmRestore(parsedBackup)}
+                    className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-lg bg-emerald-700 text-white font-semibold hover:bg-emerald-800 disabled:opacity-60 transition-colors cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
-                    <span>Подтвердить восстановление</span>
+                    <span>{isRestoring ? 'Восстановление...' : 'Подтвердить восстановление'}</span>
                   </button>
                 )}
               </div>
@@ -534,16 +606,18 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => handleConfirmRestore(snap.payload)}
-                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-semibold cursor-pointer"
+                        disabled={isRestoring || isExporting}
+                        onClick={() => void handleConfirmRestore(snap.payload)}
+                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 font-semibold cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Восстановить</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDownloadBackupJson(snap.payload)}
-                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 font-medium cursor-pointer"
+                        disabled={isRestoring || isExporting}
+                        onClick={() => void handleDownloadBackupJson(snap.payload)}
+                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 disabled:opacity-60 font-medium cursor-pointer"
                         title="Скачать снимок"
                       >
                         <FileJson className="w-3.5 h-3.5 text-[#1e3799]" />

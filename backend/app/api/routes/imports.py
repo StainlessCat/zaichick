@@ -4,15 +4,18 @@ import csv
 import io
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Body, Depends, File, HTTPException, Query, Request, UploadFile, status
 from openpyxl import load_workbook
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_client_ip, get_current_user, get_db_session, require_superadmin
 from app.models.user import User
 from app.services.audit_service import record_audit_log
+from app.services.backup_restore_service import (
+    export_full_backup_payload,
+    restore_full_backup_to_postgres,
+)
 from app.services.event_bus import publish_domain_event
-from app.legacy.sqlite_migrator import restore_backup_payload_to_postgres
 
 router = APIRouter(prefix="/api/imports", tags=["imports"])
 
@@ -144,6 +147,44 @@ async def parse_uploaded_spreadsheet(
     }
 
 
+@router.get("/export-backup")
+async def export_full_backup_endpoint(
+    request: Request,
+    comment: str = Query(default="", max_length=500),
+    current_user: User = Depends(require_superadmin()),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, Any]:
+    """Full database export in ZAYCHICK_FULL_BACKUP_V1 JSON format (SUPERADMIN only)."""
+    payload = await export_full_backup_payload(
+        session,
+        current_user=current_user,
+        comment=comment,
+    )
+    data = payload.get("data") or {}
+    ic = data.get("incomingControl") or {}
+    await record_audit_log(
+        session,
+        action="EXPORT_BACKUP",
+        entity_type="system",
+        entity_id="full_backup",
+        user=current_user,
+        new_data={
+            "joints_exported": len(data.get("joints") or []),
+            "lines_exported": len(data.get("projectLineList") or []),
+            "incoming_control_acts_exported": len(ic.get("acts") or []),
+            "incoming_control_docs_exported": len(ic.get("documents") or []),
+        },
+        ip_address=get_client_ip(request),
+        summary=(
+            f"Выгрузка полной резервной копии СУБД "
+            f"(стыков: {len(data.get('joints') or [])}, "
+            f"линий: {len(data.get('projectLineList') or [])}, "
+            f"актов ВК: {len(ic.get('acts') or [])})"
+        ),
+    )
+    return payload
+
+
 @router.post("/restore-backup")
 async def restore_full_backup_endpoint(
     request: Request,
@@ -153,13 +194,14 @@ async def restore_full_backup_endpoint(
 ) -> dict[str, Any]:
     """Full database restoration from a ZAYCHICK_FULL_BACKUP_V1 JSON archive (SUPERADMIN only)."""
     try:
-        report = await restore_backup_payload_to_postgres(payload, session)
+        report = await restore_full_backup_to_postgres(payload, session)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
 
+    ic_report = report.get("incoming_control") or {}
     await record_audit_log(
         session,
         action="RESTORE_BACKUP",
@@ -170,12 +212,15 @@ async def restore_full_backup_endpoint(
             "joints_inserted": report.get("joints", {}).get("inserted", 0),
             "lines_inserted": report.get("lines", {}).get("inserted", 0),
             "lrv_inserted": report.get("lrv", {}).get("inserted", 0),
+            "incoming_control_acts_inserted": ic_report.get("acts", 0),
+            "incoming_control_docs_inserted": ic_report.get("documents", 0),
         },
         ip_address=get_client_ip(request),
         summary=(
             f"Полное восстановление СУБД из JSON-бэкапа "
             f"(стыков: {report.get('joints', {}).get('inserted', 0)}, "
-            f"линий: {report.get('lines', {}).get('inserted', 0)})"
+            f"линий: {report.get('lines', {}).get('inserted', 0)}, "
+            f"актов ВК: {ic_report.get('acts', 0)})"
         ),
     )
     await publish_domain_event(

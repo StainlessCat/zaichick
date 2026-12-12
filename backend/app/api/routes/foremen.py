@@ -48,6 +48,7 @@ async def list_responsible_foremen(
         stmt = stmt.where(
             or_(
                 ResponsibleForeman.full_name.ilike(pat),
+                ResponsibleForeman.position.ilike(pat),
                 ResponsibleForeman.naks_level.ilike(pat),
                 ResponsibleForeman.cert_number.ilike(pat),
             )
@@ -81,12 +82,24 @@ async def create_responsible_foreman(
             detail="Укажите Фамилию Имя Отчество ответственного лица.",
         )
     now = datetime.now(timezone.utc)
+    clean_opo = (
+        [
+            {"group": g.group.strip().upper(), "points": [p.strip() for p in g.points if p.strip()]}
+            for g in payload.opo_groups
+            if g.group and g.group.strip()
+        ]
+        if payload.opo_groups
+        else None
+    )
     foreman = ResponsibleForeman(
         id=uuid.uuid4(),
         full_name=clean_name,
+        position=payload.position.strip(),
         naks_level=payload.naks_level.strip(),
         cert_number=payload.cert_number.strip(),
         cert_date=payload.cert_date,
+        naks_expiry_date=payload.naks_expiry_date,
+        opo_groups=clean_opo or None,
         record_status=RecordStatusEnum.DRAFT,
         created_by_id=current_user.id,
         version=1,
@@ -147,9 +160,24 @@ async def update_responsible_foreman(
         schema_cls=ResponsibleForemanOut,
     )
 
-    for str_field in ("full_name", "naks_level", "cert_number"):
+    for str_field in ("full_name", "position", "naks_level", "cert_number"):
         if str_field in patch_data and isinstance(patch_data[str_field], str):
             patch_data[str_field] = patch_data[str_field].strip()
+
+    if "opo_groups" in patch_data:
+        raw_opo = patch_data["opo_groups"]
+        if isinstance(raw_opo, list):
+            cleaned_opo = [
+                {
+                    "group": str(g.get("group", "")).strip().upper(),
+                    "points": [str(p).strip() for p in (g.get("points") or []) if str(p).strip()],
+                }
+                for g in raw_opo
+                if isinstance(g, dict) and str(g.get("group", "")).strip()
+            ]
+            patch_data["opo_groups"] = cleaned_opo or None
+        else:
+            patch_data["opo_groups"] = None
 
     if "full_name" in patch_data and not patch_data["full_name"]:
         raise HTTPException(

@@ -8,6 +8,7 @@ import type {
   LrvMaterialScope,
   LrvUnit,
   NaksAttestationScopeColumn,
+  NaksOpoGroupScope,
   ProjectLineItem,
   ResponsibleForeman,
   TechCardItem,
@@ -1325,13 +1326,27 @@ export function mapInspectorDto(dto: Record<string, unknown>): InspectorProfile 
 }
 
 export function mapResponsibleForemanDto(dto: Record<string, unknown>): ResponsibleForeman {
+  const rawOpo = Array.isArray(dto.opo_groups) ? dto.opo_groups : [];
+  const opoGroups: NaksOpoGroupScope[] = rawOpo
+    .filter((g): g is Record<string, unknown> => Boolean(g && typeof g === 'object'))
+    .map((g) => ({
+      group: String(g.group || '').trim(),
+      points: Array.isArray(g.points)
+        ? g.points.map((p) => String(p).trim()).filter(Boolean)
+        : [],
+    }))
+    .filter((g) => Boolean(g.group));
+
   return {
     id: String(dto.id || ''),
     version: Number(dto.version ?? 1),
     fullName: String(dto.full_name || ''),
+    position: String(dto.position || ''),
     naksLevel: String(dto.naks_level || ''),
     certNumber: String(dto.cert_number || ''),
     certDate: dto.cert_date ? String(dto.cert_date) : '',
+    naksExpiryDate: dto.naks_expiry_date ? String(dto.naks_expiry_date) : '',
+    opoGroups,
     recordStatus: asRecordStatus(dto.record_status),
     createdById: dto.created_by_id ? String(dto.created_by_id) : null,
   };
@@ -1341,12 +1356,22 @@ export function mapResponsibleForemanToPayload(
   f: ResponsibleForeman,
   includeVersion = false
 ): Record<string, unknown> {
+  const opoGroups = (f.opoGroups || [])
+    .filter((g) => Boolean(g.group && g.group.trim()))
+    .map((g) => ({
+      group: g.group.trim().toUpperCase(),
+      points: (g.points || []).map((p) => p.trim()).filter(Boolean),
+    }));
+
   return {
     ...(includeVersion ? { version: f.version ?? 1 } : {}),
     full_name: f.fullName.trim(),
+    position: (f.position || '').trim(),
     naks_level: (f.naksLevel || '').trim(),
     cert_number: (f.certNumber || '').trim(),
     cert_date: asIsoDateOrNull(f.certDate),
+    naks_expiry_date: asIsoDateOrNull(f.naksExpiryDate),
+    opo_groups: opoGroups.length > 0 ? opoGroups : null,
   };
 }
 

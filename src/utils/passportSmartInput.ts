@@ -17,6 +17,7 @@ import {
   computeBasePipeSpoolUsage,
   countFactoryNumberWeldEnds,
   parseSpoolFactoryNumber,
+  resolveEffectivePipeLengthLimitM,
 } from './pipe/pipeSpool';
 
 export interface CreateJointContextParams {
@@ -671,24 +672,35 @@ export function buildElementTraceabilitySuggestions(params: {
       const cleanSn = (sn || '').trim();
       if (!cleanSn) continue;
       const usedCount = countFactoryNumberWeldEnds(cleanSn, allJoints, currentJointId);
+      const effectiveLimit = isPipeElement
+        ? resolveEffectivePipeLengthLimitM({
+            lrvItem: selectedLrvItem,
+            baseFactoryNumber: cleanSn,
+          }).maxLengthM
+        : 12;
       const spoolUsage = isPipeElement
         ? computeBasePipeSpoolUsage(
             parseSpoolFactoryNumber(cleanSn).baseFactoryNumber,
             undefined,
             allJoints,
-            currentJointId
+            currentJointId,
+            effectiveLimit
           )
         : null;
       const isExhausted =
         usedCount >= maxEnds ||
-        Boolean(spoolUsage && spoolUsage.totalLengthM >= 12 - 1e-6);
+        Boolean(spoolUsage && spoolUsage.totalLengthM >= effectiveLimit - 1e-6);
 
       const itemMetaParts = [...metaParts];
       if (usedCount > 0) {
         itemMetaParts.push(`исп. ${usedCount}/${maxEnds}`);
       }
       if (spoolUsage && spoolUsage.totalLengthM > 0) {
-        itemMetaParts.push(`${spoolUsage.totalLengthM.toFixed(1)}/12 м`);
+        itemMetaParts.push(
+          `${spoolUsage.totalLengthM.toFixed(1)}/${
+            effectiveLimit % 1 === 0 ? effectiveLimit : effectiveLimit.toFixed(1)
+          } м`
+        );
       }
 
       factoryRaw.push({

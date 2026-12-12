@@ -478,5 +478,48 @@ describe('passportSmartInput', () => {
       expect(res.factoryNumber[0].isExhausted).toBe(true);
       expect(res.factoryNumber[1].isExhausted).toBe(false);
     });
+
+    it('отмечает трубный заводской номер исчерпанным по меньшему лимиту метров из партии АВК', () => {
+      const pipeLrv = makeLrv({
+        id: 'lrv-pipe-short',
+        lrvCode: 'Т-6М',
+        shortName: 'Труба БШ',
+        unit: 'м',
+        specQty: 100,
+        batches: [
+          {
+            id: 'b-pipe-6',
+            materialId: 'lrv-pipe-short',
+            actNumber: 'АВК-6М',
+            actDate: '2026-06-01',
+            certificateNumber: 'СЕРТ-6М',
+            serialNumbers: ['35-10168', '35-10169'],
+            quantity: 6,
+            unit: 'м',
+            verdict: 'accepted',
+          },
+        ],
+      });
+
+      const spoolUsage = makeJoint({
+        id: 'j-spool-1',
+        lrv1Code: 'Т-6М',
+        elem1Name: 'Труба БШ',
+        elem1FactoryNumber: '35-10168/1',
+        elem1Length: '6.0',
+      });
+
+      const res = buildElementTraceabilitySuggestions({
+        selectedLrvItem: pipeLrv,
+        allJoints: [spoolUsage],
+        currentJointId: 'j-new',
+        elemName: 'Труба БШ',
+      });
+
+      const s1 = res.factoryNumber.find((f) => f.value === '35-10168');
+      const s2 = res.factoryNumber.find((f) => f.value === '35-10169');
+      expect(s1?.isExhausted).toBe(true);
+      expect(s2?.isExhausted).toBe(false);
+    });
   });
 });

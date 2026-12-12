@@ -1,5 +1,7 @@
-import type { WeldJoint } from '../../types/welding';
+import type { LRVItem, WeldJoint } from '../../types/welding';
 import { parseDecimalNumber } from '../weldingLogic';
+
+export const NORMATIVE_MAX_PIPE_LENGTH_M = 12;
 
 export interface ParsedSpoolFactoryNumber {
   normalized: string;
@@ -37,6 +39,97 @@ export function parseSpoolFactoryNumber(raw?: string | null): ParsedSpoolFactory
 
 export function extractBasePipeFactoryNumber(raw?: string | null): string {
   return parseSpoolFactoryNumber(raw).baseFactoryNumber;
+}
+
+/**
+ * Возвращает суммарное количество метров, допущенных по актам входного контроля для позиции ЛРВ.
+ * Если акты в метрах отсутствуют и статус не переведён из pending, возвращает null.
+ */
+export function getLrvAcceptedMeters(lrvItem?: LRVItem | null): number | null {
+  if (!lrvItem) return null;
+  const meterAcceptedBatches = (lrvItem.batches || []).filter(
+    (b) => b.verdict === 'accepted' && b.unit === 'м'
+  );
+  if (meterAcceptedBatches.length > 0) {
+    return meterAcceptedBatches.reduce((sum, b) => sum + (Number(b.quantity) || 0), 0);
+  }
+  if (
+    lrvItem.unit === 'м' &&
+    lrvItem.controlStatus &&
+    lrvItem.controlStatus !== 'pending' &&
+    typeof lrvItem.acceptedQty === 'number'
+  ) {
+    return Math.max(0, lrvItem.acceptedQty);
+  }
+  return null;
+}
+
+export interface PipeLengthLimitResolution {
+  maxLengthM: number;
+  limitSource: 'normative' | 'lrv_spec' | 'avk_total' | 'avk_batch';
+  lrvSpecMeters: number | null;
+  avkAcceptedMeters: number | null;
+  matchedBatchMeters: number | null;
+}
+
+/**
+ * Определяет эффективный верхний предел длины трубы / катушек по одной трубе:
+ * минимум из нормативных 12 м, спецификации ЛРВ (если unit === 'м'),
+ * допущенного объёма по АВК (если unit === 'м') и конкретной партии АВК по заводскому номеру.
+ */
+export function resolveEffectivePipeLengthLimitM(params: {
+  lrvItem?: LRVItem | null;
+  baseFactoryNumber?: string | null;
+}): PipeLengthLimitResolution {
+  const { lrvItem, baseFactoryNumber } = params;
+  let maxLengthM = NORMATIVE_MAX_PIPE_LENGTH_M;
+  let limitSource: PipeLengthLimitResolution['limitSource'] = 'normative';
+
+  const lrvSpecMeters =
+    lrvItem && lrvItem.unit === 'м' && lrvItem.specQty > 0
+      ? Number(lrvItem.specQty)
+      : null;
+  if (lrvSpecMeters !== null && lrvSpecMeters < maxLengthM) {
+    maxLengthM = lrvSpecMeters;
+    limitSource = 'lrv_spec';
+  }
+
+  const avkAcceptedMeters = getLrvAcceptedMeters(lrvItem);
+  if (avkAcceptedMeters !== null && avkAcceptedMeters > 0 && avkAcceptedMeters < maxLengthM) {
+    maxLengthM = avkAcceptedMeters;
+    limitSource = 'avk_total';
+  }
+
+  const cleanBase = extractBasePipeFactoryNumber(baseFactoryNumber).toLowerCase();
+  let matchedBatchMeters: number | null = null;
+  if (cleanBase && cleanBase !== '—' && cleanBase !== 'б/н' && lrvItem?.batches?.length) {
+    const matchingBatches = lrvItem.batches.filter((b) => {
+      if (b.verdict !== 'accepted' || b.unit !== 'м') return false;
+      return (b.serialNumbers || []).some((sn) => {
+        const cleanSn = (sn || '').trim().toLowerCase();
+        const snBase = extractBasePipeFactoryNumber(sn).toLowerCase();
+        return cleanSn === cleanBase || (snBase && snBase === cleanBase);
+      });
+    });
+    if (matchingBatches.length > 0) {
+      const sumBatchQty = matchingBatches.reduce((sum, b) => sum + (Number(b.quantity) || 0), 0);
+      if (sumBatchQty > 0) {
+        matchedBatchMeters = sumBatchQty;
+        if (sumBatchQty < maxLengthM) {
+          maxLengthM = sumBatchQty;
+          limitSource = 'avk_batch';
+        }
+      }
+    }
+  }
+
+  return {
+    maxLengthM,
+    limitSource,
+    lrvSpecMeters,
+    avkAcceptedMeters,
+    matchedBatchMeters,
+  };
 }
 
 /**
@@ -105,6 +198,7 @@ export function countFactoryNumberWeldEnds(
 export interface PipeSpoolUsageSummary {
   baseFactoryNumber: string;
   totalLengthM: number;
+  maxLengthM: number;
   remainingLengthM: number;
   spoolCount: number;
   serialLengths: Array<{ serial: string; lengthM: number }>;
@@ -119,14 +213,17 @@ export function computeBasePipeSpoolUsage(
   baseFactoryNumber: string,
   currentJoint: Partial<WeldJoint> | undefined,
   allJoints: WeldJoint[],
-  excludeJointId?: string
+  excludeJointId?: string,
+  maxLengthM = NORMATIVE_MAX_PIPE_LENGTH_M
 ): PipeSpoolUsageSummary {
   const cleanBase = extractBasePipeFactoryNumber(baseFactoryNumber);
+  const safeMax = Number.isFinite(maxLengthM) && maxLengthM > 0 ? maxLengthM : NORMATIVE_MAX_PIPE_LENGTH_M;
   if (!cleanBase) {
     return {
       baseFactoryNumber: '',
       totalLengthM: 0,
-      remainingLengthM: 12,
+      maxLengthM: safeMax,
+      remainingLengthM: safeMax,
       spoolCount: 0,
       serialLengths: [],
     };
@@ -186,7 +283,8 @@ export function computeBasePipeSpoolUsage(
   return {
     baseFactoryNumber: cleanBase,
     totalLengthM,
-    remainingLengthM: Math.max(0, 12 - totalLengthM),
+    maxLengthM: safeMax,
+    remainingLengthM: Math.max(0, safeMax - totalLengthM),
     spoolCount: entries.filter((e) => e.isSpool).length,
     serialLengths: entries.map((e) => ({ serial: e.serial, lengthM: e.lengthM })),
   };

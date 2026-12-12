@@ -293,6 +293,14 @@ export function useIncomingControlState(
     void reloadAll();
   }, [reloadAll]);
 
+  useEffect(() => {
+    const onSystemRestored = () => {
+      void reloadAll();
+    };
+    window.addEventListener('zaychick:system-restored', onSystemRestored);
+    return () => window.removeEventListener('zaychick:system-restored', onSystemRestored);
+  }, [reloadAll]);
+
   const suggestNextNumber = useCallback(
     async (facilityId: string) => {
       if (!facilityId) return { suggestedNumber: '1' };

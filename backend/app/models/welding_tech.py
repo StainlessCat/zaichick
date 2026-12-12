@@ -473,9 +473,12 @@ class ResponsibleForeman(Base):
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     full_name: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+    position: Mapped[str] = mapped_column(String(255), nullable=False, default="")
     naks_level: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     cert_number: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     cert_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    naks_expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    opo_groups: Mapped[list[dict] | None] = mapped_column(JSONB, nullable=True)
 
     record_status: Mapped[RecordStatusEnum] = mapped_column(
         pg_enum(RecordStatusEnum, "record_status_enum"),

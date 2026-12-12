@@ -54,6 +54,45 @@ const NON_SENTENCE_END_ABBR = new Set([
   'ком',
 ]);
 
+const SHORT_RU_PREPOSITIONS = new Set([
+  'в',
+  'во',
+  'на',
+  'по',
+  'от',
+  'до',
+  'за',
+  'из',
+  'изо',
+  'к',
+  'ко',
+  'о',
+  'об',
+  'обо',
+  'с',
+  'со',
+  'у',
+  'и',
+  'а',
+  'но',
+  'да',
+  'не',
+  'ни',
+  'же',
+  'ли',
+  'бы',
+  'для',
+  'при',
+  'под',
+  'над',
+  'без',
+  'про',
+  'или',
+]);
+
+const NUMBER_UNIT_RE =
+  /(\d(?:[\d.,/-]*\d)?)[ \t]+(шт\.?|пог\.[ \t]*м|м²|м³|м2|м3|мм|см|дм|км|мкм|м|т|кг|г\.?|мг|ц|л|ед\.?|компл\.?|упак\.?|рул\.?|пар|га|МВт|кВт|ГВт|Вт|МВА|кВА|кВ|В|кА|А|МГц|Гц|МПа|кПа|ГПа|Па|бар|атм|°[CС]|об\/мин|м³\/ч|м3\/ч|л\/с|т\/ч|мин|сут|ч|град\.?|%|тыс\.?|млн|млрд)(?![А-Яа-яЁёA-Za-z0-9_])/gu;
+
 export function formatNoValue(value?: string | null): string {
   const raw = (value || '').trim();
   if (!raw) return '';
@@ -64,6 +103,30 @@ export function formatNoValue(value?: string | null): string {
 export function normalizeNoSignSpaces(text?: string | null): string {
   if (!text) return '';
   return text.replace(/№[ \t\u00A0]*/gu, '№\u00A0');
+}
+
+export function cleanPunctuationEdges(text?: string | null): string {
+  if (!text) return '';
+  return text
+    .trim()
+    .replace(/,[ \t\u00A0]*,+/gu, ', ')
+    .replace(/;[ \t\u00A0]*;+/gu, '; ')
+    .replace(/^[,;\s\u00A0]+|[,;\s\u00A0]+$/gu, '')
+    .trim();
+}
+
+export function cleanCommaFragments(parts: Array<string | null | undefined>): string {
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const raw of parts) {
+    const part = cleanPunctuationEdges(raw);
+    if (!part) continue;
+    const key = part.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(part);
+  }
+  return cleaned.join(', ');
 }
 
 export function preventSingleWordAfterSentence(text?: string | null): string {
@@ -79,6 +142,56 @@ export function preventSingleWordAfterSentence(text?: string | null): string {
       return `${lead}${prevWord}. ${nextFirstWord}\u00A0`;
     }
   );
+}
+
+export function applyForm21Typography(text?: string | null): string {
+  if (!text) return '';
+  let out = normalizeNoSignSpaces(text)
+    .replace(/,[ \t\u00A0]*,+/gu, ', ')
+    .replace(/;[ \t\u00A0]*;+/gu, '; ')
+    .replace(/[;,][ \t\u00A0]+(?=[—–-](?:[ \t\u00A0]|$))/gu, ' ');
+
+  // Bind numbered sentence starts like "1. Осмотром" -> "1.\u00A0Осмотром"
+  out = out.replace(/(^|\n)(\d+\.)[ \t]+(?=\S)/gu, '$1$2\u00A0');
+
+  // Bind first two words after sentence-ending period (and first 3 if first is a short preposition)
+  out = preventSingleWordAfterSentence(out);
+  out = out.replace(
+    /\. ([А-Яа-яЁё]{1,3})\u00A0([^ \t\u00A0\n]+)[ \t]+(?=[^ \t\u00A0\n]+)/gu,
+    (full, first: string, second: string) =>
+      SHORT_RU_PREPOSITIONS.has(first.toLowerCase())
+        ? `. ${first}\u00A0${second}\u00A0`
+        : full
+  );
+
+  // Bind numbers and units of measurement (152 шт, 16 МВт, 2026 г.)
+  out = out.replace(NUMBER_UNIT_RE, (_full, num: string, unit: string) => {
+    const normUnit = unit.replace(/^пог\.[ \t]*м$/u, 'пог.\u00A0м');
+    return `${num}\u00A0${normUnit}`;
+  });
+
+  // Two passes to bind consecutive short Russian prepositions/conjunctions (e.g. "и в полном")
+  const bindPrepositions = (src: string) =>
+    src.replace(
+      /(^|[\s\u00A0(«"'])([А-Яа-яЁё]{1,3})[ \t]+(?=[А-Яа-яЁёA-Za-z0-9«"(№])/gu,
+      (full, lead: string, word: string) =>
+        SHORT_RU_PREPOSITIONS.has(word.toLowerCase())
+          ? `${lead}${word}\u00A0`
+          : full
+    );
+  out = bindPrepositions(bindPrepositions(out));
+
+  return out;
+}
+
+export function formatSignatoryOrgPosition(member: CommissionMember | null): string {
+  if (!member) return '\u00A0';
+  const org = cleanPunctuationEdges(member.organization);
+  const pos = cleanPunctuationEdges(member.position);
+  if (org && pos) return applyForm21Typography(`${org}, ${pos}`);
+  if (org) return applyForm21Typography(`${org} —`);
+  if (pos) return applyForm21Typography(`—, ${pos}`);
+  return '—';
 }
 
 export interface Sp392SignatorySlot {
@@ -491,4 +604,100 @@ export function collectForm21Block2Documents(
 
   return result;
 }
+
+export function sanitizeExportFileNamePart(value?: string | null): string {
+  return String(value || '')
+    .replace(/[/\\:*?"<>|]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function buildActExportBaseName(
+  act: Pick<
+    import('../../../types/incomingControl').IncomingControlAct,
+    'actNumber' | 'actDate' | 'items'
+  >
+): string {
+  const cleanNo = sanitizeExportFileNamePart(
+    String(act.actNumber || '')
+      .trim()
+      .replace(/^№[ \t\u00A0]*/u, '')
+  );
+  const firstProduct = sanitizeExportFileNamePart(act.items?.[0]?.productName);
+  const shortDate = sanitizeExportFileNamePart(formatDateShortRu(act.actDate));
+
+  const parts = [
+    cleanNo ? `Акт № ${cleanNo}` : 'Акт',
+    firstProduct,
+    shortDate ? `от ${shortDate}` : '',
+  ].filter(Boolean);
+
+  return parts.join(' ').replace(/[. ]+$/g, '').trim() || 'Акт входного контроля';
+}
+
+export function normalizeRdCodeForPrint(rdCode?: string | null): string {
+  return String(rdCode || '')
+    .trim()
+    .replace(/,(\d{3}-(?:TX|ТХ))/gu, '.$1');
+}
+
+export function formatVsn012ExtraRoleTitle(
+  member: CommissionMember,
+  options?: { inlineCase?: boolean }
+): string {
+  const inline = options?.inlineCase ?? false;
+  const rawLabel = String(member.roleLabel || '').trim();
+  const labelLower = rawLabel.toLowerCase();
+  const combined = `${member.position || ''} ${member.organization || ''}`.toLowerCase();
+
+  const wrapRole = (nominative: string, genitiveNoun: string) =>
+    inline ? genitiveNoun : nominative;
+
+  if (rawLabel) {
+    if (labelLower.startsWith('представител')) {
+      return rawLabel.replace(/^представител[ьяюе]?/iu, 'Представитель');
+    }
+    if (labelLower.includes('ск') && (labelLower.includes('застрой') || labelLower.includes('заказчик'))) {
+      return wrapRole(
+        'Представитель строительного контроля застройщика',
+        'Представитель строительного контроля застройщика'
+      );
+    }
+    if (labelLower.includes('ск') && labelLower.includes('подряд')) {
+      return wrapRole(
+        'Представитель строительного контроля подрядчика',
+        'Представитель строительного контроля подрядчика'
+      );
+    }
+    if (labelLower.includes('застрой') || labelLower.includes('заказчик')) {
+      return wrapRole('Представитель застройщика', 'Представитель застройщика');
+    }
+    if (labelLower.includes('генподряд')) {
+      return wrapRole('Представитель генподрядчика', 'Представитель генподрядчика');
+    }
+    if (labelLower.includes('субподряд')) {
+      return wrapRole('Представитель субподрядчика', 'Представитель субподрядчика');
+    }
+    return `Представитель ${rawLabel.charAt(0).toLowerCase()}${rawLabel.slice(1)}`;
+  }
+
+  if (combined.includes('генподряд')) {
+    return 'Представитель генподрядчика';
+  }
+  const spKey = inferRoleKeyFromMember(member);
+  if (spKey === 'developer_sk') {
+    return 'Представитель строительного контроля застройщика';
+  }
+  if (spKey === 'developer') {
+    return 'Представитель застройщика';
+  }
+  if (spKey === 'contractor_sk') {
+    return 'Представитель строительного контроля подрядчика';
+  }
+  if (spKey === 'subcontractor' && (member.organization || member.position)) {
+    return 'Представитель подрядной организации';
+  }
+  return 'Представитель комиссии';
+}
+
 
