@@ -15,7 +15,6 @@ import {
 } from 'lucide-react';
 import { RegistryToolbarProps } from './types';
 import { Button, FormField, Select } from '../ui';
-import { useUiStyle } from '../../hooks/useUiStyle';
 
 export const RegistryToolbar: React.FC<RegistryToolbarProps> = ({
   globalSearch,
@@ -43,8 +42,6 @@ export const RegistryToolbar: React.FC<RegistryToolbarProps> = ({
   totalColumnsCount,
   onOpenColumnsModal,
 }) => {
-  const uiStyle = useUiStyle();
-  const isIndustrial = uiStyle === 'industrial';
   const [localSearch, setLocalSearch] = useState(globalSearch);
 
   useEffect(() => {
@@ -67,7 +64,7 @@ export const RegistryToolbar: React.FC<RegistryToolbarProps> = ({
     selectedJointIds.length >= 1;
 
   return (
-    <div className={isIndustrial ? "bg-white rounded-md border border-slate-300 px-2.5 py-1.5 flex flex-wrap items-end justify-between gap-2" : "bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-2xs flex flex-wrap items-end justify-between gap-2.5"}>
+    <div className="bg-white rounded-md border border-slate-300 px-2.5 py-1.5 flex flex-wrap items-end justify-between gap-2">
       {/* Левая группа: Быстрый поиск и диапазон дат сварки */}
       <div className="flex flex-wrap items-end gap-2">
         <FormField label="Поиск по реестру" className="w-56 sm:w-64">
@@ -177,10 +174,10 @@ export const RegistryToolbar: React.FC<RegistryToolbarProps> = ({
             type="button"
             variant="secondary"
             onClick={onOpenSubmitLabRequestModal}
-            className={`whitespace-nowrap shrink-0 ${isIndustrial ? "border-slate-300 bg-white text-slate-800 hover:bg-slate-50 font-semibold" : "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100 font-semibold"}`}
+            className="whitespace-nowrap shrink-0 border-slate-300 bg-white text-slate-800 hover:bg-slate-50 font-semibold"
             title="Направить заявку в Лабораторию НК по стыкам с заполненной датой сварки и клеймом сварщика без замечаний"
           >
-            <Radiation className={isIndustrial ? "w-3.5 h-3.5 text-[#1e3799]" : "w-3.5 h-3.5 text-amber-600"} />
+            <Radiation className="w-3.5 h-3.5 text-[#1e3799]" />
             <span>Направить заявку в ЛНК</span>
           </Button>
         )}

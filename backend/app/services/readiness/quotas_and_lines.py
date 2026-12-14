@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import math
-from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,9 +9,7 @@ from app.services.domain_validation import normalize_stamp, parse_stamps
 from app.services.pipe_calc import calculate_equivalent_dia_inch
 
 from .common import (
-    _has_text,
     _s,
-    is_joint_defective,
     is_joint_fully_accepted,
     is_joint_welded,
 )

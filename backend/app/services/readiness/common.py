@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from app.models.enums import ControlResultEnum, NdtMethodEnum
-from app.services.domain_validation import normalize_stamp, parse_stamps
-from app.services.pipe_calc import calculate_equivalent_dia_inch, inch_string_to_numeric, mm_to_inch_diameter
 
 
 def _s(val: Any) -> str:

@@ -8,7 +8,7 @@ import { Form33Vsn012Sheet } from './print/Form33Vsn012Sheet';
 import { exportForm33ToXlsx } from './print/form33ExcelExport';
 import { buildActExportBaseName } from './print/printFormatters';
 
-export const DEFAULT_APP_PAGE_TITLE = 'zaychick — Учёт сварных стыков трубопроводов';
+export const DEFAULT_APP_PAGE_TITLE = 'ligatura — Учёт сварных стыков трубопроводов';
 
 interface IncomingControlPrintModalProps {
   act: IncomingControlAct | null;

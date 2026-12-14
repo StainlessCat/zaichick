@@ -122,7 +122,7 @@ async def create_facility(
             f"Объект «{payload.name.strip()}» уже существует.",
         )
 
-    orgs_dump = payload.organizations.model_dump()
+    orgs_dump = payload.organizations.model_dump(by_alias=True)
     has_passport_extras = bool(
         payload.full_name.strip()
         or payload.project_name.strip()
@@ -374,6 +374,11 @@ async def update_facility(
                     "DUPLICATE_FACILITY_NAME",
                     f"Объект «{new_name}» уже существует.",
                 )
+
+    if "organizations" in patch_data:
+        patch_data["organizations"] = FacilityOrganizationsMap.model_validate(
+            patch_data["organizations"] or {}
+        ).model_dump(by_alias=True)
 
     old_snap = orm_snapshot(facility, FacilityOut)
     apply_patch_fields(facility, patch_data, skip={"rd_codes"})

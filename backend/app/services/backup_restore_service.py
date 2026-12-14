@@ -26,7 +26,6 @@ from app.models.incoming_control import (
     IncomingControlDocument,
     IncomingControlResponsiblePerson,
 )
-from app.models.joint import WeldJoint
 from app.models.lab_request import NdtLabRequestModel
 from app.models.line import ProjectLine
 from app.models.lrv import LrvItem
@@ -35,16 +34,15 @@ from app.models.test_circuit import TestCircuit
 from app.models.user import User
 from app.models.weather import WeatherStation
 from app.models.welding_tech import ResponsibleForeman
+from app.services.backup_export_builder import export_full_backup_payload  # noqa: F401
 from app.services.backup_serialization import (
     DOMAIN_TABLE_MODELS,
     MAX_BINARY_SCAN_BYTES,
     clear_domain_tables_fk_safe,
     coerce_backup_record_types,
-    row_to_backup_dict,
 )
 
 
-from app.services.backup_export_builder import export_full_backup_payload
 
 
 async def _restore_from_server_snapshot(
@@ -164,6 +162,64 @@ def _decode_data_url_bytes(raw_url: str) -> tuple[bytes, str] | None:
     if len(decoded) > MAX_BINARY_SCAN_BYTES:
         return None
     return decoded, mime
+
+
+def _safe_uuid(raw_value: Any, fallback_seed: str = "") -> uuid.UUID:
+    """Return a valid UUID from raw_value, or a deterministic UUIDv5 from fallback_seed."""
+    if isinstance(raw_value, uuid.UUID):
+        return raw_value
+    if isinstance(raw_value, str):
+        candidate = raw_value.strip()
+        if candidate:
+            try:
+                return uuid.UUID(candidate)
+            except (ValueError, TypeError):
+                pass
+    if fallback_seed:
+        return uuid.uuid5(uuid.NAMESPACE_URL, f"zaychick:{fallback_seed}")
+    return uuid.uuid4()
+
+
+def _parse_date_safe(val: Any) -> date | None:
+    """Safely parse ISO (YYYY-MM-DD / ISO datetime) or RU (DD.MM.YYYY) date values."""
+    if val is None or val == "":
+        return None
+    if isinstance(val, datetime):
+        return val.date()
+    if isinstance(val, date):
+        return val
+    text = str(val).strip()
+    if not text:
+        return None
+    try:
+        return date.fromisoformat(text[:10])
+    except ValueError:
+        pass
+    parts = text.split(".")
+    if len(parts) == 3 and all(p.isdigit() for p in parts):
+        try:
+            return date(int(parts[2]), int(parts[1]), int(parts[0]))
+        except ValueError:
+            pass
+    return None
+
+
+def _parse_datetime_safe(val: Any) -> datetime:
+    """Safely parse ISO datetime into UTC-aware datetime; falls back to current UTC time."""
+    if isinstance(val, datetime):
+        return val if val.tzinfo is not None else val.replace(tzinfo=timezone.utc)
+    if isinstance(val, date):
+        return datetime(val.year, val.month, val.day, tzinfo=timezone.utc)
+    if isinstance(val, str):
+        text = val.strip()
+        if text:
+            normalized = text[:-1] + "+00:00" if text.endswith("Z") else text
+            try:
+                parsed = datetime.fromisoformat(normalized)
+                return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+            except ValueError:
+                pass
+    return datetime.now(timezone.utc)
 
 
 async def _restore_supplementary_json_sections(
@@ -431,7 +487,7 @@ async def _restore_supplementary_json_sections(
             ic_stats["documents"] += 1
 
         lrv_all = list((await session.execute(select(LrvItem))).scalars().all())
-        lrv_by_code = {(l.rd_code, l.lrv_code): l for l in lrv_all}
+        lrv_by_code = {(item.rd_code, item.lrv_code): item for item in lrv_all}
         seen_act_keys: set[tuple[uuid.UUID, str]] = set()
         for ract in ic_data.get("acts") or []:
             if not isinstance(ract, dict):

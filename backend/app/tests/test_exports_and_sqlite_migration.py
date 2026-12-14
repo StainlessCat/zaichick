@@ -262,11 +262,13 @@ async def test_server_openpyxl_exports_gost_sto_readiness_and_strict_completenes
             wb_sto = load_workbook(BytesIO(res_sto.content))
             ws_sto = wb_sto["Журнал СТО Газпром"]
             assert len(ws_sto.merged_cells.ranges) >= 5  # Title + multi-level header groups
-            # Row 7 is column numbers 1..49, row 8 is first data row
-            assert [ws_sto.cell(row=7, column=c).value for c in range(1, 50)] == list(range(1, 50))
-            assert ws_sto.cell(row=8, column=13).value == "10"  # joint_number
-            assert ws_sto.cell(row=8, column=21).value in (None, "")  # col 21 VIK № stays blank, never fake!
-            assert ws_sto.cell(row=8, column=27).value == "В работе"  # col 27 outputs journal NDT status ("В работе"), while quota strictly excludes it
+            # Locate column-numbering row (row 7 normally, row 8 when draft banner is shown on row 3)
+            sto_num_row = next(r for r in range(5, 10) if ws_sto.cell(row=r, column=1).value == 1)
+            sto_data_row = sto_num_row + 1
+            assert [ws_sto.cell(row=sto_num_row, column=c).value for c in range(1, 50)] == list(range(1, 50))
+            assert ws_sto.cell(row=sto_data_row, column=13).value == "10"  # joint_number
+            assert ws_sto.cell(row=sto_data_row, column=21).value in (None, "")  # col 21 VIK № stays blank, never fake!
+            assert ws_sto.cell(row=sto_data_row, column=27).value == "В работе"  # col 27 outputs journal NDT status ("В работе"), while quota strictly excludes it
 
             # 3. GOST 32569-2013 17-col workbook
             res_gost = await client.get(
@@ -277,8 +279,9 @@ async def test_server_openpyxl_exports_gost_sto_readiness_and_strict_completenes
             assert res_gost.status_code == 200
             wb_gost = load_workbook(BytesIO(res_gost.content))
             ws_gost = wb_gost["Журнал ГОСТ 32569"]
-            assert [ws_gost.cell(row=5, column=c).value for c in range(1, 18)] == list(range(1, 18))
-            assert "№" not in str(ws_gost.cell(row=6, column=15).value)  # No fabricated VIK act number
+            gost_num_row = next(r for r in range(4, 9) if ws_gost.cell(row=r, column=1).value == 1)
+            assert [ws_gost.cell(row=gost_num_row, column=c).value for c in range(1, 18)] == list(range(1, 18))
+            assert "№" not in str(ws_gost.cell(row=gost_num_row + 1, column=15).value)  # No fabricated VIK act number
 
             # 4. Readiness + Welder Quotas multi-sheet XLSX
             res_ready = await client.get(
@@ -291,6 +294,7 @@ async def test_server_openpyxl_exports_gost_sto_readiness_and_strict_completenes
                 "Сводка готовности",
                 "Квоты НК (сварщики)",
                 "Прогресс НК по линиям",
+                "Допуск контуров и ИД",
             ]
             ws_quotas = wb_ready["Квоты НК (сварщики)"]
             assert ws_quotas.cell(row=5, column=1).value == "СВ-01"

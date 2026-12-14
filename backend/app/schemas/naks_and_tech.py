@@ -130,6 +130,11 @@ class WelderNaksCertIn(BaseModel):
     steel_groups: list[str] | None = None
     is_gazprom_attested: bool = False
     opo_groups: list[NaksOpoGroupScope] | None = None
+
+    @field_validator("is_gazprom_attested", mode="before")
+    @classmethod
+    def _coerce_none_gazprom_attested(cls, value: Any) -> bool:
+        return False if value is None else bool(value)
     material_scopes: list[NaksMaterialScope] | None = None
     scope_columns: list[NaksAttestationScopeColumn] | None = None
     last_work_confirmation_date: date | None = None
@@ -565,6 +570,16 @@ class TechCardOut(BaseModel):
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
+    @field_validator("is_special_process", mode="before")
+    @classmethod
+    def _coerce_none_special_process(cls, value: Any) -> bool:
+        return False if value is None else bool(value)
+
+    @field_validator("approval_status", mode="before")
+    @classmethod
+    def _coerce_none_approval_status(cls, value: Any) -> str:
+        return "Утверждена" if value is None else str(value)
+
 
 class WeldingMaterialCreate(BaseModel):
     legacy_id: str | None = None
@@ -631,6 +646,11 @@ class WeldingMaterialOut(BaseModel):
     version: int
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+    @field_validator("is_gazprom_approved", mode="before")
+    @classmethod
+    def _coerce_none_gazprom_approved(cls, value: Any) -> bool:
+        return False if value is None else bool(value)
 
 
 class InspectorCreate(BaseModel):

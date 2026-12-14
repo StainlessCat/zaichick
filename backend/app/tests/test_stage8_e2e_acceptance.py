@@ -543,9 +543,10 @@ async def test_stage8_full_operational_e2e_lifecycle(tmp_path):
         wb = load_workbook(io.BytesIO(export_res.content))
         assert "Журнал СТО Газпром" in wb.sheetnames
         sheet = wb["Журнал СТО Газпром"]
-        assert "СТО Газпром" in str(sheet.cell(row=1, column=1).value)
-        assert sheet.cell(row=8, column=1).value == "1"
-        assert sheet.cell(row=8, column=18).value == "СВ-08"
+        assert "сто газпром" in str(sheet.cell(row=1, column=1).value).lower()
+        sto_data_row = next(r for r in range(5, 10) if sheet.cell(row=r, column=1).value == 1) + 1
+        assert str(sheet.cell(row=sto_data_row, column=1).value) == "1"
+        assert sheet.cell(row=sto_data_row, column=18).value == "СВ-08"
 
     # Step J: Backup and Restore Verification
     backup_path = tmp_path / "stage8_full_e2e_backup.json.gz"

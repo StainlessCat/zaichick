@@ -99,13 +99,23 @@ export const IncomingControlView: React.FC<IncomingControlViewProps> = ({
 
   const objectActs = useMemo(() => {
     if (!activeFacilityId) return icState.acts;
-    return icState.acts.filter((act) => act.facilityId === activeFacilityId);
-  }, [activeFacilityId, icState.acts]);
+    const effectiveId = icState.resolvedFacilityId;
+    return icState.acts.filter(
+      (act) =>
+        act.facilityId === activeFacilityId ||
+        (effectiveId !== null && act.facilityId === effectiveId)
+    );
+  }, [activeFacilityId, icState.acts, icState.resolvedFacilityId]);
 
   const objectDocuments = useMemo(() => {
     if (!activeFacilityId) return icState.documents;
-    return icState.documents.filter((doc) => doc.facilityId === activeFacilityId);
-  }, [activeFacilityId, icState.documents]);
+    const effectiveId = icState.resolvedFacilityId;
+    return icState.documents.filter(
+      (doc) =>
+        doc.facilityId === activeFacilityId ||
+        (effectiveId !== null && doc.facilityId === effectiveId)
+    );
+  }, [activeFacilityId, icState.documents, icState.resolvedFacilityId]);
 
   const qualityDocTitleSuggestions = useMemo(
     () => collectQualityDocTitleSuggestions(icState.acts),

@@ -1,6 +1,5 @@
 import React from 'react';
 import { CheckCircle2, FileCheck2, Layers, ShieldCheck } from 'lucide-react';
-import { useUiStyle } from '../../hooks/useUiStyle';
 
 export interface LineListSummaryStats {
   visibleLines: number;
@@ -21,7 +20,6 @@ interface LineListSummaryStripProps {
 }
 
 export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stats }) => {
-  const isIndustrial = useUiStyle() === 'industrial';
   const signedPct =
     stats.visibleLines > 0
       ? Math.round((stats.signedIdLines / stats.visibleLines) * 100)
@@ -72,7 +70,7 @@ export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stat
             )}
           </div>
         </div>
-        <div className={isIndustrial ? 'p-1.5 rounded bg-slate-100 text-slate-600 shrink-0' : 'p-1.5 rounded-lg bg-sky-50 text-[#1e3799] shrink-0'}>
+        <div className="p-1.5 rounded bg-slate-100 text-slate-600 shrink-0">
           <CheckCircle2 className="w-4 h-4" />
         </div>
       </div>
@@ -83,7 +81,7 @@ export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stat
             Объём НК выполнен
           </div>
           <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className={`text-base font-bold font-mono ${isIndustrial ? 'text-slate-900' : 'text-emerald-700'}`}>
+            <span className="text-base font-bold font-mono text-slate-900">
               {stats.ndtSufficientLines}
             </span>
             <span className="text-[11px] font-mono text-slate-500">
@@ -96,7 +94,7 @@ export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stat
             )}
           </div>
         </div>
-        <div className={isIndustrial ? 'p-1.5 rounded bg-slate-100 text-slate-600 shrink-0' : 'p-1.5 rounded-lg bg-emerald-50 text-emerald-700 shrink-0'}>
+        <div className="p-1.5 rounded bg-slate-100 text-slate-600 shrink-0">
           <ShieldCheck className="w-4 h-4" />
         </div>
       </div>
@@ -107,7 +105,7 @@ export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stat
             ИД подписана
           </div>
           <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className={`text-base font-bold font-mono ${isIndustrial ? 'text-slate-900' : 'text-emerald-700'}`}>
+            <span className="text-base font-bold font-mono text-slate-900">
               {stats.signedIdLines}
             </span>
             <span className="text-[11px] font-mono text-slate-500">
@@ -120,7 +118,7 @@ export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stat
             )}
           </div>
         </div>
-        <div className={isIndustrial ? 'p-1.5 rounded bg-slate-100 text-slate-600 shrink-0' : 'p-1.5 rounded-lg bg-emerald-50 text-emerald-700 shrink-0'}>
+        <div className="p-1.5 rounded bg-slate-100 text-slate-600 shrink-0">
           <FileCheck2 className="w-4 h-4" />
         </div>
       </div>

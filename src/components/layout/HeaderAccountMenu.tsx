@@ -25,7 +25,6 @@ import {
   type RolePermissions,
   SYSTEM_ROLE_LABELS_RU,
 } from '../../utils/rbac';
-import type { UiStyleMode } from '../../utils/uiPreferences';
 
 export interface HeaderAccountMenuProps {
   isOpen: boolean;
@@ -37,7 +36,6 @@ export interface HeaderAccountMenuProps {
   userSystemRole: SystemRole;
   userDepartment: DepartmentCode;
   perms: RolePermissions;
-  uiStyle: UiStyleMode;
   canViewAudit: boolean;
   activeSection: AppSection;
   dbRevision: number;
@@ -61,7 +59,6 @@ export const HeaderAccountMenu: React.FC<HeaderAccountMenuProps> = ({
   userSystemRole,
   userDepartment,
   perms,
-  uiStyle,
   canViewAudit,
   activeSection,
   dbRevision,
@@ -135,7 +132,7 @@ export const HeaderAccountMenu: React.FC<HeaderAccountMenuProps> = ({
           </div>
 
           {/* Инструменты администрирования и выгрузки */}
-          {(perms.canManageUsers || (uiStyle === 'industrial' && canViewAudit)) && (
+          {(perms.canManageUsers || canViewAudit) && (
             <div className="py-1.5 border-b border-slate-200">
               <div className="px-4 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 Администрирование
@@ -211,7 +208,7 @@ export const HeaderAccountMenu: React.FC<HeaderAccountMenuProps> = ({
                 </>
               )}
 
-              {uiStyle === 'industrial' && canViewAudit && (
+              {canViewAudit && (
                 <button
                   type="button"
                   role="menuitem"

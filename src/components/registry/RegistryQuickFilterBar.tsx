@@ -12,7 +12,6 @@ import {
   RegistryQuickFilter,
   RegistryQuickFilterCounts,
 } from '../../utils/filters';
-import { useUiStyle } from '../../hooks/useUiStyle';
 
 export interface RegistryQuickFilterBarProps {
   quickFilter: RegistryQuickFilter;
@@ -33,9 +32,6 @@ export const RegistryQuickFilterBar: React.FC<RegistryQuickFilterBarProps> = ({
   onQuickFilterChange,
   counts,
 }) => {
-  const uiStyle = useUiStyle();
-  const isIndustrial = uiStyle === 'industrial';
-
   const items: QuickFilterTabItem[] = [
     {
       id: 'all',
@@ -92,11 +88,7 @@ export const RegistryQuickFilterBar: React.FC<RegistryQuickFilterBarProps> = ({
     <div
       role="tablist"
       aria-label="Быстрые фильтры реестра стыков"
-      className={
-        isIndustrial
-          ? 'bg-white rounded-md border border-slate-300 px-2 py-1 flex flex-wrap items-center gap-1'
-          : 'bg-white rounded-xl border border-slate-200 px-2.5 py-1.5 shadow-2xs flex flex-wrap items-center gap-1.5'
-      }
+      className="bg-white rounded-md border border-slate-300 px-2 py-1 flex flex-wrap items-center gap-1"
     >
       {items.map((item) => {
         const isActive = quickFilter === item.id;
@@ -107,14 +99,11 @@ export const RegistryQuickFilterBar: React.FC<RegistryQuickFilterBarProps> = ({
             item.id === 'tc_warnings');
 
         const activeClass = 'bg-[#1e3799] text-white border-[#1e3799] shadow-2xs';
-        let inactiveClass = isIndustrial
-          ? 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100 hover:text-slate-900'
-          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900';
+        let inactiveClass =
+          'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100 hover:text-slate-900';
         let countClass = isActive
           ? 'bg-white/20 text-white'
-          : isIndustrial
-            ? 'bg-white text-slate-700 border border-slate-300'
-            : 'bg-white text-slate-600 border border-slate-200';
+          : 'bg-white text-slate-700 border border-slate-300';
 
         if (!isActive && item.accent === 'rose' && item.count > 0) {
           inactiveClass =
@@ -124,10 +113,6 @@ export const RegistryQuickFilterBar: React.FC<RegistryQuickFilterBarProps> = ({
           inactiveClass =
             'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100';
           countClass = 'bg-amber-100 text-amber-950 border border-amber-300';
-        } else if (!isIndustrial && !isActive && item.accent === 'sky' && item.count > 0) {
-          inactiveClass =
-            'bg-sky-50/70 text-[#1e3799] border-sky-200 hover:bg-sky-100/80';
-          countClass = 'bg-white text-[#1e3799] border border-sky-200';
         }
 
         return (
@@ -137,16 +122,14 @@ export const RegistryQuickFilterBar: React.FC<RegistryQuickFilterBarProps> = ({
             role="tab"
             aria-selected={isActive}
             onClick={() => onQuickFilterChange(item.id)}
-            className={`inline-flex items-center gap-1.5 border text-xs font-semibold transition-colors cursor-pointer ${
-              isIndustrial ? 'px-2 py-0.5 rounded' : 'px-2.5 py-1 rounded-lg'
-            } ${isActive ? activeClass : inactiveClass}`}
+            className={`inline-flex items-center gap-1.5 border text-xs font-semibold transition-colors cursor-pointer px-2 py-0.5 rounded ${
+              isActive ? activeClass : inactiveClass
+            }`}
           >
             {item.icon}
             <span>{item.label}</span>
             <span
-              className={`ml-0.5 px-1.5 py-0.2 rounded text-[11px] tabular-nums font-bold ${
-                isIndustrial ? '' : 'font-mono'
-              } ${countClass}`}
+              className={`ml-0.5 px-1.5 py-0.2 rounded text-[11px] tabular-nums font-bold ${countClass}`}
             >
               {item.count}
             </span>

@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
-from types import SimpleNamespace
+from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, or_, select
+from fastapi import Depends, HTTPException, Query, Request, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app.api.deps import (
     get_client_ip,
@@ -16,44 +14,28 @@ from app.api.deps import (
     get_db_session,
     require_dept_access,
 )
-from app.models.enums import ControlResultEnum, DepartmentEnum, RecordStatusEnum, SystemRoleEnum
+from app.models.enums import RecordStatusEnum, SystemRoleEnum
 from app.models.joint import WeldJoint
-from app.models.line import ProjectLine
-from app.models.lrv import LrvItem
 from app.models.user import User
-from app.models.welding_tech import TechCard, Welder, WeldingMaterial
 from app.schemas.auth import RecordStatusChangeRequest
 from app.schemas.domain import (
-    JointValidationResultOut,
-    PaginatedResponse,
-    ValidationIssueOut,
     WeldJointBulkUpdateRequest,
-    WeldJointCreate,
     WeldJointOut,
     WeldJointUpdate,
-    WeldJointValidateRequest,
 )
 from app.services.audit_service import extract_changed_fields, record_audit_log
 from app.services.crud_helpers import (
-    apply_patch_fields,
     enforce_optimistic_lock,
-    issue_to_dict,
     orm_snapshot,
-    raise_domain_validation_error,
-    raise_duplicate_error,
 )
 from app.services.domain_validation import (
     JointValidationSummary,
-    build_unique_line_id,
-    validate_weld_joint_comprehensive,
 )
 from app.services.event_bus import event_bus, publish_domain_event
 from app.services.lab_conclusions import sync_lab_conclusions_to_joint_patch
-from app.services.pipe_calc import calculate_equivalent_dia_inch, mm_to_inch_diameter
 from app.services.rbac import (
     assert_can_mutate_record,
     assert_can_transition_record_status,
-    find_forbidden_joint_fields,
 )
 from app.services.test_circuit_service import (
     CIRCUIT_ALLOWED_DEPTS,

@@ -1,20 +1,11 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Any
 
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from app.services.readiness_service import calculate_line_ndt_progress
 from .common import (
-    _ALIGN_BODY,
-    _ALIGN_HEADER,
-    _ALIGN_LEFT,
-    _CELL_BORDER,
-    _FONT_BODY,
-    _FONT_HEADER,
-    _HEADER_FILL,
     _configure_print_sheet,
     _ev,
     _style_header_range,

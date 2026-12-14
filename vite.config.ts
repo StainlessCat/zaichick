@@ -36,11 +36,29 @@ export default defineConfig(() => {
             if (id.includes('src/data/seedData')) {
               return 'seed-data';
             }
-            if (id.includes('WeldingJournalsView') || id.includes('src/utils/journals')) {
+            if (id.includes('src/data/rosgidrometStations') || id.includes('src/components/UserGuideBookletView') || id.includes('src/components/wiki/') || id.includes('src/data/wiki/')) {
+              return 'reference-guide-module';
+            }
+            if (id.includes('WeldingJournalsView') || id.includes('src/utils/journals') || id.includes('src/components/journals/')) {
               return 'journals-module';
             }
             if (id.includes('JointPassportModal') || id.includes('src/components/passport/')) {
               return 'passport-module';
+            }
+            if (id.includes('src/components/incomingControl/') || id.includes('src/utils/incomingControl')) {
+              return 'incoming-control-module';
+            }
+            if (id.includes('src/components/laboratory/') || id.includes('LaboratoryView') || id.includes('src/utils/laboratory/')) {
+              return 'laboratory-module';
+            }
+            if (id.includes('src/components/tech/') || id.includes('WeldingTechView') || id.includes('src/utils/naks') || id.includes('src/utils/welder') || id.includes('src/utils/admissionSheet')) {
+              return 'welding-tech-module';
+            }
+            if (id.includes('src/components/analytics/') || id.includes('ReadinessReportView') || id.includes('src/utils/readiness') || id.includes('src/utils/analyticsCharts')) {
+              return 'analytics-module';
+            }
+            if (id.includes('src/components/linelist/') || id.includes('src/components/lrv/') || id.includes('src/components/svok/') || id.includes('src/components/materials/') || id.includes('ProjectLineListView') || id.includes('LrvCatalogView')) {
+              return 'linelist-lrv-module';
             }
           },
         },

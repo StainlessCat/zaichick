@@ -104,6 +104,7 @@ export function useIncomingControlState(
   const [headerDefaults, setHeaderDefaults] = useState<IncomingControlHeaderDefaults>(
     EMPTY_IC_HEADER_DEFAULTS
   );
+  const [resolvedFacilityId, setResolvedFacilityId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -240,6 +241,7 @@ export function useIncomingControlState(
   const reloadAll = useCallback(async () => {
     if (!canAccess) return;
     if (!isServerConnected) {
+      setResolvedFacilityId(activeFacilityId);
       setActs(readJsonStorage<IncomingControlAct[]>(LS_ACTS_KEY, []));
       setDocuments(readJsonStorage<IncomingControlDocumentMeta[]>(LS_DOCS_KEY, []));
       setResponsiblePersons(readJsonStorage<ResponsiblePerson[]>(LS_RESPONSIBLE_KEY, []));
@@ -260,6 +262,7 @@ export function useIncomingControlState(
       const validFacilityId = activeFacilityId
         ? await resolveServerFacilityUuid(activeFacilityId)
         : null;
+      setResolvedFacilityId(validFacilityId);
 
       const [actsList, docsList, personsList, defaultsRes] = await Promise.all([
         incomingControlApi.listActs(validFacilityId ? { facilityId: validFacilityId } : undefined),
@@ -645,6 +648,7 @@ export function useIncomingControlState(
     documents,
     responsiblePersons,
     headerDefaults,
+    resolvedFacilityId,
     loading,
     error,
     isServerConnected,

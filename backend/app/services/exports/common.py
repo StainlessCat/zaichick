@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from io import BytesIO
 from typing import Any
 
@@ -10,15 +9,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from app.services.journal_formatter import (
-    GOST_32569_HEADERS,
     STO_GAZPROM_COLUMNS,
-    format_gost_32569_row,
-    format_sto_gazprom_row,
-)
-from app.services.readiness_service import (
-    calculate_line_ndt_progress,
-    calculate_readiness_report,
-    calculate_welder_ndt_quotas,
 )
 
 _THIN_SIDE = Side(style="thin", color="475569")

@@ -267,7 +267,6 @@ def _seed_facility_world() -> dict[str, Any]:
         id=uuid.uuid4(),
         full_name="Иванов Иван Иванович",
         stamp="А123",
-        organization="АО СМТ",
         admission_sheets=[
             {"object_name": "КС-9 Старая", "objectName": "КС-9 Старая", "number": "ДЛ-1"}
         ],

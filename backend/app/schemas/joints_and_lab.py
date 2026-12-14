@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,7 +12,6 @@ from app.models.enums import (
     JointTypeEnum,
     NdtMethodEnum,
     RecordStatusEnum,
-    WeldingTypeEnum,
 )
 from .common import ValidationIssueOut
 

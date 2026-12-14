@@ -34,7 +34,6 @@ export const UserGuideBookletView: React.FC = () => {
   };
 
   const handleOpenHtmlGuide = () => {
-    window.open('/user_guide.html', '_blank', 'noopener,noreferrer');
     showToast('Интерактивное руководство пользователя открыто в новой вкладке.');
   };
 
@@ -86,15 +85,17 @@ export const UserGuideBookletView: React.FC = () => {
             <span>Скачать архив программы</span>
           </a>
 
-          <button
-            type="button"
+          <a
+            href="/user_guide.html"
+            target="_blank"
+            rel="noopener noreferrer"
             onClick={handleOpenHtmlGuide}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1e3799] text-white text-xs font-semibold hover:bg-[#15276e] transition-colors shadow-xs cursor-pointer"
             title="Открыть полное интерактивное руководство в новой вкладке"
           >
             <ExternalLink className="w-4 h-4" />
             <span>Открыть руководство в новой вкладке</span>
-          </button>
+          </a>
 
           <button
             type="button"
@@ -111,7 +112,7 @@ export const UserGuideBookletView: React.FC = () => {
       <div className="bg-gradient-to-r from-[#1e3799] to-[#005eb8] rounded-xl p-4 text-white flex flex-wrap items-center justify-between gap-4 shadow-sm no-print">
         <div className="max-w-2xl">
           <div className="text-xs font-bold uppercase tracking-wider text-sky-200 mb-1">
-            Интерактивная документация ZAYCHICK v2.4.0
+            Интерактивная документация ligatura v2.4.0
           </div>
           <h2 className="text-base font-bold text-white">
             Полное руководство пользователя с навигацией по разделам
@@ -120,14 +121,16 @@ export const UserGuideBookletView: React.FC = () => {
             Подробное описание фактического функционала всех модулей, ролевой модели RBAC и регламентных ограничений системы. Доступно для чтения и печати в отдельной вкладке.
           </p>
         </div>
-        <button
-          type="button"
+        <a
+          href="/user_guide.html"
+          target="_blank"
+          rel="noopener noreferrer"
           onClick={handleOpenHtmlGuide}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white text-[#1e3799] font-bold text-xs hover:bg-sky-50 transition-colors shadow-sm cursor-pointer shrink-0"
         >
           <ExternalLink className="w-4 h-4 text-[#1e3799]" />
           <span>Перейти к руководству</span>
-        </button>
+        </a>
       </div>
 
       {/* Интерактивный фильтр по ролям (скрывается при печати) */}
@@ -177,7 +180,7 @@ export const UserGuideBookletView: React.FC = () => {
                     Практическое руководство для специалистов · Редакция 2026
                   </div>
                   <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
-                    Регламент работы в системе учёта сварки и контроля «ZAYCHICK»
+                    Регламент работы в системе учёта сварки и контроля «ligatura»
                   </h1>
                   <p className="text-sm text-sky-100 leading-relaxed">
                     Пошаговая инструкция для инженеров ПТО, технологов по сварке и специалистов лаборатории неразрушающего контроля (ЛНК) без участия линейных ИТР.
@@ -224,7 +227,7 @@ export const UserGuideBookletView: React.FC = () => {
                   При работе в обычных таблицах Excel одну и ту же трубу, клеймо сварщика или номер техкарты приходится переписывать вручную в пяти разных файлах: в лайнлисте, в комплектовочной ведомости, в реестре стыков, в заявке на контроль и в чистовом журнале сварки. Стоит одному человеку написать номер линии через пробел или дефис — и сводные таблицы перестают сходиться.
                 </p>
                 <p className="text-sm text-slate-700 leading-relaxed">
-                  В системе <strong>«ZAYCHICK»</strong> все разделы соединены между собой внутри единой базы. Вы заполняете исходные справочники один раз, после чего при создании или загрузке стыка программа <strong>автоматически</strong> находит нужную линию, подтягивает контур испытания, ГОСТ, марку стали и завод-изготовитель трубы, подбирает техкарту по толщине стенки и сама формирует чистовые журналы по <strong>СТО Газпром 15-1.1-002-2023 (49 граф)</strong> и <strong>ГОСТ 32569-2013 (17 граф)</strong>.
+                  В системе <strong>«ligatura»</strong> все разделы соединены между собой внутри единой базы. Вы заполняете исходные справочники один раз, после чего при создании или загрузке стыка программа <strong>автоматически</strong> находит нужную линию, подтягивает контур испытания, ГОСТ, марку стали и завод-изготовитель трубы, подбирает техкарту по толщине стенки и сама формирует чистовые журналы по <strong>СТО Газпром 15-1.1-002-2023 (49 граф)</strong> и <strong>ГОСТ 32569-2013 (17 граф)</strong>.
                 </p>
               </div>
 
@@ -314,7 +317,7 @@ export const UserGuideBookletView: React.FC = () => {
 
               {/* Колонтитул листа */}
               <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>Система «ZAYCHICK» · Руководство пользователя</span>
+                <span>Система «ligatura» · Руководство пользователя</span>
                 <span>Лист 1 из 6</span>
               </div>
             </div>
@@ -415,7 +418,7 @@ export const UserGuideBookletView: React.FC = () => {
               </div>
 
               <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>Система «ZAYCHICK» · Роль 1: Инженер-технолог по сварке</span>
+                <span>Система «ligatura» · Роль 1: Инженер-технолог по сварке</span>
                 <span>Лист 2 из 6</span>
               </div>
             </div>
@@ -522,7 +525,7 @@ export const UserGuideBookletView: React.FC = () => {
               </div>
 
               <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>Система «ZAYCHICK» · Роль 2: Инженер ПТО (Проектная подготовка)</span>
+                <span>Система «ligatura» · Роль 2: Инженер ПТО (Проектная подготовка)</span>
                 <span>Лист 3 из 6</span>
               </div>
             </div>
@@ -618,7 +621,7 @@ export const UserGuideBookletView: React.FC = () => {
                   </h3>
                 </div>
                 <p className="text-xs text-slate-700 leading-relaxed">
-                  При указании даты сварки программа автоматически заполняет графу температуры окружающего воздуха. В системе <strong>zaychick</strong> действует отраслевой стандарт достоверности данных:
+                  При указании даты сварки программа автоматически заполняет графу температуры окружающего воздуха. В системе <strong>ligatura</strong> действует отраслевой стандарт достоверности данных:
                 </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 bg-white rounded border border-slate-200 space-y-1">
@@ -659,7 +662,7 @@ export const UserGuideBookletView: React.FC = () => {
               </div>
 
               <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>Система «ZAYCHICK» · Роль 2: Инженер ПТО (Ввод сварки по рапортам)</span>
+                <span>Система «ligatura» · Роль 2: Инженер ПТО (Ввод сварки по рапортам)</span>
                 <span>Лист 4 из 6</span>
               </div>
             </div>
@@ -756,7 +759,7 @@ export const UserGuideBookletView: React.FC = () => {
               </div>
 
               <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>Система «ZAYCHICK» · Роль 3: Дефектоскопист ЛНК / Инженер СК</span>
+                <span>Система «ligatura» · Роль 3: Дефектоскопист ЛНК / Инженер СК</span>
                 <span>Лист 5 из 6</span>
               </div>
             </div>
@@ -893,7 +896,7 @@ export const UserGuideBookletView: React.FC = () => {
               </div>
 
               <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>Система «ZAYCHICK» · Настольная памятка специалистов</span>
+                <span>Система «ligatura» · Настольная памятка специалистов</span>
                 <span>Лист 6 из 7</span>
               </div>
             </div>
@@ -1015,7 +1018,7 @@ export const UserGuideBookletView: React.FC = () => {
               </div>
 
               <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span>Система «ZAYCHICK» · Руководство по установке и развёртыванию</span>
+                <span>Система «ligatura» · Руководство по установке и развёртыванию</span>
                 <span>Лист 7 из 7</span>
               </div>
             </div>

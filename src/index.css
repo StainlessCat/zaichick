@@ -211,122 +211,122 @@ html[data-theme-preset]:not([data-theme-preset="navy"]) .bg-\[\#e8f1fc\] {
 }
 
 /* Строгая геометрия карточек, панелей фильтров, модальных окон и полей ввода */
-html[data-ui-style='industrial'] main .rounded-xl,
-html[data-ui-style='industrial'] main .rounded-2xl,
-html[data-ui-style='industrial'] [role='dialog'] .rounded-xl,
-html[data-ui-style='industrial'] [role='dialog'] .rounded-2xl,
-html[data-ui-style='industrial'] [role='alertdialog'] .rounded-xl,
-html[data-ui-style='industrial'] [role='alertdialog'] .rounded-2xl {
+main .rounded-xl,
+main .rounded-2xl,
+[role='dialog'] .rounded-xl,
+[role='dialog'] .rounded-2xl,
+[role='alertdialog'] .rounded-xl,
+[role='alertdialog'] .rounded-2xl {
   border-radius: 6px !important;
 }
 
-html[data-ui-style='industrial'] main .border-slate-200,
-html[data-ui-style='industrial'] main .border-slate-100,
-html[data-ui-style='industrial'] [role='dialog'] .border-slate-200,
-html[data-ui-style='industrial'] [role='dialog'] .border-slate-100,
-html[data-ui-style='industrial'] [role='alertdialog'] .border-slate-200,
-html[data-ui-style='industrial'] [role='alertdialog'] .border-slate-100 {
+main .border-slate-200,
+main .border-slate-100,
+[role='dialog'] .border-slate-200,
+[role='dialog'] .border-slate-100,
+[role='alertdialog'] .border-slate-200,
+[role='alertdialog'] .border-slate-100 {
   border-color: #cbd5e1 !important;
 }
 
-html[data-ui-style='industrial'] main input:not([type='checkbox']):not([type='radio']),
-html[data-ui-style='industrial'] main select,
-html[data-ui-style='industrial'] main textarea,
-html[data-ui-style='industrial'] [role='dialog'] input:not([type='checkbox']):not([type='radio']),
-html[data-ui-style='industrial'] [role='dialog'] select,
-html[data-ui-style='industrial'] [role='dialog'] textarea,
-html[data-ui-style='industrial'] [role='alertdialog'] input:not([type='checkbox']):not([type='radio']),
-html[data-ui-style='industrial'] [role='alertdialog'] select,
-html[data-ui-style='industrial'] [role='alertdialog'] textarea {
+main input:not([type='checkbox']):not([type='radio']),
+main select,
+main textarea,
+[role='dialog'] input:not([type='checkbox']):not([type='radio']),
+[role='dialog'] select,
+[role='dialog'] textarea,
+[role='alertdialog'] input:not([type='checkbox']):not([type='radio']),
+[role='alertdialog'] select,
+[role='alertdialog'] textarea {
   border-radius: 4px !important;
   font-variant-numeric: tabular-nums;
 }
 
-html[data-ui-style='industrial'] table {
+table {
   font-variant-numeric: tabular-nums;
 }
 
-html[data-ui-style='industrial'] table:not(.border-separate) {
+table:not(.border-separate) {
   border-collapse: collapse;
 }
 
-html[data-ui-style='industrial'] table thead:not([class*="bg-[#1e3799]"]) tr:not([class*="bg-[#1e3799]"]) th:not([class*="bg-[#1e3799]"]) {
+table thead:not([class*="bg-[#1e3799]"]) tr:not([class*="bg-[#1e3799]"]) th:not([class*="bg-[#1e3799]"]) {
   background-color: #eef2f6 !important;
   color: #0f172a !important;
 }
 
-html[data-ui-style='industrial'] table thead th {
+table thead th {
   border-color: #cbd5e1 !important;
   font-size: 11px !important;
   font-weight: 700 !important;
   letter-spacing: 0.03em;
 }
 
-html[data-ui-style='industrial'] main table tbody tr:nth-child(even),
-html[data-ui-style='industrial'] [role='dialog'] table tbody tr:nth-child(even) {
+main table tbody tr:nth-child(even),
+[role='dialog'] table tbody tr:nth-child(even) {
   background-color: #f8fafc;
 }
 
-html[data-ui-style='industrial'] main table tbody tr:hover,
-html[data-ui-style='industrial'] [role='dialog'] table tbody tr:hover {
+main table tbody tr:hover,
+[role='dialog'] table tbody tr:hover {
   background-color: #eef2ff !important;
 }
 
-html[data-ui-style='industrial'] main table tbody tr[data-incomplete='true'],
-html[data-ui-style='industrial'] main table tbody tr[data-incomplete='true']:nth-child(even),
-html[data-ui-style='industrial'] [role='dialog'] table tbody tr[data-incomplete='true'],
-html[data-ui-style='industrial'] [role='dialog'] table tbody tr[data-incomplete='true']:nth-child(even) {
+main table tbody tr[data-incomplete='true'],
+main table tbody tr[data-incomplete='true']:nth-child(even),
+[role='dialog'] table tbody tr[data-incomplete='true'],
+[role='dialog'] table tbody tr[data-incomplete='true']:nth-child(even) {
   background-color: #fffbeb !important;
 }
 
-html[data-ui-style='industrial'] main table tbody tr[data-incomplete='true']:hover,
-html[data-ui-style='industrial'] [role='dialog'] table tbody tr[data-incomplete='true']:hover {
+main table tbody tr[data-incomplete='true']:hover,
+[role='dialog'] table tbody tr[data-incomplete='true']:hover {
   background-color: #fef3c7 !important;
 }
 
-html[data-ui-style='industrial'] main table tbody tr[data-incomplete='true'] td:first-child,
-html[data-ui-style='industrial'] [role='dialog'] table tbody tr[data-incomplete='true'] td:first-child {
+main table tbody tr[data-incomplete='true'] td:first-child,
+[role='dialog'] table tbody tr[data-incomplete='true'] td:first-child {
   box-shadow: inset 3px 0 0 #d97706;
 }
 
-html.dark[data-ui-style='industrial'] main table tbody tr[data-incomplete='true'],
-html.dark[data-ui-style='industrial'] main table tbody tr[data-incomplete='true']:nth-child(even) {
+html.dark main table tbody tr[data-incomplete='true'],
+html.dark main table tbody tr[data-incomplete='true']:nth-child(even) {
   background-color: rgba(120, 53, 15, 0.35) !important;
 }
 
-html.dark[data-ui-style='industrial'] main table tbody tr[data-incomplete='true']:hover {
+html.dark main table tbody tr[data-incomplete='true']:hover {
   background-color: rgba(146, 64, 14, 0.45) !important;
 }
 
-html[data-ui-style='industrial'] main table tbody td,
-html[data-ui-style='industrial'] [role='dialog'] table tbody td {
+main table tbody td,
+[role='dialog'] table tbody td {
   font-size: 12px !important;
   line-height: 1.35 !important;
   border-color: #cbd5e1 !important;
 }
 
-html[data-ui-style='industrial'] table tbody td .text-\[10px\],
-html[data-ui-style='industrial'] table tbody td .text-\[11px\] {
+table tbody td .text-\[10px\],
+table tbody td .text-\[11px\] {
   font-size: 11.5px !important;
 }
 
-html[data-ui-style='industrial'] .animate-ping,
-html[data-ui-style='industrial'] .animate-pulse {
+.animate-ping,
+.animate-pulse {
   animation: none !important;
 }
 
-html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-emerald-50,
-html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-emerald-100,
-html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-sky-50,
-html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-sky-100,
-html[data-ui-style='industrial'] main span[class*='rounded'].bg-emerald-50,
-html[data-ui-style='industrial'] main span[class*='rounded'].bg-emerald-100,
-html[data-ui-style='industrial'] main span[class*='rounded'].bg-sky-50,
-html[data-ui-style='industrial'] main span[class*='rounded'].bg-sky-100,
-html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-emerald-50,
-html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-emerald-100,
-html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-sky-50,
-html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-sky-100 {
+table tbody td span[class*='rounded'].bg-emerald-50,
+table tbody td span[class*='rounded'].bg-emerald-100,
+table tbody td span[class*='rounded'].bg-sky-50,
+table tbody td span[class*='rounded'].bg-sky-100,
+main span[class*='rounded'].bg-emerald-50,
+main span[class*='rounded'].bg-emerald-100,
+main span[class*='rounded'].bg-sky-50,
+main span[class*='rounded'].bg-sky-100,
+[role='dialog'] span[class*='rounded'].bg-emerald-50,
+[role='dialog'] span[class*='rounded'].bg-emerald-100,
+[role='dialog'] span[class*='rounded'].bg-sky-50,
+[role='dialog'] span[class*='rounded'].bg-sky-100 {
   background-color: #f8fafc !important;
   color: #0f172a !important;
   border-color: #cbd5e1 !important;
@@ -334,38 +334,38 @@ html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-sky-1
   font-weight: 600 !important;
 }
 
-html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-amber-50,
-html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-amber-100,
-html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-red-50,
-html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-red-100,
-html[data-ui-style='industrial'] table tbody td span[class*='rounded'].bg-rose-100,
-html[data-ui-style='industrial'] main span[class*='rounded'].bg-amber-50,
-html[data-ui-style='industrial'] main span[class*='rounded'].bg-amber-100,
-html[data-ui-style='industrial'] main span[class*='rounded'].bg-red-50,
-html[data-ui-style='industrial'] main span[class*='rounded'].bg-red-100,
-html[data-ui-style='industrial'] main span[class*='rounded'].bg-rose-100,
-html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-amber-50,
-html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-amber-100,
-html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-red-50,
-html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-red-100,
-html[data-ui-style='industrial'] [role='dialog'] span[class*='rounded'].bg-rose-100 {
+table tbody td span[class*='rounded'].bg-amber-50,
+table tbody td span[class*='rounded'].bg-amber-100,
+table tbody td span[class*='rounded'].bg-red-50,
+table tbody td span[class*='rounded'].bg-red-100,
+table tbody td span[class*='rounded'].bg-rose-100,
+main span[class*='rounded'].bg-amber-50,
+main span[class*='rounded'].bg-amber-100,
+main span[class*='rounded'].bg-red-50,
+main span[class*='rounded'].bg-red-100,
+main span[class*='rounded'].bg-rose-100,
+[role='dialog'] span[class*='rounded'].bg-amber-50,
+[role='dialog'] span[class*='rounded'].bg-amber-100,
+[role='dialog'] span[class*='rounded'].bg-red-50,
+[role='dialog'] span[class*='rounded'].bg-red-100,
+[role='dialog'] span[class*='rounded'].bg-rose-100 {
   border-radius: 4px !important;
 }
 
 /* Единый стандарт правого Drawer для карточек и редакторов сущностей в промышленном режиме */
-html[data-ui-style='industrial'] .zaychick-drawer-wrap {
+.zaychick-drawer-wrap {
   justify-content: flex-end !important;
   align-items: stretch !important;
   padding: 0 !important;
   backdrop-filter: none !important;
 }
 
-html[data-ui-style='industrial'] .zaychick-drawer-backdrop {
+.zaychick-drawer-backdrop {
   background-color: rgba(15, 23, 42, 0.35) !important;
   backdrop-filter: none !important;
 }
 
-html[data-ui-style='industrial'] .zaychick-drawer-panel {
+.zaychick-drawer-panel {
   height: 100% !important;
   max-height: 100vh !important;
   border-radius: 0 !important;

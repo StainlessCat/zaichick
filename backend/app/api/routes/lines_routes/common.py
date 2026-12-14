@@ -1,57 +1,27 @@
 from __future__ import annotations
 
-import dataclasses
-import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, or_, select
+from fastapi import APIRouter
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import load_only, selectinload
+from sqlalchemy.orm import load_only
 
-from app.api.deps import (
-    get_client_ip,
-    get_current_user,
-    get_db_session,
-    require_dept_access,
-)
-from app.models.enums import DepartmentEnum, RecordStatusEnum, SystemRoleEnum
+from app.models.enums import DepartmentEnum
 from app.models.executive_doc import ExecutiveDoc
 from app.models.joint import WeldJoint
 from app.models.line import ProjectLine
 from app.models.user import User
-from app.schemas.auth import RecordStatusChangeRequest
 from app.schemas.domain import (
     LineCompletionStatusOut,
-    LineNdtProgressOut,
-    PaginatedResponse,
-    ProjectLineBatchDeleteRequest,
-    ProjectLineBatchDeleteResponse,
-    ProjectLineBatchImportRequest,
-    ProjectLineBatchImportResponse,
-    ProjectLineBatchUpdateRequest,
-    ProjectLineBatchUpdateResponse,
-    ProjectLineCreate,
     ProjectLineOut,
-    ProjectLineUpdate,
 )
 from app.schemas.executive_doc import ExecutiveDocOut
-from app.services.audit_service import extract_changed_fields, record_audit_log
 from app.services.crud_helpers import (
-    apply_patch_fields,
-    enforce_optimistic_lock,
     orm_snapshot,
-    raise_duplicate_error,
-    raise_referential_integrity_error,
 )
-from app.services.domain_validation import build_unique_line_id
 from app.services.event_bus import event_bus
-from app.services.rbac import (
-    assert_can_mutate_record,
-    assert_can_transition_record_status,
-)
 from app.services.readiness_service import (
-    calculate_line_ndt_progress,
     compute_line_list_item_status,
 )
 

@@ -4,7 +4,7 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.enums import (
     ExecutiveDocStatusEnum,
@@ -13,7 +13,6 @@ from app.models.enums import (
     LrvUnitEnum,
     RecordStatusEnum,
 )
-from .common import FacilityOut
 
 
 class LineCompletionStatusOut(BaseModel):
@@ -336,6 +335,11 @@ class LrvItemOut(BaseModel):
     record_status: RecordStatusEnum = RecordStatusEnum.DRAFT
     created_by_id: uuid.UUID | None = None
     affected_joints: list[str] = Field(default_factory=list)
+
+    @field_validator("batches", mode="before")
+    @classmethod
+    def _coerce_none_batches(cls, value: Any) -> list[dict[str, Any]]:
+        return value if isinstance(value, list) else []
     affected_joints_count: int = 0
     version: int
     created_at: datetime | None = None

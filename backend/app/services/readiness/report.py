@@ -10,13 +10,11 @@ from .common import (
     _has_text,
     _is_conducted,
     _s,
-    calculate_line_ndt_progress,
     is_joint_currently_in_repair,
     is_joint_defective,
     is_joint_fully_accepted,
     is_joint_welded,
 )
-from .quotas_and_lines import _joint_edi_value
 
 @dataclass(frozen=True, slots=True)
 class ReadinessRow:

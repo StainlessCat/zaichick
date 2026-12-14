@@ -3,7 +3,6 @@ export type UiFontSmoothing = 'subpixel' | 'antialiased';
 export type UiFontScale = 'compact' | 'normal' | 'large';
 export type UiThemePreset = 'navy' | 'graphite' | 'petrol' | 'emerald';
 export type UiSurfaceTone = 'cool' | 'neutral' | 'warm';
-export type UiStyleMode = 'classic' | 'industrial';
 
 export interface UiPreferences {
   fontFamily: UiFontFamily;
@@ -12,7 +11,6 @@ export interface UiPreferences {
   themePreset: UiThemePreset;
   surfaceTone: UiSurfaceTone;
   showKpiCards: boolean;
-  uiStyle: UiStyleMode;
 }
 
 export const UI_PREFERENCES_STORAGE_KEY = 'zaychick_ui_preferences_v1';
@@ -24,25 +22,7 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   themePreset: 'navy',
   surfaceTone: 'cool',
   showKpiCards: true,
-  uiStyle: 'classic',
 };
-
-export const UI_STYLE_OPTIONS: {
-  id: UiStyleMode;
-  label: string;
-  description: string;
-}[] = [
-  {
-    id: 'classic',
-    label: 'Классический прототип',
-    description: 'Исходное оформление с цветными плашками и стандартной плотностью',
-  },
-  {
-    id: 'industrial',
-    label: 'Промышленный',
-    description: 'Строгая табличная сетка 12 px, цвет только на браке и отклонениях, без техметок',
-  },
-];
 
 export interface UiFontOption {
   id: UiFontFamily;
@@ -169,7 +149,6 @@ const VALID_SMOOTHING = new Set<UiFontSmoothing>(['subpixel', 'antialiased']);
 const VALID_SCALES = new Set<UiFontScale>(['compact', 'normal', 'large']);
 const VALID_THEMES = new Set<UiThemePreset>(['navy', 'graphite', 'petrol', 'emerald']);
 const VALID_SURFACES = new Set<UiSurfaceTone>(['cool', 'neutral', 'warm']);
-const VALID_STYLES = new Set<UiStyleMode>(['classic', 'industrial']);
 
 export function loadUiPreferences(): UiPreferences {
   if (typeof window === 'undefined') return { ...DEFAULT_UI_PREFERENCES };
@@ -202,10 +181,6 @@ export function loadUiPreferences(): UiPreferences {
         typeof parsed.showKpiCards === 'boolean'
           ? parsed.showKpiCards
           : DEFAULT_UI_PREFERENCES.showKpiCards,
-      uiStyle:
-        parsed.uiStyle && VALID_STYLES.has(parsed.uiStyle)
-          ? parsed.uiStyle
-          : DEFAULT_UI_PREFERENCES.uiStyle,
     };
   } catch {
     return { ...DEFAULT_UI_PREFERENCES };
@@ -248,7 +223,6 @@ export function applyUiPreferences(prefs: UiPreferences): void {
   root.dataset.themePreset = prefs.themePreset;
   root.dataset.fontFamily = prefs.fontFamily;
   root.dataset.showKpi = prefs.showKpiCards ? 'true' : 'false';
-  root.dataset.uiStyle = prefs.uiStyle;
 
   if (typeof window !== 'undefined') {
     try {

@@ -13,7 +13,7 @@ from app.api.deps import (
     get_db_session,
     require_dept_access,
 )
-from app.models.enums import ControlResultEnum, DepartmentEnum, RecordStatusEnum, SystemRoleEnum
+from app.models.enums import DepartmentEnum, RecordStatusEnum, SystemRoleEnum
 from app.models.joint import WeldJoint
 from app.models.lab_request import NdtLabRequestModel
 from app.models.user import User

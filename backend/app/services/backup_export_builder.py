@@ -443,7 +443,7 @@ async def export_full_backup_payload(
 
     doc_link_count_by_doc: dict[uuid.UUID, int] = {}
     doc_ids_by_act: dict[uuid.UUID, list[uuid.UUID]] = {}
-    for link in sorted(ic_doc_links, key=lambda l: l.sort_order):
+    for link in sorted(ic_doc_links, key=lambda lnk: lnk.sort_order):
         doc_link_count_by_doc[link.document_id] = doc_link_count_by_doc.get(link.document_id, 0) + 1
         doc_ids_by_act.setdefault(link.act_id, []).append(link.document_id)
 

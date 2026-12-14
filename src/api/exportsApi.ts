@@ -8,6 +8,7 @@ import {
   apiDownloadBlob,
   apiRequest,
   apiUploadSpreadsheet,
+  apiUploadSpreadsheetWorkbook,
 } from './client';
 
 export const exportsApi = {
@@ -188,7 +189,6 @@ export const exportsApi = {
   },
 
   async parseSpreadsheetWorkbook(file: File) {
-    const { apiUploadSpreadsheetWorkbook } = await import('./client');
     return apiUploadSpreadsheetWorkbook(file);
   },
 

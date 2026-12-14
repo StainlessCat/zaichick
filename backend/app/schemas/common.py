@@ -4,7 +4,8 @@ import uuid
 from datetime import date, datetime
 from typing import Any, Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.alias_generators import to_camel
 
 T = TypeVar("T")
 
@@ -54,6 +55,8 @@ class OptimisticConflictOut(BaseModel):
 # Facilities & Weather
 # ---------------------------------------------------------------------------
 class FacilityOrganizationRequisites(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     full_name: str = Field(default="", max_length=512)
     short_name: str = Field(default="", max_length=255)
     inn: str = Field(default="", max_length=32)
@@ -80,6 +83,8 @@ class FacilityOrganizationRequisites(BaseModel):
 
 
 class FacilityOrganizationsMap(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     customer: FacilityOrganizationRequisites = Field(
         default_factory=FacilityOrganizationRequisites
     )
@@ -210,6 +215,25 @@ class FacilityOut(BaseModel):
     custom_weather_stations: list[CustomWeatherStationOut] = Field(default_factory=list)
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+    @field_validator(
+        "short_name",
+        "full_name",
+        "project_name",
+        "object_full_name",
+        "sub_object_name",
+        "region",
+        "address",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_none_str(cls, value: Any) -> str:
+        return "" if value is None else str(value)
+
+    @field_validator("organizations", mode="before")
+    @classmethod
+    def _coerce_none_organizations(cls, value: Any) -> dict[str, Any]:
+        return value if isinstance(value, dict) else {}
 
 
 # ---------------------------------------------------------------------------

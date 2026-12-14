@@ -19,7 +19,6 @@ import {
 import { ZaychickLogo } from '../ZaychickLogo';
 import { AppSettingsModal } from '../AppSettingsModal';
 import { useAuth, useAppContext, useSyncStatus } from '../../context';
-import { useUiStyle } from '../../hooks/useUiStyle';
 import { FacilitySwitcherMenu } from './FacilitySwitcherMenu';
 import { HeaderAccountMenu } from './HeaderAccountMenu';
 
@@ -56,80 +55,6 @@ export interface AppHeaderProps {
   onUndo?: () => void;
   onRedo?: () => void;
 }
-
-interface MainNavItem {
-  id: AppSection;
-  shortLabel: string;
-  title: string;
-}
-
-const MAIN_NAV_ITEMS: MainNavItem[] = [
-  {
-    id: 'readiness',
-    shortLabel: 'Аналитика',
-    title: 'Отчётность по готовности',
-  },
-  {
-    id: 'project_linelist',
-    shortLabel: 'Лайнлист',
-    title: 'Лайнлист технологических линий',
-  },
-  {
-    id: 'registry',
-    shortLabel: 'Реестр стыков',
-    title: 'Реестр сварных стыков и ввод данных',
-  },
-  {
-    id: 'laboratory',
-    shortLabel: 'Лаборатория НК',
-    title: 'Лаборатория неразрушающего контроля',
-  },
-  {
-    id: 'testing_circuits',
-    shortLabel: 'Испытания',
-    title: 'Испытательные контуры и готовность к испытаниям',
-  },
-  {
-    id: 'executive_docs',
-    shortLabel: 'Исп. документация',
-    title: 'Исполнительная документация',
-  },
-  {
-    id: 'svok',
-    shortLabel: 'СВОК',
-    title: 'СВОК — перечень шифров РД',
-  },
-  {
-    id: 'lrv_catalog',
-    shortLabel: 'База материалов',
-    title: 'База материалов и комплектующих',
-  },
-  {
-    id: 'incoming_control',
-    shortLabel: 'Входной контроль',
-    title: 'Входной контроль МТР',
-  },
-  {
-    id: 'welding_tech',
-    shortLabel: 'Технология',
-    title: 'Технология сварочного производства',
-  },
-  {
-    id: 'journals',
-    shortLabel: 'Журналы сварки',
-    title: 'Журналы сварочных работ',
-  },
-  {
-    id: 'audit_log',
-    shortLabel: 'Аудит',
-    title: 'Журнал аудита операций',
-  },
-  {
-    id: 'user_guide',
-    shortLabel: 'Справка',
-    title: 'Справка',
-  },
-];
 
 interface IndustrialNavGroup {
   id: string;
@@ -269,7 +194,6 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [openNavGroup, setOpenNavGroup] = useState<string | null>(null);
-  const uiStyle = useUiStyle();
 
   const facilityMenuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
@@ -286,12 +210,6 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
   const canViewAudit = isAuthenticated && perms.canViewAuditLogs;
   const canAccessIncomingControl = isAuthenticated && perms.canAccessIncomingControlSection;
   const canAccessSvok = isAuthenticated && perms.canAccessSvok;
-  const visibleNavItems = MAIN_NAV_ITEMS.filter((item) => {
-    if (item.id === 'audit_log') return canViewAudit;
-    if (item.id === 'incoming_control') return canAccessIncomingControl;
-    if (item.id === 'svok') return canAccessSvok;
-    return true;
-  });
   const visibleIndustrialGroups = INDUSTRIAL_NAV_GROUPS.map((group) => {
     if (!group.items) return group;
     return {
@@ -361,7 +279,7 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
           <div
             onClick={onLogoClick}
             className="flex items-center shrink-0 cursor-pointer select-none"
-            title="zaychick"
+            title="ligatura"
           >
             <ZaychickLogo variant="header" size={34} />
           </div>
@@ -394,19 +312,11 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
             <button
               type="button"
               onClick={onOpenServerDbModal}
-              title={
-                uiStyle === 'industrial'
-                  ? 'Серверная база данных подключена'
-                  : 'Серверная СУБД PostgreSQL онлайн'
-              }
-              className={`hidden md:inline-flex h-8 items-center gap-2 px-2.5 rounded-md bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs transition-colors cursor-pointer whitespace-nowrap ${
-                uiStyle === 'industrial' ? 'font-medium' : 'font-mono tabular-nums'
-              }`}
+              title="Серверная база данных подключена"
+              className="hidden md:inline-flex h-8 items-center gap-2 px-2.5 rounded-md bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
             >
               <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              <span>
-                {uiStyle === 'industrial' ? 'Сервер онлайн' : `PostgreSQL · rev #${dbRevision}`}
-              </span>
+              <span>Сервер онлайн</span>
             </button>
           ) : isDbSyncing ? (
             <div className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-white/10 border border-white/20 text-sky-100 text-xs font-mono whitespace-nowrap">
@@ -489,28 +399,26 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
             </button>
           </div>
 
-          {/* Справка (в промышленном режиме вынесена иконкой) */}
-          {uiStyle === 'industrial' && (
-            <button
-              type="button"
-              onClick={() => {
-                setIsFacilityMenuOpen(false);
-                setIsAccountMenuOpen(false);
-                setOpenNavGroup(null);
-                app.setActiveSection('user_guide');
-              }}
-              aria-label="Справка"
-              aria-current={activeSection === 'user_guide' ? 'page' : undefined}
-              title="Справка"
-              className={`h-8 w-8 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer shrink-0 ${
-                activeSection === 'user_guide'
-                  ? 'bg-white text-[#1e3799] border-white'
-                  : 'bg-white/10 hover:bg-white/15 border-white/20 text-white/90 hover:text-white'
-              }`}
-            >
-              <HelpCircle className="w-4 h-4" />
-            </button>
-          )}
+          {/* Справка */}
+          <button
+            type="button"
+            onClick={() => {
+              setIsFacilityMenuOpen(false);
+              setIsAccountMenuOpen(false);
+              setOpenNavGroup(null);
+              app.setActiveSection('user_guide');
+            }}
+            aria-label="Справка"
+            aria-current={activeSection === 'user_guide' ? 'page' : undefined}
+            title="Справка"
+            className={`h-8 w-8 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer shrink-0 ${
+              activeSection === 'user_guide'
+                ? 'bg-white text-[#1e3799] border-white'
+                : 'bg-white/10 hover:bg-white/15 border-white/20 text-white/90 hover:text-white'
+            }`}
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
 
           {/* Настройки программы */}
           <button
@@ -542,7 +450,6 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
             userSystemRole={userSystemRole}
             userDepartment={userDepartment}
             perms={perms}
-            uiStyle={uiStyle}
             canViewAudit={canViewAudit}
             activeSection={activeSection}
             dbRevision={dbRevision}
@@ -559,11 +466,10 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
       </div>
 
       {/* Нижняя строка: навигация по разделам */}
-      {uiStyle === 'industrial' ? (
-        <nav
-          ref={navMenuRef}
-          className="border-t border-white/10 bg-[#162a75] overflow-visible"
-          aria-label="Основная навигация по разделам программы"
+      <nav
+        ref={navMenuRef}
+        className="border-t border-white/10 bg-[#162a75] overflow-visible"
+        aria-label="Основная навигация по разделам программы"
         >
           <div className="max-w-[1920px] mx-auto px-3 sm:px-6 flex flex-wrap items-center justify-start lg:justify-center gap-2 sm:gap-4 lg:gap-8 xl:gap-12">
             {visibleIndustrialGroups.map((group) => {
@@ -668,34 +574,6 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
             })}
           </div>
         </nav>
-      ) : (
-        <nav
-          className="border-t border-white/10 bg-[#162a75] overflow-x-auto scroll-smooth"
-          aria-label="Основная навигация по разделам программы"
-        >
-          <div className="max-w-[1920px] mx-auto px-3 sm:px-4 flex items-center justify-start lg:justify-center gap-1 sm:gap-2">
-            {visibleNavItems.map((item) => {
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => app.setActiveSection(item.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className={`relative h-10 px-2.5 xl:px-3.5 inline-flex items-center whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.08em] transition-colors cursor-pointer ${
-                    isActive
-                      ? 'text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2.5px] after:bg-white'
-                      : 'text-sky-100/75 hover:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
-                  }`}
-                  title={item.title}
-                >
-                  {item.shortLabel}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      )}
 
       <AppSettingsModal
         isOpen={isSettingsModalOpen}
