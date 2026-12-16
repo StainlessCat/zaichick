@@ -246,7 +246,7 @@ export const ExecutiveDocsFilterBar: React.FC<ExecutiveDocsFilterBarProps> = ({
                 type="button"
                 onClick={() => onSearchQueryChange('')}
                 aria-label="Очистить поиск"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

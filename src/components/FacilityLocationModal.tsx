@@ -100,13 +100,13 @@ export const FacilityLocationModal: React.FC<FacilityLocationModalProps> = ({
       aria-label="Паспорт объекта строительства"
     >
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/50 zaychick-drawer-backdrop"
         onClick={handleRequestClose}
       />
 
-      <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 zaychick-drawer-panel">
+      <div className="relative bg-white rounded-2xl shadow-lg border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 zaychick-drawer-panel">
         {/* Шапка и вкладки */}
-        <div className="bg-gradient-to-r from-[#1e3799] to-[#2a4dbd] text-white shadow-sm shrink-0">
+        <div className="bg-[#1e3799] text-white border-b border-slate-300 shrink-0">
           <div className="px-5 py-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">

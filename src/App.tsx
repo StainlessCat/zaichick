@@ -6,7 +6,10 @@ import {
   NdtLabRequest,
   WeldJoint,
 } from './types/welding';
-import { getUserRolePermissions } from './utils/rbac';
+import { getUserRolePermissions, resolveUserDepartment } from './utils/rbac';
+import { CommandPaletteModal } from './components/layout/CommandPaletteModal';
+import { useGlobalHotkeys } from './hooks/useGlobalHotkeys';
+import type { CommandPaletteItem } from './utils/commandPaletteSearch';
 import { exportAllJointsToFile } from './utils/excelUtils';
 import { syncLabRequestStatusWithJoints } from './utils/laboratoryLogic';
 import {
@@ -191,6 +194,13 @@ export const App: React.FC = () => {
 
   const [confirmBulkDeleteJoints, setConfirmBulkDeleteJoints] = useState(false);
   const [pendingDraftExportFormat, setPendingDraftExportFormat] = useState<'xlsx' | 'csv' | null>(null);
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  const handleToggleCommandPalette = useCallback(() => {
+    setIsCommandPaletteOpen((prev) => !prev);
+  }, []);
+
+  useGlobalHotkeys({ onToggleCommandPalette: handleToggleCommandPalette });
 
   useEffect(() => {
     try {
@@ -601,6 +611,65 @@ export const App: React.FC = () => {
     [userAccounts]
   );
 
+  const commandPaletteContext = useMemo(() => {
+    const perms = getUserRolePermissions(currentUser);
+    return {
+      department: resolveUserDepartment(currentUser),
+      canAccessIncomingControl: isAuthenticated && perms.canAccessIncomingControlSection,
+      canViewAuditLogs: isAuthenticated && perms.canViewAuditLogs,
+      canCreateJoint: isAuthenticated && perms.canCreateOrDeleteJoints,
+      selectedObjectName,
+      joints,
+      projectLineList,
+      welders,
+      lrvCatalog,
+    };
+  }, [
+    currentUser,
+    isAuthenticated,
+    selectedObjectName,
+    joints,
+    projectLineList,
+    welders,
+    lrvCatalog,
+  ]);
+
+  const handleCommandPaletteSelect = useCallback(
+    (item: CommandPaletteItem) => {
+      switch (item.action.type) {
+        case 'section':
+          setActiveSection(item.action.section);
+          break;
+        case 'joint':
+          setActiveSection('registry');
+          filters.handleOpenEditPassport(item.action.joint);
+          break;
+        case 'line':
+          setActiveSection('project_linelist');
+          break;
+        case 'welder':
+          setActiveSection('welding_tech');
+          break;
+        case 'lrv':
+          setActiveSection('lrv_catalog');
+          break;
+        case 'create_joint':
+          setActiveSection('registry');
+          filters.handleOpenCreatePassport();
+          break;
+        case 'open_settings':
+          window.dispatchEvent(new CustomEvent('ligatura:open-settings'));
+          break;
+        case 'open_facility_location':
+          if (selectedObjectName && selectedObjectName !== 'ALL') {
+            openFacilityLocationModal(selectedObjectName, 'passport');
+          }
+          break;
+      }
+    },
+    [filters, openFacilityLocationModal, selectedObjectName, setActiveSection]
+  );
+
   return (
     <AuthProvider
       currentUser={currentUser}
@@ -695,6 +764,7 @@ export const App: React.FC = () => {
         }
         onDeleteObject={dirActions.handleDeleteObject}
         onCreateObject={dirActions.handleCreateStandaloneObject}
+        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
       />
 
       {!isAuthenticated && (
@@ -806,6 +876,13 @@ export const App: React.FC = () => {
         onChangeLineStatus={handleChangeLineStatus}
         dirActions={dirActions}
         testCircuitActions={testCircuitActions}
+      />
+
+      <CommandPaletteModal
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        context={commandPaletteContext}
+        onSelect={handleCommandPaletteSelect}
       />
 
       <AppModalsContainer

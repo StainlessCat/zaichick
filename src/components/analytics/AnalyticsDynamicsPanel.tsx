@@ -415,7 +415,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
                 </div>
 
                 {groupBars.length === 0 ? (
-                  <div className="h-[200px] rounded-lg border border-dashed border-slate-200 bg-slate-50/50 flex flex-col items-center justify-center text-slate-400 text-xs gap-1.5">
+                  <div className="h-[200px] rounded-lg border border-dashed border-slate-200 bg-slate-50/50 flex flex-col items-center justify-center text-slate-500 text-xs gap-1.5">
                     <BarChart3 className="w-6 h-6 text-slate-300" />
                     <span>Нет данных для выбранного разреза и фильтров</span>
                   </div>
@@ -444,7 +444,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
                               x={padLeft - 6}
                               y={y + 3}
                               textAnchor="end"
-                              className="fill-slate-400 text-[9px] font-medium"
+                              className="fill-slate-400 text-[11px] font-medium"
                             >
                               {metric === 'joints' ? Math.round(leftVal) : leftVal}
                             </text>
@@ -514,7 +514,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
                                 x={cx}
                                 y={svgHeight - 8}
                                 textAnchor="middle"
-                                className={`text-[9px] font-medium ${
+                                className={`text-[11px] font-medium ${
                                   isHovered ? 'fill-[#1e3799] font-bold' : 'fill-slate-500'
                                 }`}
                               >
@@ -627,7 +627,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
                 </div>
 
                 {visibleBuckets.length === 0 ? (
-                  <div className="h-[200px] rounded-lg border border-dashed border-slate-200 bg-slate-50/50 flex flex-col items-center justify-center text-slate-400 text-xs gap-1.5">
+                  <div className="h-[200px] rounded-lg border border-dashed border-slate-200 bg-slate-50/50 flex flex-col items-center justify-center text-slate-500 text-xs gap-1.5">
                     <BarChart3 className="w-6 h-6 text-slate-300" />
                     <span>Недостаточно данных с заполненной датой сварки и клеймом</span>
                   </div>
@@ -658,7 +658,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
                           x={padLeft - 6}
                           y={y + 3}
                           textAnchor="end"
-                          className="fill-slate-400 text-[9px] font-medium"
+                          className="fill-slate-400 text-[11px] font-medium"
                         >
                           {metric === 'joints' ? Math.round(leftVal) : leftVal}
                         </text>
@@ -667,7 +667,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
                             x={padLeft + plotW + 6}
                             y={y + 3}
                             textAnchor="start"
-                            className="fill-sky-600/80 text-[9px] font-medium"
+                            className="fill-sky-600/80 text-[11px] font-medium"
                           >
                             {metric === 'joints' ? Math.round(rightVal) : rightVal}
                           </text>
@@ -728,7 +728,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
                             x={cx}
                             y={svgHeight - 8}
                             textAnchor="middle"
-                            className="fill-slate-500 text-[9px] font-medium"
+                            className="fill-slate-500 text-[11px] font-medium"
                           >
                             {b.label}
                           </text>
@@ -861,7 +861,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
                   </span>
                 ) : (
                   funnel.ndtNotRequiredCount > 0 && (
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-[11px] text-slate-500">
                       Без НК по проекту: {funnel.ndtNotRequiredCount}
                     </span>
                   )
@@ -913,7 +913,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
 
             {/* Сводка «узких мест» */}
             <div className="pt-2 border-t border-slate-100">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-1.5">
                 Узкие места и незакрытые этапы
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1.5 text-[11px]">
@@ -932,7 +932,7 @@ export const AnalyticsDynamicsPanel: React.FC<AnalyticsDynamicsPanelProps> = ({
                   className={`px-2 py-1.5 rounded-lg border flex items-center justify-between text-left transition-colors ${
                     funnel.inRepairCount > 0
                       ? 'bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100 cursor-pointer'
-                      : 'bg-slate-50 border-slate-200 text-slate-400 cursor-default'
+                      : 'bg-slate-50 border-slate-200 text-slate-500 cursor-default'
                   }`}
                 >
                   <span className="inline-flex items-center gap-1">

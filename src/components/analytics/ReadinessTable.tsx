@@ -376,7 +376,7 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({
                         >
                           <div className="font-bold text-slate-900">{row.totalJoints}</div>
                           {row.supplementaryJoints > 0 && (
-                            <div className="text-[10px] text-slate-500">
+                            <div className="text-[11px] text-slate-500">
                               доп. {row.supplementaryJoints}
                             </div>
                           )}
@@ -439,7 +439,7 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({
                         >
                           <div>{row.ndtPassedCount}</div>
                           {row.ndtNotRequiredCount > 0 && (
-                            <div className="text-[10px] text-slate-500">
+                            <div className="text-[11px] text-slate-500">
                               без НК {row.ndtNotRequiredCount}
                             </div>
                           )}
@@ -474,7 +474,7 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({
                               {row.repairCount}
                             </button>
                           ) : (
-                            <span className="text-slate-400">0</span>
+                            <span className="text-slate-500">0</span>
                           )}
                         </td>
                       )}
@@ -572,7 +572,7 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({
                                   return (
                                     <div className="pt-0.5 space-y-1">
                                       <span
-                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold whitespace-nowrap ${
+                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap ${
                                           TEST_ALLOWANCE_BADGE_STYLES[
                                             row.testAllowanceStatus
                                           ]
@@ -595,7 +595,7 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({
                                       </span>
                                       {row.testAllowanceStatus !== 'allowed' &&
                                         blockers.hasAnyBlocker && (
-                                          <div className="flex flex-wrap gap-1 text-[10px] font-medium">
+                                          <div className="flex flex-wrap gap-1 text-[11px] font-medium">
                                             {blockers.unweldedCount > 0 && (
                                               <span className="px-1 py-0 rounded bg-slate-100 text-slate-600">
                                                 Не доварено: {blockers.unweldedCount}
@@ -638,7 +638,7 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({
                           onClick={() => onDrillDownRegistry(row.groupKey, false)}
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold transition-colors ${
                             row.totalJoints === 0
-                              ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                              ? 'bg-slate-100 text-slate-500 cursor-not-allowed'
                               : 'bg-[#e8f1fc] text-[#1e3799] hover:bg-[#1e3799] hover:text-white cursor-pointer'
                           }`}
                         >
@@ -694,7 +694,7 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({
                   <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-right">
                     <div>{summary.ndtOk}</div>
                     {summary.ndtNotReq > 0 && (
-                      <div className="text-[10px] font-normal text-slate-500">
+                      <div className="text-[11px] font-normal text-slate-500">
                         без НК {summary.ndtNotReq}
                       </div>
                     )}
@@ -728,7 +728,7 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({
                     </span>
                   </td>
                 )}
-                <td className="py-2.5 px-3 text-center text-slate-400">—</td>
+                <td className="py-2.5 px-3 text-center text-slate-500">—</td>
               </tr>
             </tfoot>
           )}

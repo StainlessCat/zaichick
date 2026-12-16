@@ -135,11 +135,11 @@ export const ColumnTemplatesModal: React.FC<ColumnTemplatesModalProps> = ({
       aria-label="Управление столбцами и шаблонами таблицы"
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/45"
         onClick={handleRequestClose}
       />
 
-      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[88vh] overflow-hidden">
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-lg border border-slate-200 flex flex-col max-h-[88vh] overflow-hidden">
         {/* Шапка цвета #1e3799 */}
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5">
@@ -207,7 +207,7 @@ export const ColumnTemplatesModal: React.FC<ColumnTemplatesModalProps> = ({
                             type="button"
                             onClick={() => onDeleteTemplate(tpl.id)}
                             aria-label={`Удалить шаблон ${tpl.name}`}
-                            className="p-1 text-slate-400 hover:text-red-600 rounded"
+                            className="p-1 text-slate-500 hover:text-red-600 rounded"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -345,11 +345,11 @@ export const ColumnTemplatesModal: React.FC<ColumnTemplatesModalProps> = ({
                   <div
                     key={col.key}
                     className={`flex items-center justify-between px-3 py-2 text-xs transition-colors ${
-                      isVisible ? 'bg-white' : 'bg-slate-50 text-slate-400'
+                      isVisible ? 'bg-white' : 'bg-slate-50 text-slate-500'
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="font-mono text-[11px] text-slate-400 w-6 text-right">
+                      <span className="font-mono text-[11px] text-slate-500 w-6 text-right">
                         #{globalIdx + 1}
                       </span>
                       <button
@@ -368,12 +368,12 @@ export const ColumnTemplatesModal: React.FC<ColumnTemplatesModalProps> = ({
                         <div>
                           <span
                             className={`font-semibold ${
-                              isVisible ? 'text-slate-800' : 'text-slate-400 line-through'
+                              isVisible ? 'text-slate-800' : 'text-slate-500 line-through'
                             }`}
                           >
                             {col.label}
                           </span>
-                          <span className="ml-2 text-[11px] text-slate-400">
+                          <span className="ml-2 text-[11px] text-slate-500">
                             · {col.groupLabel}
                           </span>
                         </div>

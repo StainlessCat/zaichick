@@ -87,7 +87,7 @@ export const WikiSidebar: React.FC<WikiSidebarProps> = ({
             <button
               type="button"
               onClick={() => onSearchChange('')}
-              className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+              className="absolute right-2.5 top-2.5 text-slate-500 hover:text-slate-600"
               title="Очистить поиск"
             >
               <X className="w-3.5 h-3.5" />
@@ -127,7 +127,7 @@ export const WikiSidebar: React.FC<WikiSidebarProps> = ({
 
           return (
             <div key={cat.id} className="pt-3 first:pt-0 space-y-1">
-              <div className="px-2 py-1 flex items-center gap-2 text-slate-400 font-semibold text-2xs uppercase tracking-wider">
+              <div className="px-2 py-1 flex items-center gap-2 text-slate-500 font-semibold text-2xs uppercase tracking-wider">
                 <IconComponent className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                 <span className="truncate">{cat.title}</span>
               </div>
@@ -148,7 +148,7 @@ export const WikiSidebar: React.FC<WikiSidebarProps> = ({
                     >
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs leading-snug">{art.title}</div>
-                        <div className="text-2xs text-slate-400 truncate mt-0.5 font-normal">
+                        <div className="text-2xs text-slate-500 truncate mt-0.5 font-normal">
                           {art.shortDescription}
                         </div>
                       </div>
@@ -168,7 +168,7 @@ export const WikiSidebar: React.FC<WikiSidebarProps> = ({
         })}
 
         {articles.length === 0 && (
-          <div className="p-6 text-center text-slate-400 space-y-2">
+          <div className="p-6 text-center text-slate-500 space-y-2">
             <Search className="w-6 h-6 mx-auto text-slate-300" />
             <p className="text-xs">По вашему запросу ничего не найдено</p>
             <button

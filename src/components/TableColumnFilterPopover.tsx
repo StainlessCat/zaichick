@@ -326,13 +326,13 @@ export function TableColumnFilterHeader<T>({
           width: POPOVER_WIDTH,
           maxHeight: popoverCoords.maxHeight,
         }}
-        className="flex flex-col bg-white border border-slate-300 rounded-lg shadow-2xl z-[120] text-slate-800 font-normal text-left overflow-hidden"
+        className="flex flex-col bg-white border border-slate-300 rounded-lg shadow-lg z-[120] text-slate-800 font-normal text-left overflow-hidden"
       >
         {/* Заголовок */}
         <div className="px-3 py-2 bg-[#1e3799] text-white flex items-center justify-between gap-2 shrink-0">
           <span className="text-xs font-semibold truncate">Фильтр: {label}</span>
           {hasActiveFilter && (
-            <span className="text-[10px] bg-white text-[#1e3799] font-bold px-1.5 py-0.5 rounded shrink-0">
+            <span className="text-[11px] bg-white text-[#1e3799] font-bold px-1.5 py-0.5 rounded shrink-0">
               Активен
             </span>
           )}
@@ -404,7 +404,7 @@ export function TableColumnFilterHeader<T>({
                   searchInputRef.current?.focus();
                 }}
                 aria-label="Очистить поиск"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -434,7 +434,7 @@ export function TableColumnFilterHeader<T>({
         {/* Прокручиваемый список значений */}
         <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 p-1">
           {filteredOptions.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-400">Совпадений не найдено</div>
+            <div className="py-6 text-center text-xs text-slate-500">Совпадений не найдено</div>
           ) : (
             filteredOptions.map(({ value, count }) => {
               const isChecked = activeSelection.has(value);
@@ -453,13 +453,13 @@ export function TableColumnFilterHeader<T>({
                     <span
                       title={value === '' ? 'Пустые ячейки' : value}
                       className={`truncate ${
-                        value === '' ? 'italic text-slate-400' : 'text-slate-700 font-medium'
+                        value === '' ? 'italic text-slate-500' : 'text-slate-700 font-medium'
                       }`}
                     >
                       {value === '' ? 'Пустые ячейки' : value}
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono tabular-nums text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
+                  <span className="text-[11px] font-mono tabular-nums text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">
                     {count}
                   </span>
                 </label>

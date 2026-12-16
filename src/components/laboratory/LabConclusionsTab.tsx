@@ -545,7 +545,7 @@ export const LabConclusionsTab: React.FC<LabConclusionsTabProps> = ({
                         </div>
                         {lineEval.warningMessage && (
                           <div
-                            className="mt-1 inline-flex items-center gap-1 text-[10px] text-amber-700 font-medium"
+                            className="mt-1 inline-flex items-center gap-1 text-[11px] text-amber-700 font-medium"
                             title={lineEval.warningMessage}
                           >
                             <AlertTriangle className="w-3 h-3 shrink-0" />

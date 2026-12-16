@@ -54,7 +54,7 @@ export const LabMarkingCell: React.FC<LabMarkingCellProps> = ({ joint, compact =
         onClick={handleCopy}
         title={copied ? 'Скопировано' : 'Копировать маркировку стыка'}
         aria-label="Копировать маркировку стыка"
-        className="p-0.5 rounded text-slate-400 hover:text-[#1e3799] hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+        className="p-0.5 rounded text-slate-500 hover:text-[#1e3799] hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
       >
         {copied ? (
           <Check className="w-3 h-3 text-emerald-600" />

@@ -49,17 +49,17 @@ export const AdmissionSheetPrintModal: React.FC<AdmissionSheetPrintModalProps> =
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 zaychick-drawer-wrap"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label="Предпросмотр допускного листа"
     >
       <div
-        className="fixed inset-0 bg-slate-900/55 backdrop-blur-[1px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/55"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-5xl h-[92vh] bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-5xl h-[92vh] bg-white rounded-xl shadow-lg border border-slate-300 overflow-hidden flex flex-col">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <FileText className="w-5 h-5 text-sky-300 shrink-0" />

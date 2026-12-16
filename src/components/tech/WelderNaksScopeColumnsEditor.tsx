@@ -210,10 +210,10 @@ export const WelderNaksScopeColumnsEditor: React.FC<
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Columns3 className="w-3.5 h-3.5 text-[#1e3799]" />
-          <span className="text-[10px] font-bold uppercase tracking-wide text-slate-700">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
             Область распространения аттестации
           </span>
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[11px] text-slate-500">
             Пустое поле «до» означает «и выше»
           </span>
         </div>
@@ -221,7 +221,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
           <button
             type="button"
             onClick={() => handleAddColumn('pipe')}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-300 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[10px] font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-300 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
           >
             <Plus className="w-3 h-3" />
             <span>Колонка труб и листов</span>
@@ -229,7 +229,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
           <button
             type="button"
             onClick={() => handleAddColumn('rebar')}
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-[10px] font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 text-[11px] font-semibold cursor-pointer"
           >
             <Plus className="w-3 h-3" />
             <span>Колонка арматуры СК</span>
@@ -264,7 +264,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                       <button
                         type="button"
                         onClick={() => handleRemoveColumn(idx)}
-                        className="p-1 text-slate-400 hover:text-red-600 cursor-pointer shrink-0"
+                        className="p-1 text-slate-500 hover:text-red-600 cursor-pointer shrink-0"
                         title={`Удалить колонку ${idx + 1}`}
                         aria-label={`Удалить колонку ${idx + 1}`}
                       >
@@ -301,7 +301,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                             onClick={() =>
                               toggleColArray(idx, 'detailTypes', item.code)
                             }
-                            className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                            className={`px-1.5 py-0.5 rounded border font-mono text-[11px] font-semibold cursor-pointer ${
                               active
                                 ? 'bg-[#1e3799] text-white border-[#1e3799]'
                                 : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-sky-400'
@@ -340,7 +340,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                             onClick={() =>
                               toggleColArray(idx, 'seamTypes', item.code)
                             }
-                            className={`px-2 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                            className={`px-2 py-0.5 rounded border font-mono text-[11px] font-semibold cursor-pointer ${
                               active
                                 ? 'bg-[#1e3799] text-white border-[#1e3799]'
                                 : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-sky-400'
@@ -379,7 +379,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                             key={sg}
                             type="button"
                             onClick={() => toggleColArray(idx, 'steelGroups', sg)}
-                            className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                            className={`px-1.5 py-0.5 rounded border font-mono text-[11px] font-semibold cursor-pointer ${
                               active
                                 ? 'bg-[#1e3799] text-white border-[#1e3799]'
                                 : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-sky-400'
@@ -408,7 +408,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                         }}
                         placeholder="Своя группа, напр. 1(М01)"
                         aria-label={`Добавить группу стали для колонки ${idx + 1}`}
-                        className="flex-1 min-w-0 px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px]"
+                        className="flex-1 min-w-0 px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px]"
                       />
                       <button
                         type="button"
@@ -447,7 +447,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                             onClick={() =>
                               toggleColArray(idx, 'electrodeCoatingTypes', item.code)
                             }
-                            className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                            className={`px-1.5 py-0.5 rounded border font-mono text-[11px] font-semibold cursor-pointer ${
                               active
                                 ? 'bg-sky-700 text-white border-sky-700'
                                 : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-sky-400'
@@ -466,7 +466,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                       }
                       placeholder="Текст по бланку, напр. для групп 1(М01), (М07)"
                       aria-label={`Сварочные материалы колонки ${idx + 1}`}
-                      className="w-full px-1.5 py-1 bg-white border border-slate-300 rounded text-[10px]"
+                      className="w-full px-1.5 py-1 bg-white border border-slate-300 rounded text-[11px]"
                     />
                   </td>
                 );
@@ -559,7 +559,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                         className="w-full px-1.5 py-1 bg-white border border-slate-300 rounded font-mono text-[11px] tabular-nums"
                       />
                     </div>
-                    <label className="inline-flex items-center gap-1 text-[10px] text-slate-600 cursor-pointer select-none">
+                    <label className="inline-flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={Boolean(col.isRebarDiameter)}
@@ -601,7 +601,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                           >
                             <div className="flex items-center justify-between gap-2">
                               <span
-                                className="text-[10px] font-bold text-[#1e3799] truncate"
+                                className="text-[11px] font-bold text-[#1e3799] truncate"
                                 title={detailLabel}
                               >
                                 <span className="font-mono">{detailCode}</span>
@@ -615,7 +615,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                               <button
                                 type="button"
                                 onClick={() => toggleStandardPositionsForDetail(idx, detailCode)}
-                                className="text-[10px] font-semibold text-[#1e3799] hover:underline cursor-pointer shrink-0"
+                                className="text-[11px] font-semibold text-[#1e3799] hover:underline cursor-pointer shrink-0"
                               >
                                 {detailPos.length >= STANDARD_POSITIONS.length
                                   ? 'Очистить'
@@ -633,7 +633,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                                     onClick={() =>
                                       toggleDetailPosition(idx, detailCode, item.code)
                                     }
-                                    className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                                    className={`px-1.5 py-0.5 rounded border font-mono text-[11px] font-semibold cursor-pointer ${
                                       active
                                         ? 'bg-[#1e3799] text-white border-[#1e3799]'
                                         : 'bg-white text-slate-700 border-slate-300 hover:border-sky-400'
@@ -660,7 +660,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                                 onClick={() =>
                                   toggleColArray(idx, 'weldingPositions', item.code)
                                 }
-                                className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                                className={`px-1.5 py-0.5 rounded border font-mono text-[11px] font-semibold cursor-pointer ${
                                   active
                                     ? 'bg-[#1e3799] text-white border-[#1e3799]'
                                     : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-sky-400'
@@ -674,13 +674,13 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                         <button
                           type="button"
                           onClick={() => updateCol(idx, { weldingPositions: undefined })}
-                          className="text-[10px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
+                          className="text-[11px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
                         >
                           Очистить положения
                         </button>
                       </>
                     ) : (
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[11px] text-slate-500">
                         Выберите вид деталей выше, чтобы задать положения сварки
                       </div>
                     )}
@@ -712,7 +712,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                             onClick={() =>
                               toggleColArray(idx, 'jointRootTypes', item.code)
                             }
-                            className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                            className={`px-1.5 py-0.5 rounded border font-mono text-[11px] font-semibold cursor-pointer ${
                               active
                                 ? 'bg-[#1e3799] text-white border-[#1e3799]'
                                 : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-sky-400'
@@ -757,7 +757,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                                     item.code
                                   )
                                 }
-                                className={`px-2 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                                className={`px-2 py-0.5 rounded border font-mono text-[11px] font-semibold cursor-pointer ${
                                   active
                                     ? 'bg-emerald-700 text-white border-emerald-700'
                                     : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-emerald-400'
@@ -804,7 +804,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                                 onClick={() =>
                                   toggleColArray(idx, 'rebarJointTypes', code)
                                 }
-                                className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-semibold cursor-pointer ${
+                                className={`px-1.5 py-0.5 rounded border font-mono text-[11px] font-semibold cursor-pointer ${
                                   active
                                     ? 'bg-emerald-700 text-white border-emerald-700'
                                     : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-emerald-400'
@@ -833,7 +833,7 @@ export const WelderNaksScopeColumnsEditor: React.FC<
                             }}
                             placeholder="Свой тип, напр. С15-Рс"
                             aria-label={`Добавить тип соединения арматуры для колонки ${idx + 1}`}
-                            className="flex-1 min-w-0 px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px]"
+                            className="flex-1 min-w-0 px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[11px]"
                           />
                           <button
                             type="button"

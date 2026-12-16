@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Hash,
   Info,
+  X,
 } from 'lucide-react';
 import {
   IC_FORM_TYPE_LABELS,
@@ -18,6 +19,7 @@ import { compareActGeometryWithLrv } from '../../utils/incomingControlGeometry';
 import { resolveEffectiveLrvFields } from '../../utils/materialControlLogic';
 import { isRdCodeInSvok, type SvokRdEntry } from '../../utils/svokValidation';
 import { SearchableRdSelect } from '../ui';
+import { joinActRdCodes, parseActRdCodes } from './incomingControlHelpers';
 import { LrvCodeCombobox } from './LrvCodeCombobox';
 
 interface ActHeaderProductSectionProps {
@@ -122,21 +124,39 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
 }) => {
   const geometryInputRef = useRef<HTMLInputElement | null>(null);
 
-  const rdInSvok = useMemo(
-    () => !rdCode.trim() || isRdCodeInSvok(rdCode, allowedRdCodes),
-    [allowedRdCodes, rdCode]
+  const selectedRdCodes = useMemo(() => parseActRdCodes(rdCode), [rdCode]);
+
+  const invalidRdCodes = useMemo(
+    () => selectedRdCodes.filter((code) => !isRdCodeInSvok(code, allowedRdCodes)),
+    [allowedRdCodes, selectedRdCodes]
   );
+  const rdInSvok = invalidRdCodes.length === 0;
 
   const rdOptions = useMemo(() => {
-    if (svokEntries && svokEntries.length > 0) {
-      return svokEntries.map((entry) => ({
-        value: entry.code,
-        sublabel: entry.title || undefined,
-        badge: entry.actualRevision || undefined,
-      }));
-    }
-    return allowedRdCodes.map((code) => ({ value: code }));
-  }, [allowedRdCodes, svokEntries]);
+    const selectedSet = new Set(selectedRdCodes.map((c) => c.toLowerCase()));
+    const base =
+      svokEntries && svokEntries.length > 0
+        ? svokEntries.map((entry) => ({
+            value: entry.code,
+            sublabel: entry.title || undefined,
+            badge: entry.actualRevision || undefined,
+          }))
+        : allowedRdCodes.map((code) => ({ value: code }));
+    return base.filter((opt) => !selectedSet.has(opt.value.trim().toLowerCase()));
+  }, [allowedRdCodes, selectedRdCodes, svokEntries]);
+
+  const handleAddRdCode = (nextCode: string) => {
+    const cleaned = nextCode.trim();
+    if (!cleaned) return;
+    onChangeRdCode(joinActRdCodes([...selectedRdCodes, cleaned]));
+  };
+
+  const handleRemoveRdCode = (codeToRemove: string) => {
+    const next = selectedRdCodes.filter(
+      (c) => c.toLowerCase() !== codeToRemove.toLowerCase()
+    );
+    onChangeRdCode(joinActRdCodes(next));
+  };
 
   const geometryCheck = useMemo(
     () => compareActGeometryWithLrv(geometry, matchedLrv ?? undefined),
@@ -248,29 +268,59 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
           <div className="md:col-span-8">
             <div className={LABEL_ROW_CLS}>
               <label className={LABEL_TEXT_CLS}>Шифр РД *</label>
-              <span className="text-[11px] font-medium text-slate-400 shrink-0">
-                Из СВОК
+              <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                {selectedRdCodes.length > 1
+                  ? `Выбрано: ${selectedRdCodes.length} · Из СВОК`
+                  : 'Из СВОК · можно несколько'}
               </span>
             </div>
             <SearchableRdSelect
               size="md"
-              value={rdCode}
-              onChange={onChangeRdCode}
+              value=""
+              onChange={handleAddRdCode}
               options={rdOptions}
-              allowClear
+              allowClear={false}
               placeholder={
                 allowedRdCodes.length === 0
                   ? 'СВОК объекта не заполнен'
-                  : 'Выберите шифр РД из СВОК…'
+                  : selectedRdCodes.length > 0
+                    ? 'Добавить ещё шифр РД из СВОК…'
+                    : 'Выберите шифр РД из СВОК…'
               }
               invalid={!rdInSvok}
-              invalidValueLabel={rdCode ? `${rdCode} — отсутствует в СВОК` : undefined}
-              disabled={allowedRdCodes.length === 0 && !rdCode}
+              disabled={allowedRdCodes.length === 0 && selectedRdCodes.length === 0}
               ariaLabel="Шифр РД"
             />
+            {selectedRdCodes.length > 0 && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                {selectedRdCodes.map((code) => {
+                  const isInvalid = !isRdCodeInSvok(code, allowedRdCodes);
+                  return (
+                    <span
+                      key={code}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-mono font-semibold ${
+                        isInvalid
+                          ? 'border-amber-300 bg-amber-50 text-amber-800'
+                          : 'border-slate-300 bg-slate-50 text-slate-800'
+                      }`}
+                    >
+                      <span>{code}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveRdCode(code)}
+                        aria-label={`Удалить шифр РД ${code}`}
+                        className="p-0.5 rounded hover:bg-slate-200 text-slate-500 hover:text-slate-900 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
             {!rdInSvok && (
               <p className="mt-1 text-[11px] text-amber-700 font-medium">
-                Указанный ранее шифр РД не входит в перечень СВОК объекта. Выберите актуальный комплект.
+                Шифр РД ({invalidRdCodes.join(', ')}) не входит в перечень СВОК объекта. Выберите актуальный комплект.
               </p>
             )}
           </div>
@@ -306,7 +356,7 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
             <div className="md:col-span-6">
               <div className={LABEL_ROW_CLS}>
                 <label className={LABEL_TEXT_CLS}>Поставщик</label>
-                <span className="text-[11px] text-slate-400 shrink-0">Опционально</span>
+                <span className="text-[11px] text-slate-500 shrink-0">Опционально</span>
               </div>
               <input
                 type="text"
@@ -319,7 +369,7 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
             <div className="md:col-span-6">
               <div className={LABEL_ROW_CLS}>
                 <label className={LABEL_TEXT_CLS}>ТТН / накладная</label>
-                <span className="text-[11px] text-slate-400 shrink-0">Опционально</span>
+                <span className="text-[11px] text-slate-500 shrink-0">Опционально</span>
               </div>
               <input
                 type="text"

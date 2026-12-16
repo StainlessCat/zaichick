@@ -82,7 +82,7 @@ export const PassportTabBar: React.FC<PassportTabBarProps> = ({
         <Wrench className="w-3.5 h-3.5 text-amber-600" />
         <span>Ремонт</span>
         {isJointDefective(form) && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-red-600 text-white shadow-2xs">
+          <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full text-[11px] font-bold bg-red-600 text-white shadow-2xs">
             <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping" />
             Дефект
           </span>
@@ -102,7 +102,7 @@ export const PassportTabBar: React.FC<PassportTabBarProps> = ({
         >
           <History className="w-3.5 h-3.5 text-slate-500" />
           <span>История</span>
-          <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-200 text-slate-700">
+          <span className="px-1.5 py-0.2 rounded text-[11px] font-mono bg-slate-200 text-slate-700">
             {auditLogsCount}
           </span>
         </button>

@@ -47,7 +47,7 @@ export const LineListActiveFilterBar: React.FC<LineListActiveFilterBarProps> = (
                 type="button"
                 onClick={onClearSearchQuery}
                 aria-label="Сбросить текстовый поиск"
-                className="text-slate-400 hover:text-red-600 font-bold cursor-pointer"
+                className="text-slate-500 hover:text-red-600 font-bold cursor-pointer"
               >
                 ✕
               </button>
@@ -67,7 +67,7 @@ export const LineListActiveFilterBar: React.FC<LineListActiveFilterBarProps> = (
               type="button"
               onClick={() => onRemoveColumnFilter(k)}
               aria-label={`Снять фильтр по столбцу ${columnLabelMap[k]}`}
-              className="text-slate-400 hover:text-red-600 font-bold cursor-pointer"
+              className="text-slate-500 hover:text-red-600 font-bold cursor-pointer"
             >
               ✕
             </button>

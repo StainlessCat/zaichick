@@ -55,7 +55,7 @@ export const LabConclusionMethodCell: React.FC<LabConclusionMethodCellProps> = (
     return (
       <td className={`py-2 px-2 border-b border-r border-slate-100 align-top bg-slate-50/80 opacity-60 ${isCollapsed ? 'text-center' : ''}`}>
         <div
-          className={`flex items-center ${isCollapsed ? 'justify-center' : ''} gap-1 text-[11px] text-slate-400 font-mono py-1`}
+          className={`flex items-center ${isCollapsed ? 'justify-center' : ''} gap-1 text-[11px] text-slate-500 font-mono py-1`}
           title="0% по Лайнлисту"
         >
           <Lock className="w-3 h-3 shrink-0" />
@@ -134,14 +134,14 @@ export const LabConclusionMethodCell: React.FC<LabConclusionMethodCellProps> = (
             disabled={isMethodDisabled}
             onChange={(e) => onUpdateDraft({ date: e.target.value })}
             aria-label={`Дата ${method} для стыка ${joint.jointNumber}`}
-            className="w-full px-1 py-0.5 rounded bg-white border border-slate-300 text-[10px] font-mono text-slate-800"
+            className="w-full px-1 py-0.5 rounded bg-white border border-slate-300 text-[11px] font-mono text-slate-800"
           />
           <select
             value={mDraft.inspector}
             disabled={isMethodDisabled}
             onChange={(e) => onUpdateDraft({ inspector: e.target.value })}
             aria-label={`Дефектоскопист ${method} для стыка ${joint.jointNumber}`}
-            className="w-full px-1 py-0.5 rounded bg-white border border-slate-300 text-[10px] text-slate-800 truncate"
+            className="w-full px-1 py-0.5 rounded bg-white border border-slate-300 text-[11px] text-slate-800 truncate"
           >
             {inspectors.map((insp) => (
               <option key={insp.fullName} value={insp.fullName}>
@@ -158,7 +158,7 @@ export const LabConclusionMethodCell: React.FC<LabConclusionMethodCellProps> = (
               <button
                 type="button"
                 onClick={() => onOpenCard(joint, method)}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50/80 text-[10px] font-semibold text-[#1e3799] hover:bg-blue-100 cursor-pointer"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50/80 text-[11px] font-semibold text-[#1e3799] hover:bg-blue-100 cursor-pointer"
                 title="Открыть карточку заключения, развёртку и параметры метода"
               >
                 <FileText className="w-2.5 h-2.5" />
@@ -181,7 +181,7 @@ export const LabConclusionMethodCell: React.FC<LabConclusionMethodCellProps> = (
                     });
                   onPrintFormG(conc, joint);
                 }}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 title="Открыть бланк Приложения Г для просмотра и печати"
               >
                 <Printer className="w-2.5 h-2.5" />
@@ -192,7 +192,7 @@ export const LabConclusionMethodCell: React.FC<LabConclusionMethodCellProps> = (
               <button
                 type="button"
                 onClick={() => onPreviewDoc(signedScanDoc)}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 cursor-pointer"
                 title={`Открыть скан: ${signedScanDoc.originalFilename}`}
               >
                 <FileCheck2 className="w-2.5 h-2.5" />

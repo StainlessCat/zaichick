@@ -115,7 +115,7 @@ export const UserSessionsModal: React.FC<UserSessionsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -124,7 +124,7 @@ export const UserSessionsModal: React.FC<UserSessionsModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="user-sessions-modal-title"
-        className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[85vh] overflow-hidden flex flex-col"
+        className="bg-white rounded-xl shadow-lg border border-slate-200 w-full max-w-xl max-h-[85vh] overflow-hidden flex flex-col"
       >
         {/* Заголовок */}
         <div className="px-5 py-4 bg-[#1e3799] text-white flex items-center justify-between gap-3 shrink-0">
@@ -229,7 +229,7 @@ export const UserSessionsModal: React.FC<UserSessionsModalProps> = ({
                             {sess.deviceLabel || 'Браузер'}
                           </span>
                           {sess.isCurrent && (
-                            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">
                               Текущая сессия
                             </span>
                           )}
@@ -248,7 +248,7 @@ export const UserSessionsModal: React.FC<UserSessionsModalProps> = ({
                           </span>
                         </div>
 
-                        <div className="text-[11px] text-slate-400 tabular-nums">
+                        <div className="text-[11px] text-slate-500 tabular-nums">
                           Вход: {formatTimestampDDMMYY(sess.createdAt)} · Действует до:{' '}
                           {formatTimestampDDMMYY(sess.expiresAt)}
                         </div>

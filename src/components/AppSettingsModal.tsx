@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Check, LayoutGrid, Palette, RotateCcw, Settings, Type, X } from 'lucide-react';
+import { Check, LayoutGrid, Moon, Palette, RotateCcw, Settings, Sun, Type, X } from 'lucide-react';
 import { useModalDismiss } from '../hooks/useModalDismiss';
 import {
   applyUiPreferences,
+  COLOR_MODE_OPTIONS,
   DEFAULT_UI_PREFERENCES,
   FONT_FAMILY_OPTIONS,
   FONT_SCALE_OPTIONS,
@@ -11,6 +12,7 @@ import {
   resetUiPreferences,
   saveUiPreferences,
   SURFACE_TONE_OPTIONS,
+  TABLE_DENSITY_OPTIONS,
   THEME_PRESET_OPTIONS,
   UiPreferences,
 } from '../utils/uiPreferences';
@@ -55,6 +57,8 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
     prefs.fontScale === DEFAULT_UI_PREFERENCES.fontScale &&
     prefs.themePreset === DEFAULT_UI_PREFERENCES.themePreset &&
     prefs.surfaceTone === DEFAULT_UI_PREFERENCES.surfaceTone &&
+    prefs.colorMode === DEFAULT_UI_PREFERENCES.colorMode &&
+    prefs.tableDensity === DEFAULT_UI_PREFERENCES.tableDensity &&
     prefs.showKpiCards === DEFAULT_UI_PREFERENCES.showKpiCards;
 
   return (
@@ -69,7 +73,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
         }
       }}
     >
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-white rounded-xl shadow-lg border border-slate-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Шапка */}
         <div
           className="text-white px-6 py-4 flex items-center justify-between shrink-0"
@@ -202,7 +206,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
               </div>
 
               <div className="flex-1 min-w-[230px] rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                   Образец текста
                 </div>
                 <div className="text-xs font-semibold text-slate-900 truncate mt-0.5">
@@ -250,6 +254,35 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
                 />
               </button>
             </div>
+
+            <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-xs font-semibold text-slate-900">Плотность строк таблиц</div>
+                <p className="text-[11px] text-slate-500 leading-snug">
+                  Плотный режим уменьшает высоту строк до 30 px и вмещает на 25–30% больше данных на
+                  экране.
+                </p>
+              </div>
+              <div className="inline-flex items-center p-1 rounded-lg bg-slate-100 border border-slate-200 gap-1 shrink-0">
+                {TABLE_DENSITY_OPTIONS.map((opt) => {
+                  const selected = prefs.tableDensity === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updatePref('tableDensity', opt.id)}
+                      className={`h-7 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-white text-slate-900 shadow-2xs border border-slate-200'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </section>
 
           {/* Блок 3: Цветовая схема */}
@@ -259,6 +292,44 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
                 Цветовая схема
               </h4>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-slate-700">Режим освещения</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {COLOR_MODE_OPTIONS.map((opt) => {
+                  const selected = prefs.colorMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => updatePref('colorMode', opt.id)}
+                      className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer flex items-start justify-between gap-2 ${
+                        selected
+                          ? 'border-[var(--brand-navy,#1e3799)] bg-slate-50'
+                          : 'border-slate-200 hover:border-slate-300 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        {opt.id === 'dark' ? (
+                          <Moon className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
+                        ) : (
+                          <Sun className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                        )}
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="text-xs font-semibold text-slate-900">{opt.label}</div>
+                          <div className="text-[11px] text-slate-500 leading-snug">
+                            {opt.description}
+                          </div>
+                        </div>
+                      </div>
+                      {selected && (
+                        <Check className="w-4 h-4 text-[var(--brand-navy,#1e3799)] shrink-0 mt-0.5" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="space-y-2">

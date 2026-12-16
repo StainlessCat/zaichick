@@ -98,7 +98,7 @@ export const WikiArticleView: React.FC<WikiArticleViewProps> = ({
       {/* Шапка статьи и хлебные крошки */}
       <div className="border-b border-slate-100 pb-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-2xs font-semibold text-slate-400 uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-2xs font-semibold text-slate-500 uppercase tracking-wider">
             <span>База знаний</span>
             <span>/</span>
             <span className="text-[#1e3799] font-bold">{category?.title || 'Раздел'}</span>
@@ -182,7 +182,7 @@ export const WikiArticleView: React.FC<WikiArticleViewProps> = ({
 
       {/* Интерактивные ссылки действий внутри программы */}
       {article.actionLinks && article.actionLinks.length > 0 && onNavigateSection && (
-        <div className="mt-8 p-5 bg-gradient-to-r from-slate-50 to-blue-50/50 border border-slate-200 rounded-xl space-y-3">
+        <div className="mt-8 p-5 bg-slate-50 border border-slate-300 rounded-lg space-y-3">
           <div className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#1e3799]" />
             <span>Действия в программе по этой теме</span>

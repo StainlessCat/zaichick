@@ -40,15 +40,38 @@ export function formatLrvGeometry(
   return '';
 }
 
-/** Filter facility LRV catalog items by selected RD code (returns all items if rdCode is empty). */
+/** Parse comma/semicolon-separated RD codes into a deduplicated list. */
+export function parseActRdCodes(rdCode?: string | null): string[] {
+  const raw = String(rdCode || '').trim();
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[,;\n]+/)) {
+    const cleaned = part.trim();
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+  }
+  return out;
+}
+
+/** Join multiple RD codes with ", " for storage and printing. */
+export function joinActRdCodes(codes: string[]): string {
+  return parseActRdCodes(codes.join(', ')).join(', ');
+}
+
+/** Filter facility LRV catalog items by selected RD code(s) (returns all items if rdCode is empty). */
 export function filterLrvItemsByRdCode(
   items: LRVItem[],
   rdCode?: string | null
 ): LRVItem[] {
-  const normalizedRd = (rdCode || '').trim().toLowerCase();
-  if (!normalizedRd) return items;
-  return items.filter(
-    (item) => (item.rdCode || '').trim().toLowerCase() === normalizedRd
+  const codes = parseActRdCodes(rdCode).map((c) => c.toLowerCase());
+  if (codes.length === 0) return items;
+  const codeSet = new Set(codes);
+  return items.filter((item) =>
+    codeSet.has((item.rdCode || '').trim().toLowerCase())
   );
 }
 

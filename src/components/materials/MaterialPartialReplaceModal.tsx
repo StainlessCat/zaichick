@@ -137,12 +137,12 @@ export const MaterialPartialReplaceModal: React.FC<MaterialPartialReplaceModalPr
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 overflow-y-auto zaychick-drawer-wrap"
       role="dialog"
       aria-modal="true"
       aria-label="Оформление частичной замены материала"
     >
-      <div className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-3xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div className="bg-white rounded-xl shadow-lg border border-slate-200 w-full max-w-3xl overflow-hidden flex flex-col max-h-[92vh] zaychick-drawer-panel">
         <div className="px-6 py-4 bg-[#1e3799] text-white flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <div className="p-2 rounded-lg bg-white/15 shrink-0">

@@ -107,7 +107,7 @@ export const AdmissionSheetScopeSection: React.FC<
       {/* Способ сварки, Ø и S */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         <div>
-          <label className="block text-[10px] text-slate-600 mb-0.5">
+          <label className="block text-[11px] text-slate-600 mb-0.5">
             Способ сварки
           </label>
           <select
@@ -126,7 +126,7 @@ export const AdmissionSheetScopeSection: React.FC<
           </select>
         </div>
         <div>
-          <label className="block text-[10px] text-slate-600 mb-0.5">
+          <label className="block text-[11px] text-slate-600 mb-0.5">
             Ø от, мм
           </label>
           <input
@@ -142,7 +142,7 @@ export const AdmissionSheetScopeSection: React.FC<
           />
         </div>
         <div>
-          <label className="block text-[10px] text-slate-600 mb-0.5">
+          <label className="block text-[11px] text-slate-600 mb-0.5">
             Ø до, мм
           </label>
           <input
@@ -158,7 +158,7 @@ export const AdmissionSheetScopeSection: React.FC<
           />
         </div>
         <div>
-          <label className="block text-[10px] text-slate-600 mb-0.5">
+          <label className="block text-[11px] text-slate-600 mb-0.5">
             S от, мм
           </label>
           <input
@@ -176,7 +176,7 @@ export const AdmissionSheetScopeSection: React.FC<
           />
         </div>
         <div>
-          <label className="block text-[10px] text-slate-600 mb-0.5">
+          <label className="block text-[11px] text-slate-600 mb-0.5">
             S до, мм
           </label>
           <input
@@ -198,7 +198,7 @@ export const AdmissionSheetScopeSection: React.FC<
       {/* Сочетания деталей, типы швов, слои шва */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <div>
-          <div className="text-[10px] font-semibold text-slate-600 mb-1">
+          <div className="text-[11px] font-semibold text-slate-600 mb-1">
             Вид деталей
           </div>
           <div className="flex flex-wrap gap-1">
@@ -224,7 +224,7 @@ export const AdmissionSheetScopeSection: React.FC<
         </div>
 
         <div>
-          <div className="text-[10px] font-semibold text-slate-600 mb-1">
+          <div className="text-[11px] font-semibold text-slate-600 mb-1">
             Типы швов
           </div>
           <div className="flex flex-wrap gap-1">
@@ -250,7 +250,7 @@ export const AdmissionSheetScopeSection: React.FC<
         </div>
 
         <div>
-          <div className="text-[10px] font-semibold text-slate-600 mb-1">
+          <div className="text-[11px] font-semibold text-slate-600 mb-1">
             Слои шва
           </div>
           <div className="flex flex-wrap gap-1">
@@ -278,7 +278,7 @@ export const AdmissionSheetScopeSection: React.FC<
 
       {/* Группы сталей */}
       <div>
-        <div className="text-[10px] font-semibold text-slate-600 mb-1">
+        <div className="text-[11px] font-semibold text-slate-600 mb-1">
           Группы свариваемого материала
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -328,7 +328,7 @@ export const AdmissionSheetScopeSection: React.FC<
       {/* Положения и вид соединения */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <div className="text-[10px] font-semibold text-slate-600 mb-1">
+          <div className="text-[11px] font-semibold text-slate-600 mb-1">
             Положения при сварке
           </div>
           <div className="flex flex-wrap gap-1">
@@ -354,7 +354,7 @@ export const AdmissionSheetScopeSection: React.FC<
         </div>
 
         <div>
-          <div className="text-[10px] font-semibold text-slate-600 mb-1">
+          <div className="text-[11px] font-semibold text-slate-600 mb-1">
             Вид соединения и корень шва
           </div>
           <div className="flex flex-wrap gap-1">
@@ -383,7 +383,7 @@ export const AdmissionSheetScopeSection: React.FC<
       {/* Покрытия электродов, СМ и оборудование */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-          <div className="text-[10px] font-semibold text-slate-600 mb-1">
+          <div className="text-[11px] font-semibold text-slate-600 mb-1">
             Типы покрытий электродов
           </div>
           <div className="flex flex-wrap gap-1 mb-1.5">
@@ -424,7 +424,7 @@ export const AdmissionSheetScopeSection: React.FC<
         </div>
 
         <div>
-          <label className="block text-[10px] font-semibold text-slate-600 mb-1">
+          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
             Сварочное оборудование в области распространения
           </label>
           <input

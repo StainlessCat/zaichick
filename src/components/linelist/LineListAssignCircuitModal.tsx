@@ -117,10 +117,10 @@ export const LineListAssignCircuitModal: React.FC<LineListAssignCircuitModalProp
       aria-label="Назначение линий в испытательный контур"
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/45"
         onClick={() => !assignCircuitBusy && onClose()}
       />
-      <div className="relative z-10 w-full max-w-lg bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div className="relative z-10 w-full max-w-lg bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#1e3799] text-white">
           <div className="flex items-center gap-2">
             <Gauge className="w-4 h-4 text-sky-200" />

@@ -233,7 +233,7 @@ export const LabConclusionScanWidget: React.FC<LabConclusionScanWidgetProps> = (
                   <button
                     type="button"
                     onClick={() => onDetachDoc(doc.id)}
-                    className="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    className="p-1 rounded text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                     title="Открепить"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

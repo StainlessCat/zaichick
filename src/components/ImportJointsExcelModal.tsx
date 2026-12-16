@@ -206,11 +206,11 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
       aria-label="Импорт стыков из файла Excel"
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/45"
         onClick={handleClose}
       />
 
-      <div className="relative z-10 w-full max-w-6xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden">
+      <div className="relative z-10 w-full max-w-6xl bg-white rounded-xl shadow-lg border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden">
         {/* Шапка модального окна #1e3799 */}
         <div className="flex items-center justify-between px-6 py-3.5 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-3">
@@ -512,7 +512,7 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
                             <div className="font-bold text-[#1e3799]">
                               {row.lineNumber || '—'}
                             </div>
-                            <div className="text-[10px] text-slate-500 font-sans truncate max-w-[150px]">
+                            <div className="text-[11px] text-slate-500 font-sans truncate max-w-[150px]">
                               {row.objectName}
                             </div>
                           </td>
@@ -527,7 +527,7 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
                           <td className="p-2">
                             <div className="flex items-center gap-1 font-semibold">
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] ${
+                                className={`px-1.5 py-0.5 rounded text-[11px] ${
                                   row.matchedLrv1
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : 'bg-slate-200 text-slate-700'
@@ -537,7 +537,7 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
                               </span>
                               <span>/</span>
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] ${
+                                className={`px-1.5 py-0.5 rounded text-[11px] ${
                                   row.matchedLrv2
                                     ? 'bg-emerald-100 text-emerald-800'
                                     : 'bg-slate-200 text-slate-700'
@@ -546,14 +546,14 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
                                 {row.lrv2Code || '—'}
                               </span>
                             </div>
-                            <div className="text-[10px] text-slate-500 font-sans truncate max-w-[180px] mt-0.5">
+                            <div className="text-[11px] text-slate-500 font-sans truncate max-w-[180px] mt-0.5">
                               {row.elem1Name} + {row.elem2Name}
                             </div>
                           </td>
                           <td className="p-2 text-center font-bold text-[#1e3799]">
                             {row.gostJointType || 'С17'}
                           </td>
-                          <td className="p-2 text-[10px] font-sans">
+                          <td className="p-2 text-[11px] font-sans">
                             <div className="flex items-center gap-1 text-slate-700">
                               <Link2 className="w-3 h-3 text-[#1e3799]" />
                               <span>{row.techCardNumber}</span>
@@ -564,7 +564,7 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
                           </td>
                           <td className="p-2 font-sans">
                             {row.status === 'valid' && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-[11px]">
                                 <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                 Готов к импорту
                               </span>
@@ -572,7 +572,7 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
                             {row.status === 'warning' && (
                               <div
                                 title={row.warnings.join('; ')}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold text-[10px] truncate max-w-[180px]"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold text-[11px] truncate max-w-[180px]"
                               >
                                 <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
                                 <span className="truncate">{row.warnings[0]}</span>
@@ -581,7 +581,7 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
                             {row.status === 'error' && (
                               <div
                                 title={row.errors.join('; ')}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-100 text-red-800 font-semibold text-[10px] truncate max-w-[180px]"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-100 text-red-800 font-semibold text-[11px] truncate max-w-[180px]"
                               >
                                 <AlertCircle className="w-3 h-3 text-red-600 shrink-0" />
                                 <span className="truncate">{row.errors[0]}</span>

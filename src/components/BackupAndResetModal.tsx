@@ -327,11 +327,11 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
       aria-label="Резервное копирование и восстановление системы"
     >
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/50"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden">
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-lg border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-3">
             <HardDriveDownload className="w-5 h-5 text-sky-300 shrink-0" />
@@ -389,49 +389,49 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
               <div className="p-2 rounded-lg bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Объекты / РД</div>
+                <div className="text-[11px] text-slate-500">Объекты / РД</div>
                 <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                   {uniqueObjectsCount} / {uniqueRdCount}
                 </div>
               </div>
               <div className="p-2 rounded-lg bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Линии лайнлиста</div>
+                <div className="text-[11px] text-slate-500">Линии лайнлиста</div>
                 <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                   {currentPayload.projectLineList.length}
                 </div>
               </div>
               <div className="p-2 rounded-lg bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Сварные стыки</div>
+                <div className="text-[11px] text-slate-500">Сварные стыки</div>
                 <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                   {currentPayload.joints.length}
                 </div>
               </div>
               <div className="p-2 rounded-lg bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Позиции ЛРВ</div>
+                <div className="text-[11px] text-slate-500">Позиции ЛРВ</div>
                 <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                   {currentPayload.lrvCatalog.length}
                 </div>
               </div>
               <div className="p-2 rounded-lg bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Сварщики НАКС</div>
+                <div className="text-[11px] text-slate-500">Сварщики НАКС</div>
                 <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                   {currentPayload.welders.length}
                 </div>
               </div>
               <div className="p-2 rounded-lg bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Техкарты</div>
+                <div className="text-[11px] text-slate-500">Техкарты</div>
                 <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                   {currentPayload.techCards.length}
                 </div>
               </div>
               <div className="p-2 rounded-lg bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Сварочные мат.</div>
+                <div className="text-[11px] text-slate-500">Сварочные мат.</div>
                 <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                   {currentPayload.weldingMaterials.length}
                 </div>
               </div>
               <div className="p-2 rounded-lg bg-white border border-slate-200">
-                <div className="text-[10px] text-slate-500">Пользователи</div>
+                <div className="text-[11px] text-slate-500">Пользователи</div>
                 <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                   {currentPayload.userAccounts.length}
                 </div>
@@ -584,7 +584,7 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
             </div>
 
             {snapshots.length === 0 ? (
-              <div className="p-4 text-center text-slate-400 bg-white rounded-lg border border-slate-200">
+              <div className="p-4 text-center text-slate-500 bg-white rounded-lg border border-slate-200">
                 Сохранённых контрольных точек в браузере пока нет.
               </div>
             ) : (
@@ -626,7 +626,7 @@ export const BackupAndResetModal: React.FC<BackupAndResetModalProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDeleteLocalSnapshot(snap.id)}
-                        className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                        className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                         title="Удалить контрольную точку"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

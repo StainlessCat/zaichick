@@ -112,7 +112,7 @@ export const HeaderAccountMenu: React.FC<HeaderAccountMenuProps> = ({
       {isOpen && (
         <div
           role="menu"
-          className="absolute right-0 top-full mt-1.5 w-72 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 overflow-hidden z-50"
+          className="absolute right-0 top-full mt-1.5 w-72 bg-white text-slate-900 rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50"
         >
           {/* Карточка пользователя */}
           <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 space-y-1">
@@ -134,7 +134,7 @@ export const HeaderAccountMenu: React.FC<HeaderAccountMenuProps> = ({
           {/* Инструменты администрирования и выгрузки */}
           {(perms.canManageUsers || canViewAudit) && (
             <div className="py-1.5 border-b border-slate-200">
-              <div className="px-4 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="px-4 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Администрирование
               </div>
 
@@ -155,7 +155,7 @@ export const HeaderAccountMenu: React.FC<HeaderAccountMenuProps> = ({
                     </span>
                     <span
                       data-dev-jargon="true"
-                      className="text-[10px] font-mono text-slate-400 tabular-nums"
+                      className="text-[11px] font-mono text-slate-500 tabular-nums"
                     >
                       rev #{dbRevision}
                     </span>

@@ -41,7 +41,7 @@ export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stat
             <span className="text-base font-bold font-mono text-[#1e3799]">
               {stats.visibleLines}
             </span>
-            <span className="text-[11px] font-mono text-slate-400">
+            <span className="text-[11px] font-mono text-slate-500">
               из {stats.totalLines}
             </span>
           </div>
@@ -64,7 +64,7 @@ export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stat
               {stats.weldedJoints}/{stats.totalJoints} ст.
             </span>
             {stats.totalEdi > 0 && (
-              <span className="text-[10px] font-mono text-slate-400">
+              <span className="text-[11px] font-mono text-slate-500">
                 · {stats.ediReadinessPct}% EDI
               </span>
             )}
@@ -88,7 +88,7 @@ export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stat
               из {ndtTrackedLines}
             </span>
             {ndtTrackedLines > 0 && (
-              <span className="text-[10px] font-mono text-slate-400">
+              <span className="text-[11px] font-mono text-slate-500">
                 · {ndtPct}%
               </span>
             )}
@@ -112,7 +112,7 @@ export const LineListSummaryStrip: React.FC<LineListSummaryStripProps> = ({ stat
               из {stats.visibleLines}
             </span>
             {stats.visibleLines > 0 && (
-              <span className="text-[10px] font-mono text-slate-400">
+              <span className="text-[11px] font-mono text-slate-500">
                 · {signedPct}%
               </span>
             )}

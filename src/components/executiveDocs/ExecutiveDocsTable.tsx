@@ -72,7 +72,7 @@ function getGeodesyTextClass(status: GeodesyStatus): string {
 }
 
 function getPriorityTextClass(priority: number | null): string {
-  if (priority === null) return 'text-slate-400';
+  if (priority === null) return 'text-slate-500';
   if (priority <= 3) return 'text-rose-700 font-bold';
   return 'text-slate-900 font-semibold';
 }
@@ -159,7 +159,7 @@ export const ExecutiveDocsTable: React.FC<ExecutiveDocsTableProps> = ({
       case 'testContour':
         if (row.testContour === '—') {
           return (
-            <span className="block truncate text-xs text-slate-400" title="Контур испытаний не назначен">
+            <span className="block truncate text-xs text-slate-500" title="Контур испытаний не назначен">
               —
             </span>
           );
@@ -292,7 +292,7 @@ export const ExecutiveDocsTable: React.FC<ExecutiveDocsTableProps> = ({
       case 'weldingReadinessPct': {
         const pctColor =
           row.totalJointsCount === 0
-            ? 'text-slate-400'
+            ? 'text-slate-500'
             : row.weldingReadinessPct >= 100
             ? 'text-emerald-700 font-semibold'
             : row.weldingReadinessPct > 0
@@ -304,7 +304,7 @@ export const ExecutiveDocsTable: React.FC<ExecutiveDocsTableProps> = ({
             title={`Сварено стыков: ${row.weldedJointsCount} из ${row.totalJointsCount}`}
           >
             <div className="flex items-baseline gap-1.5">
-              <span className="font-mono tabular-nums text-[10px] text-slate-400">
+              <span className="font-mono tabular-nums text-[11px] text-slate-500">
                 {row.weldedJointsCount}/{row.totalJointsCount}
               </span>
               <span className={`font-mono tabular-nums text-xs ${pctColor}`}>
@@ -420,7 +420,7 @@ export const ExecutiveDocsTable: React.FC<ExecutiveDocsTableProps> = ({
             <div className="font-mono tabular-nums text-xs text-rose-700 font-bold group-hover:underline">
               {row.ndtDeficitCount}
             </div>
-            <div className="truncate font-mono text-[10px] text-rose-600/90">
+            <div className="truncate font-mono text-[11px] text-rose-600/90">
               {row.ndtDeficitSummary}
             </div>
           </button>
@@ -449,7 +449,7 @@ export const ExecutiveDocsTable: React.FC<ExecutiveDocsTableProps> = ({
               {row.vkDeficitCount}
             </div>
             {row.unlinkedVkCount > 0 && (
-              <div className="font-mono text-[10px] text-amber-700">
+              <div className="font-mono text-[11px] text-amber-700">
                 без прив.: {row.unlinkedVkCount}
               </div>
             )}

@@ -137,7 +137,7 @@ export const LineListExcelFilterPopover: React.FC<LineListExcelFilterPopoverProp
           type="button"
           onClick={onClose}
           aria-label="Закрыть фильтр"
-          className="p-0.5 text-slate-400 hover:text-slate-700 rounded"
+          className="p-0.5 text-slate-500 hover:text-slate-700 rounded"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -198,7 +198,7 @@ export const LineListExcelFilterPopover: React.FC<LineListExcelFilterPopoverProp
                 setSearchText('');
                 searchInputRef.current?.focus();
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
             >
               <X className="w-3 h-3" />
             </button>
@@ -216,13 +216,13 @@ export const LineListExcelFilterPopover: React.FC<LineListExcelFilterPopoverProp
               />
               <span>Выделить все</span>
             </div>
-            <span className="text-[10px] font-mono text-slate-400">
+            <span className="text-[11px] font-mono text-slate-500">
               {filteredOptions.length}
             </span>
           </label>
 
           {filteredOptions.length === 0 ? (
-            <div className="p-3 text-center text-slate-400">
+            <div className="p-3 text-center text-slate-500">
               Совпадений не найдено
             </div>
           ) : (
@@ -243,14 +243,14 @@ export const LineListExcelFilterPopover: React.FC<LineListExcelFilterPopoverProp
                     />
                     <span
                       className={`truncate ${
-                        item.value === '' ? 'italic text-slate-400' : 'text-slate-700'
+                        item.value === '' ? 'italic text-slate-500' : 'text-slate-700'
                       }`}
                       title={label}
                     >
                       {label}
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                  <span className="text-[11px] font-mono text-slate-500 shrink-0">
                     {item.count}
                   </span>
                 </label>

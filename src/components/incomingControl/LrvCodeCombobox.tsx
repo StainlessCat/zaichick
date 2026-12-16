@@ -166,7 +166,7 @@ export const LrvCodeCombobox: React.FC<LrvCodeComboboxProps> = ({
             }}
             aria-label="Очистить код ЛРВ"
             title="Очистить код ЛРВ"
-            className="absolute right-7 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            className="absolute right-7 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -181,7 +181,7 @@ export const LrvCodeCombobox: React.FC<LrvCodeComboboxProps> = ({
             inputRef.current?.focus();
           }}
           aria-label="Открыть список кодов ЛРВ"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:text-slate-700 cursor-pointer"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:text-slate-700 cursor-pointer"
         >
           <ChevronDown
             className={`w-3.5 h-3.5 transition-transform ${isOpen ? 'rotate-180' : ''}`}

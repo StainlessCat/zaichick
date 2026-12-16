@@ -266,7 +266,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                     <button
                       type="button"
                       onClick={() => handleRemoveSupportingDoc(doc.id)}
-                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-colors cursor-pointer"
+                      className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-colors cursor-pointer"
                       title="Удалить документ"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -372,7 +372,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
             <Paperclip className="w-3.5 h-3.5 text-slate-500" />
             <span>Прикреплённые сканы</span>
-            <span className="text-slate-400 tabular-nums">· {attachedDocs.length}</span>
+            <span className="text-slate-500 tabular-nums">· {attachedDocs.length}</span>
           </div>
 
           {availableLibraryDocs.length > 0 && (
@@ -503,7 +503,7 @@ export const ActDocumentationSection: React.FC<ActDocumentationSectionProps> = (
                   <button
                     type="button"
                     onClick={() => onDetachDoc(doc.id)}
-                    className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                    className="p-1.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                     title="Открепить скан"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

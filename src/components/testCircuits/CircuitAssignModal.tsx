@@ -338,10 +338,10 @@ export const CircuitAssignModal: React.FC<CircuitAssignModalProps> = ({
       aria-label="Привязка линий и стыков к контуру"
     >
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/50"
         onClick={handleRequestClose}
       />
-      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -383,7 +383,7 @@ export const CircuitAssignModal: React.FC<CircuitAssignModalProps> = ({
             >
               <GitBranch className="w-3.5 h-3.5" />
               <span>По линиям</span>
-              <span className="ml-1 px-1.5 py-0.5 rounded bg-slate-200/80 text-[10px] font-mono text-slate-700">
+              <span className="ml-1 px-1.5 py-0.5 rounded bg-slate-200/80 text-[11px] font-mono text-slate-700">
                 {facilityLines.length}
               </span>
             </button>
@@ -403,7 +403,7 @@ export const CircuitAssignModal: React.FC<CircuitAssignModalProps> = ({
             >
               <ListChecks className="w-3.5 h-3.5" />
               <span>Точечно по стыкам</span>
-              <span className="ml-1 px-1.5 py-0.5 rounded bg-slate-200/80 text-[10px] font-mono text-slate-700">
+              <span className="ml-1 px-1.5 py-0.5 rounded bg-slate-200/80 text-[11px] font-mono text-slate-700">
                 {facilityJoints.length}
               </span>
             </button>
@@ -596,22 +596,22 @@ export const CircuitAssignModal: React.FC<CircuitAssignModalProps> = ({
 
                       <div className="flex items-center gap-2 shrink-0">
                         {isEmpty ? (
-                          <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-semibold">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500 text-[11px] font-semibold">
                             Нет стыков
                           </span>
                         ) : isFullInThis ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
                             <Check className="w-3 h-3" />
                             <span>Уже в контуре</span>
                           </span>
                         ) : inThisCircuit > 0 ? (
-                          <span className="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-800 text-[10px] font-semibold font-mono">
+                          <span className="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-sky-800 text-[11px] font-semibold font-mono">
                             В контуре: {inThisCircuit} из {totalJoints}
                           </span>
                         ) : null}
 
                         {otherCircuits.length > 0 && (
-                          <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold max-w-[180px] truncate">
+                          <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold max-w-[180px] truncate">
                             Другой: {otherCircuits.join(', ')}
                           </span>
                         )}
@@ -632,7 +632,7 @@ export const CircuitAssignModal: React.FC<CircuitAssignModalProps> = ({
           ) : (
             <div className="border border-slate-200 rounded-xl overflow-hidden">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                   <tr>
                     <th className="w-9 px-3 py-2 text-center">Выбор</th>
                     <th className="px-3 py-2">Линия</th>
@@ -687,20 +687,20 @@ export const CircuitAssignModal: React.FC<CircuitAssignModalProps> = ({
                               {formatDateDDMMYY(j.weldingDate)}
                             </span>
                           ) : (
-                            <span className="text-[11px] text-slate-400">Не сварен</span>
+                            <span className="text-[11px] text-slate-500">Не сварен</span>
                           )}
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap">
                           {inThis ? (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-semibold">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
                               Текущий контур
                             </span>
                           ) : bound.name ? (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">
+                            <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
                               {bound.name}
                             </span>
                           ) : (
-                            <span className="text-[11px] text-slate-400">Не назначен</span>
+                            <span className="text-[11px] text-slate-500">Не назначен</span>
                           )}
                         </td>
                       </tr>

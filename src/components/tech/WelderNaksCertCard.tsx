@@ -60,7 +60,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
             />
             <ShieldCheck
               className={`w-3.5 h-3.5 ${
-                cert.isGazpromAttested ? 'text-sky-700' : 'text-slate-400'
+                cert.isGazpromAttested ? 'text-sky-700' : 'text-slate-500'
               }`}
             />
             <span
@@ -73,7 +73,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
           </label>
           {certExpiryStatus && certExpiryStatus.badgeVariant !== 'unknown' && (
             <span
-              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+              className={`text-[11px] font-semibold px-1.5 py-0.5 rounded ${
                 certExpiryStatus.badgeVariant === 'expired'
                   ? 'bg-rose-50 text-rose-700 border border-rose-200'
                   : certExpiryStatus.badgeVariant === 'expiring'
@@ -88,7 +88,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
         <button
           type="button"
           onClick={onRemove}
-          className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+          className="p-1 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
           title="Удалить удостоверение"
           aria-label={`Удалить удостоверение №${index + 1}`}
         >
@@ -99,7 +99,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
       {/* Основные реквизиты: способ, № удостоверения, даты, отметка о работе */}
       <div className="grid grid-cols-1 sm:grid-cols-[95px_1fr_126px_126px_138px] gap-2 items-end">
         <div>
-          <label className="block text-[10px] text-slate-500 mb-0.5">
+          <label className="block text-[11px] text-slate-500 mb-0.5">
             Способ
           </label>
           <select
@@ -118,7 +118,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
           </select>
         </div>
         <div>
-          <label className="block text-[10px] text-slate-500 mb-0.5">
+          <label className="block text-[11px] text-slate-500 mb-0.5">
             № удостоверения НАКС *
           </label>
           <input
@@ -130,7 +130,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
           />
         </div>
         <div>
-          <label className="block text-[10px] text-slate-500 mb-0.5">
+          <label className="block text-[11px] text-slate-500 mb-0.5">
             Выдано
           </label>
           <input
@@ -141,7 +141,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
           />
         </div>
         <div>
-          <label className="block text-[10px] text-slate-500 mb-0.5">
+          <label className="block text-[11px] text-slate-500 mb-0.5">
             Действует до
           </label>
           <input
@@ -152,9 +152,9 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
           />
         </div>
         <div>
-          <label className="flex items-center justify-between text-[10px] text-slate-500 mb-0.5">
+          <label className="flex items-center justify-between text-[11px] text-slate-500 mb-0.5">
             <span>Отметка о работе</span>
-            <span className="text-slate-400">необязательно</span>
+            <span className="text-slate-500">необязательно</span>
           </label>
           <input
             type="date"
@@ -169,7 +169,7 @@ export const WelderNaksCertCard: React.FC<WelderNaksCertCardProps> = ({
 
       {workStatus && workStatus.badgeVariant !== 'unknown' && (
         <div
-          className={`text-[10px] font-medium px-2 py-1 rounded border ${
+          className={`text-[11px] font-medium px-2 py-1 rounded border ${
             workStatus.badgeVariant === 'expired'
               ? 'bg-rose-50 text-rose-700 border-rose-200'
               : workStatus.badgeVariant === 'expiring'

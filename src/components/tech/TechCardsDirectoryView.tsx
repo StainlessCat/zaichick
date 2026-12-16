@@ -708,7 +708,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                           <Paperclip className="w-3.5 h-3.5" />
                           <span className="hidden sm:inline">Сканы</span>
                           {docsCount > 0 && (
-                            <span className="font-mono tabular-nums text-[10px] text-sky-200">
+                            <span className="font-mono tabular-nums text-[11px] text-sky-200">
                               {docsCount}
                             </span>
                           )}
@@ -742,14 +742,14 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                                     onDeleteTechCard(tc.id);
                                     setConfirmDeleteTcId(null);
                                   }}
-                                  className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 cursor-pointer"
+                                  className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold hover:bg-red-700 cursor-pointer"
                                 >
                                   Удалить
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteTcId(null)}
-                                  className="px-1.5 py-0.5 rounded text-slate-700 text-[10px] font-semibold cursor-pointer"
+                                  className="px-1.5 py-0.5 rounded text-slate-700 text-[11px] font-semibold cursor-pointer"
                                 >
                                   Отмена
                                 </button>
@@ -775,7 +775,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                         <div className="font-semibold text-slate-900">{tc.title}</div>
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                           <span
-                            className={`px-1.5 py-0.25 rounded border text-[10px] font-semibold ${getApprovalStatusClasses(
+                            className={`px-1.5 py-0.25 rounded border text-[11px] font-semibold ${getApprovalStatusClasses(
                               approvalStatus
                             )}`}
                           >
@@ -805,7 +805,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                       </div>
                       {usageCounts && (
                         <span
-                          className={`shrink-0 px-2 py-0.5 rounded text-[10px] font-mono tabular-nums font-semibold border ${
+                          className={`shrink-0 px-2 py-0.5 rounded text-[11px] font-mono tabular-nums font-semibold border ${
                             usedJointsCount > 0
                               ? 'bg-sky-50 text-[#1e3799] border-sky-200'
                               : 'bg-slate-50 text-slate-500 border-slate-200'
@@ -831,7 +831,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                         return (
                           <>
                             <div>
-                              <div className="text-[10px] text-slate-500">Диаметры</div>
+                              <div className="text-[11px] text-slate-500">Диаметры</div>
                               {diffDiam ? (
                                 <div className="font-mono tabular-nums font-bold text-[#1e3799] text-[11px]">
                                   <div>Э1: Ø {bounds.elem1MinDiameterMm}–{bounds.elem1MaxDiameterMm} мм</div>
@@ -844,7 +844,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                               )}
                             </div>
                             <div>
-                              <div className="text-[10px] text-slate-500">Толщина S</div>
+                              <div className="text-[11px] text-slate-500">Толщина S</div>
                               {diffWall ? (
                                 <div className="font-mono tabular-nums font-bold text-[#1e3799] text-[11px]">
                                   <div>Э1: {bounds.elem1MinWallThicknessMm}–{bounds.elem1MaxWallThicknessMm} мм</div>
@@ -856,7 +856,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                                 </div>
                               )}
                               {tc.maxJoinedWallThicknessMm && !diffWall ? (
-                                <span className="block text-[10px] font-normal text-slate-600 font-mono tabular-nums">
+                                <span className="block text-[11px] font-normal text-slate-600 font-mono tabular-nums">
                                   Sn макс ≤ {tc.maxJoinedWallThicknessMm} мм
                                 </span>
                               ) : null}
@@ -865,7 +865,7 @@ export const TechCardsDirectoryView: React.FC<TechCardsDirectoryViewProps> = ({
                         );
                       })()}
                       <div className="col-span-2">
-                        <div className="text-[10px] text-slate-500">Сочетания элементов</div>
+                        <div className="text-[11px] text-slate-500">Сочетания элементов</div>
                         <div
                           className="font-semibold text-slate-800"
                           title={combinations.join(' · ')}

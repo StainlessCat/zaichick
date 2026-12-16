@@ -148,14 +148,14 @@ export const JournalGostTable: React.FC<JournalGostTableProps> = ({
             <tr>
               <td
                 colSpan={17}
-                className="py-14 text-center text-xs text-slate-400 bg-white"
+                className="py-14 text-center text-xs text-slate-500 bg-white"
               >
                 <div className="flex flex-col items-center justify-center gap-1.5">
                   <BookOpen className="w-8 h-8 text-slate-300 stroke-1" />
                   <span className="font-semibold text-slate-700">
                     В журнале нет записей по заданным условиям
                   </span>
-                  <span className="text-[11px] text-slate-400 max-w-md">
+                  <span className="text-[11px] text-slate-500 max-w-md">
                     {selectedLineKey !== 'ALL'
                       ? `По выбранной линии «${activeLineDisplayLabel}» отсутствуют сваренные стыки, соответствующие активным фильтрам.`
                       : 'В текущей выборке отсутствуют сваренные стыки с заполненной датой сварки.'}

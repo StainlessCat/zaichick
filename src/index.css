@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+@theme {
+  --color-brand: var(--brand-navy);
+  --color-brand-dark: var(--brand-navy-dark);
+  --color-surface: var(--surface-card);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-border-strong: var(--border-strong);
+  --color-text-primary: var(--text-primary);
+  --color-text-muted: var(--text-muted);
+}
+
 @layer base {
   :root {
     --font-display: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -12,6 +22,33 @@
     --brand-nav-bg: #162a75;
     --brand-sky: #e8f1fc;
     --app-bg: #f4f7fb;
+    --surface-card: #ffffff;
+    --surface-subtle: #f8fafc;
+    --surface-elevated: #eef2f6;
+    --border-subtle: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    --table-header-bg: #eef2f6;
+    --table-stripe-bg: #f8fafc;
+    --table-hover-bg: #eef2ff;
+  }
+
+  html.dark {
+    --app-bg: #0f172a;
+    --surface-card: #1e293b;
+    --surface-subtle: #162032;
+    --surface-elevated: #273449;
+    --border-subtle: #334155;
+    --border-strong: #475569;
+    --text-primary: #f1f5f9;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --table-header-bg: #162032;
+    --table-stripe-bg: #192335;
+    --table-hover-bg: #26354d;
+    color-scheme: dark;
   }
 
   html {
@@ -33,7 +70,7 @@
   body {
     font-family: var(--font-sans);
     background-color: var(--app-bg, #f4f7fb) !important;
-    color: #0f172a;
+    color: var(--text-primary, #0f172a);
     font-feature-settings: var(--font-feature-settings);
   }
 
@@ -373,4 +410,240 @@ main span[class*='rounded'].bg-rose-100,
   border-right: 0 !important;
   border-bottom: 0 !important;
   border-left: 1px solid #cbd5e1 !important;
+}
+
+/* Глобальный клавиатурный фокус (WCAG 2.2 AA) */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible,
+[role='tab']:focus-visible,
+[tabindex]:not([tabindex='-1']):focus-visible {
+  outline: 2px solid var(--brand-navy);
+  outline-offset: 1px;
+}
+
+header button:focus-visible,
+header a:focus-visible,
+header [role='button']:focus-visible {
+  outline-color: #ffffff;
+}
+
+/* Уважение системной настройки снижения анимаций */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Компактный режим плотности таблиц (Плотный 30px вместо Комфорт 38px) */
+html[data-table-density='compact'] main table tbody td,
+html[data-table-density='compact'] [role='dialog'] table tbody td {
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+  line-height: 1.25 !important;
+}
+
+html[data-table-density='compact'] main table thead th,
+html[data-table-density='compact'] [role='dialog'] table thead th {
+  padding-top: 5px !important;
+  padding-bottom: 5px !important;
+}
+
+/* Тёмный «Диспетчерский / ЛНК» режим (Dark Industrial / Low-Glare) */
+html.dark * {
+  scrollbar-color: #475569 #162032;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: #162032;
+  border-top-color: #334155;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+  border-color: #162032;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+html.dark main .bg-white,
+html.dark [role='dialog'] .bg-white,
+html.dark [role='alertdialog'] .bg-white,
+html.dark [role='menu'].bg-white,
+html.dark [role='dialog'].bg-white,
+html.dark .zaychick-drawer-panel {
+  background-color: var(--surface-card) !important;
+  color: var(--text-primary);
+}
+
+html.dark main .bg-slate-50,
+html.dark main .bg-slate-50\/60,
+html.dark main .bg-slate-50\/80,
+html.dark main .bg-\[\#f8fafd\],
+html.dark [role='dialog'] .bg-slate-50,
+html.dark [role='dialog'] .bg-slate-50\/60,
+html.dark [role='dialog'] .bg-\[\#f8fafd\] {
+  background-color: var(--surface-subtle) !important;
+}
+
+html.dark main .bg-slate-100,
+html.dark [role='dialog'] .bg-slate-100,
+html.dark [role='menu'] .bg-slate-100 {
+  background-color: var(--surface-elevated) !important;
+}
+
+html.dark main .hover\:bg-slate-50:hover,
+html.dark main .hover\:bg-slate-100:hover,
+html.dark [role='dialog'] .hover\:bg-slate-50:hover,
+html.dark [role='dialog'] .hover\:bg-slate-100:hover,
+html.dark [role='menu'] .hover\:bg-slate-50:hover {
+  background-color: var(--table-hover-bg) !important;
+}
+
+html.dark main .border-slate-100,
+html.dark main .border-slate-200,
+html.dark main .border-slate-300,
+html.dark [role='dialog'] .border-slate-100,
+html.dark [role='dialog'] .border-slate-200,
+html.dark [role='dialog'] .border-slate-300,
+html.dark [role='alertdialog'] .border-slate-200,
+html.dark [role='alertdialog'] .border-slate-300,
+html.dark [role='menu'].border-slate-300,
+html.dark .zaychick-drawer-panel {
+  border-color: var(--border-subtle) !important;
+}
+
+html.dark main .text-slate-900,
+html.dark main .text-slate-800,
+html.dark [role='dialog'] .text-slate-900,
+html.dark [role='dialog'] .text-slate-800,
+html.dark [role='alertdialog'] .text-slate-900,
+html.dark [role='menu'] .text-slate-900 {
+  color: var(--text-primary) !important;
+}
+
+html.dark main .text-slate-700,
+html.dark main .text-slate-600,
+html.dark [role='dialog'] .text-slate-700,
+html.dark [role='dialog'] .text-slate-600,
+html.dark [role='menu'] .text-slate-700 {
+  color: var(--text-secondary) !important;
+}
+
+html.dark main .text-slate-500,
+html.dark [role='dialog'] .text-slate-500,
+html.dark [role='menu'] .text-slate-500 {
+  color: var(--text-muted) !important;
+}
+
+html.dark main .text-\[\#1e3799\],
+html.dark [role='dialog'] .text-\[\#1e3799\],
+html.dark [role='menu'] .text-\[\#1e3799\] {
+  color: #93c5fd !important;
+}
+
+html.dark main input:not([type='checkbox']):not([type='radio']),
+html.dark main select,
+html.dark main textarea,
+html.dark [role='dialog'] input:not([type='checkbox']):not([type='radio']),
+html.dark [role='dialog'] select,
+html.dark [role='dialog'] textarea {
+  background-color: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: #475569 !important;
+}
+
+html.dark table thead:not([class*="bg-[#1e3799]"]) tr:not([class*="bg-[#1e3799]"]) th:not([class*="bg-[#1e3799]"]) {
+  background-color: var(--table-header-bg) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border-subtle) !important;
+}
+
+html.dark main table tbody tr,
+html.dark [role='dialog'] table tbody tr {
+  background-color: var(--surface-card);
+  color: var(--text-primary);
+}
+
+html.dark main table tbody tr:nth-child(even),
+html.dark [role='dialog'] table tbody tr:nth-child(even) {
+  background-color: var(--table-stripe-bg);
+}
+
+html.dark main table tbody tr:hover,
+html.dark [role='dialog'] table tbody tr:hover {
+  background-color: var(--table-hover-bg) !important;
+}
+
+html.dark main table tbody td,
+html.dark [role='dialog'] table tbody td {
+  border-color: var(--border-subtle) !important;
+  color: var(--text-primary);
+}
+
+html.dark table tbody td span[class*='rounded'].bg-emerald-50,
+html.dark table tbody td span[class*='rounded'].bg-emerald-100,
+html.dark table tbody td span[class*='rounded'].bg-sky-50,
+html.dark table tbody td span[class*='rounded'].bg-sky-100,
+html.dark main span[class*='rounded'].bg-emerald-50,
+html.dark main span[class*='rounded'].bg-emerald-100,
+html.dark main span[class*='rounded'].bg-sky-50,
+html.dark main span[class*='rounded'].bg-sky-100,
+html.dark [role='dialog'] span[class*='rounded'].bg-emerald-50,
+html.dark [role='dialog'] span[class*='rounded'].bg-emerald-100,
+html.dark [role='dialog'] span[class*='rounded'].bg-sky-50,
+html.dark [role='dialog'] span[class*='rounded'].bg-sky-100 {
+  background-color: #162032 !important;
+  color: #e2e8f0 !important;
+  border-color: #475569 !important;
+}
+
+html.dark main .bg-red-50,
+html.dark main .bg-rose-50,
+html.dark [role='dialog'] .bg-red-50,
+html.dark [role='dialog'] .bg-rose-50 {
+  background-color: rgba(153, 27, 27, 0.35) !important;
+  color: #fecaca !important;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+}
+
+html.dark main .bg-amber-50,
+html.dark [role='dialog'] .bg-amber-50 {
+  background-color: rgba(146, 64, 14, 0.35) !important;
+  color: #fde68a !important;
+  border-color: rgba(251, 191, 36, 0.45) !important;
+}
+
+/* 100% белый лист A4 для печатных форм даже при включённом тёмном режиме */
+html.dark .booklet-page,
+html.dark .print-sheet,
+html.dark [data-print-sheet='true'] {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  border-color: #cbd5e1 !important;
+}
+
+html.dark .booklet-page *,
+html.dark .print-sheet *,
+html.dark [data-print-sheet='true'] * {
+  color: inherit;
+}
+
+@media print {
+  html.dark,
+  html.dark body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    color-scheme: light;
+  }
 }

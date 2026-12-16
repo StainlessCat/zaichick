@@ -71,13 +71,13 @@ export const WelderNaksTechScopeEditor: React.FC<WelderNaksTechScopeEditorProps>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           )}
           <SlidersHorizontal className="w-3.5 h-3.5 text-[#1e3799] shrink-0" />
-          <span className="text-[10px] font-bold uppercase tracking-wide text-slate-700">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
             Технологические параметры допуска
           </span>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono truncate">
+        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono truncate">
           {filledCount === 0 ? (
-            <span className="text-slate-400 font-sans">Не заполнено</span>
+            <span className="text-slate-500 font-sans">Не заполнено</span>
           ) : (
             <span className="truncate text-[#1e3799] font-semibold">
               {[
@@ -100,7 +100,7 @@ export const WelderNaksTechScopeEditor: React.FC<WelderNaksTechScopeEditorProps>
           {/* Строка 1: Вид шва и Вид деталей */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <div className="text-[10px] font-semibold text-slate-500 mb-1">
+              <div className="text-[11px] font-semibold text-slate-500 mb-1">
                 Вид шва
               </div>
               <div className="flex flex-wrap gap-1">
@@ -126,7 +126,7 @@ export const WelderNaksTechScopeEditor: React.FC<WelderNaksTechScopeEditorProps>
             </div>
 
             <div>
-              <div className="text-[10px] font-semibold text-slate-500 mb-1">
+              <div className="text-[11px] font-semibold text-slate-500 mb-1">
                 Вид свариваемых деталей
               </div>
               <div className="flex flex-wrap gap-1">
@@ -154,7 +154,7 @@ export const WelderNaksTechScopeEditor: React.FC<WelderNaksTechScopeEditorProps>
 
           {/* Строка 2: Корень шва и вид соединения */}
           <div>
-            <div className="text-[10px] font-semibold text-slate-500 mb-1">
+            <div className="text-[11px] font-semibold text-slate-500 mb-1">
               Вид соединения и корень шва
             </div>
             <div className="flex flex-wrap gap-1">
@@ -184,7 +184,7 @@ export const WelderNaksTechScopeEditor: React.FC<WelderNaksTechScopeEditorProps>
           {/* Строка 3: Положения при сварке */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-[10px] font-semibold text-slate-500">
+              <span className="text-[11px] font-semibold text-slate-500">
                 Положения при сварке
               </span>
               <button
@@ -197,7 +197,7 @@ export const WelderNaksTechScopeEditor: React.FC<WelderNaksTechScopeEditorProps>
                         : [...STANDARD_ALL_POSITIONS],
                   })
                 }
-                className="text-[10px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
+                className="text-[11px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
               >
                 {weldingPositions.length >= STANDARD_ALL_POSITIONS.length
                   ? 'Очистить'
@@ -231,7 +231,7 @@ export const WelderNaksTechScopeEditor: React.FC<WelderNaksTechScopeEditorProps>
           {/* Строка 4: Типы покрытий электродов (актуально для РД / РАД+РД) */}
           {showElectrodeCoatings && (
             <div>
-              <div className="text-[10px] font-semibold text-slate-500 mb-1">
+              <div className="text-[11px] font-semibold text-slate-500 mb-1">
                 Типы покрытий электродов
               </div>
               <div className="flex flex-wrap gap-1">

@@ -279,7 +279,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                 <div>{w.fullName}</div>
                 {!w.isBrigade &&
                   (w.qualificationGrade || w.weldingExperience || w.birthDate) && (
-                    <div className="mt-0.5 text-[10px] font-normal text-slate-500">
+                    <div className="mt-0.5 text-[11px] font-normal text-slate-500">
                       {[
                         w.qualificationGrade || '',
                         w.weldingExperience ? `стаж ${w.weldingExperience}` : '',
@@ -315,11 +315,11 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                           className="space-y-0.5"
                         >
                           <div className="flex flex-wrap items-center gap-1 text-[11px]">
-                            <span className="px-1.5 py-0.25 rounded bg-slate-100 border border-slate-200 text-[#1e3799] font-bold text-[10px] shrink-0">
+                            <span className="px-1.5 py-0.25 rounded bg-slate-100 border border-slate-200 text-[#1e3799] font-bold text-[11px] shrink-0">
                               {c.weldingType}
                             </span>
                             {c.isGazpromAttested && (
-                              <span className="px-1 py-0.25 rounded bg-sky-100 text-[#1e3799] border border-sky-300 font-sans font-bold text-[9px] shrink-0">
+                              <span className="px-1 py-0.25 rounded bg-sky-100 text-[#1e3799] border border-sky-300 font-sans font-bold text-[11px] shrink-0">
                                 Газпром
                               </span>
                             )}
@@ -338,7 +338,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                                     })
                                   }
                                   title={`Открыть сканы удостоверения ${c.certNumber}`}
-                                  className="inline-flex items-center gap-0.5 px-1 py-0.25 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 font-sans font-semibold text-[9px] hover:bg-emerald-100 cursor-pointer shrink-0"
+                                  className="inline-flex items-center gap-0.5 px-1 py-0.25 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 font-sans font-semibold text-[11px] hover:bg-emerald-100 cursor-pointer shrink-0"
                                 >
                                   <Paperclip className="w-2.5 h-2.5" />
                                   <span>{certScans.length}</span>
@@ -347,13 +347,13 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                             })()}
                           </div>
                           {opoStr && (
-                            <div className="text-[10px] font-sans text-slate-500 pl-0.5 truncate">
+                            <div className="text-[11px] font-sans text-slate-500 pl-0.5 truncate">
                               {opoStr}
                             </div>
                           )}
                           {metaLine && (
                             <div
-                              className="text-[10px] font-sans text-slate-400 pl-0.5 truncate"
+                              className="text-[11px] font-sans text-slate-500 pl-0.5 truncate"
                               title={metaLine}
                             >
                               {metaLine}
@@ -381,19 +381,19 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                   </span>
                 </div>
                 {certStatus.badgeVariant === 'expired' && (
-                  <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-300">
+                  <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-300">
                     <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
                     {certStatus.message}
                   </span>
                 )}
                 {certStatus.badgeVariant === 'expiring' && (
-                  <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                  <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                     {certStatus.message}
                   </span>
                 )}
                 {certStatus.badgeVariant === 'valid' && (
-                  <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                     {certStatus.message}
                   </span>
@@ -412,7 +412,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                     {w.allowedMethods.map((m) => (
                       <span
                         key={m}
-                        className="px-1 py-0.25 rounded bg-sky-50 text-[#1e3799] border border-sky-200/80 font-mono text-[10px] font-semibold"
+                        className="px-1 py-0.25 rounded bg-sky-50 text-[#1e3799] border border-sky-200/80 font-mono text-[11px] font-semibold"
                       >
                         {m}
                       </span>
@@ -420,7 +420,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                     {(w.steelGroups || []).map((sg) => (
                       <span
                         key={sg}
-                        className="px-1 py-0.25 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono text-[10px]"
+                        className="px-1 py-0.25 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono text-[11px]"
                       >
                         {sg}
                       </span>
@@ -458,7 +458,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                                   })
                                 }
                                 title={`Открыть сканы допускного листа № ${s.number}`}
-                                className="inline-flex items-center gap-0.5 px-1 py-0.25 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 font-sans font-semibold text-[9px] hover:bg-emerald-100 cursor-pointer shrink-0"
+                                className="inline-flex items-center gap-0.5 px-1 py-0.25 rounded bg-emerald-50 text-emerald-700 border border-emerald-300 font-sans font-semibold text-[11px] hover:bg-emerald-100 cursor-pointer shrink-0"
                               >
                                 <Paperclip className="w-2.5 h-2.5" />
                                 <span>{sheetScans.length}</span>
@@ -467,7 +467,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                           </div>
                           {summary && (
                             <div
-                              className="text-[10px] font-sans text-slate-500 truncate max-w-[210px]"
+                              className="text-[11px] font-sans text-slate-500 truncate max-w-[210px]"
                               title={summary}
                             >
                               {summary}
@@ -498,7 +498,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                     className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold ${
                       usedCount > 0
                         ? 'bg-sky-50 text-[#1e3799] border border-sky-200'
-                        : 'text-slate-400'
+                        : 'text-slate-500'
                     }`}
                   >
                     {usedCount}
@@ -520,14 +520,14 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                         onDeleteWelder?.(w.stamp);
                         setConfirmDeleteWelderStamp(null);
                       }}
-                      className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 cursor-pointer"
+                      className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold hover:bg-red-700 cursor-pointer"
                     >
                       Удалить
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteWelderStamp(null)}
-                      className="px-1.5 py-0.5 rounded border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                      className="px-1.5 py-0.5 rounded border border-slate-300 text-slate-600 text-[11px] cursor-pointer"
                     >
                       Отмена
                     </button>
@@ -551,14 +551,14 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                       >
                         <Paperclip className="w-4 h-4" />
                         {(w.documents?.length || 0) > 0 && (
-                          <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-mono font-bold leading-[14px] text-center">
+                          <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-mono font-bold leading-[14px] text-center">
                             {w.documents!.length}
                           </span>
                         )}
                       </button>
                     )}
                     {!canEdit ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 ml-0.5">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 ml-0.5">
                         <Lock className="w-3.5 h-3.5" />
                       </span>
                     ) : (
@@ -575,7 +575,7 @@ export const WeldersTable: React.FC<WeldersTableProps> = ({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteWelderStamp(w.stamp)}
-                            className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                            className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                             title={`Удалить клеймо «${w.stamp}»`}
                           >
                             <Trash2 className="w-4 h-4" />

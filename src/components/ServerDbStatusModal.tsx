@@ -459,11 +459,11 @@ export const ServerDbStatusModal: React.FC<ServerDbStatusModalProps> = ({
       aria-label="Администрирование и статус СУБД"
     >
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/50"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Шапка модального окна */}
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-3">
@@ -680,28 +680,28 @@ export const ServerDbStatusModal: React.FC<ServerDbStatusModalProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <div className="p-2.5 rounded-lg bg-white border border-slate-200">
-                    <div className="text-[10px] font-mono text-slate-400">weld_joints</div>
+                    <div className="text-[11px] font-mono text-slate-500">weld_joints</div>
                     <div className="font-bold text-slate-900 mt-0.5">Сварные стыки</div>
                     <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                       {dbMeta?.counts.joints ?? joints.length} зап.
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-white border border-slate-200">
-                    <div className="text-[10px] font-mono text-slate-400">project_linelist</div>
+                    <div className="text-[11px] font-mono text-slate-500">project_linelist</div>
                     <div className="font-bold text-slate-900 mt-0.5">Лайнлист</div>
                     <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                       {dbMeta?.counts.projectLineList ?? projectLineList.length} зап.
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-white border border-slate-200">
-                    <div className="text-[10px] font-mono text-slate-400">lrv_catalog</div>
+                    <div className="text-[11px] font-mono text-slate-500">lrv_catalog</div>
                     <div className="font-bold text-slate-900 mt-0.5">База материалов</div>
                     <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                       {dbMeta?.counts.lrvCatalog ?? lrvCatalog.length} зап.
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-white border border-slate-200">
-                    <div className="text-[10px] font-mono text-slate-400">welders / tech_cards</div>
+                    <div className="text-[11px] font-mono text-slate-500">welders / tech_cards</div>
                     <div className="font-bold text-slate-900 mt-0.5">НАКС и ТК</div>
                     <div className="font-mono font-bold text-sm text-[#1e3799] tabular-nums">
                       {(dbMeta?.counts.welders ?? 0) + (dbMeta?.counts.techCards ?? 0)} зап.
@@ -798,13 +798,13 @@ export const ServerDbStatusModal: React.FC<ServerDbStatusModalProps> = ({
                           <span className="font-mono text-[#1e3799]">{sess.userLogin}</span>
                           <span className="text-slate-500">· {sess.deviceLabel}</span>
                           {sess.ipAddress && (
-                            <span className="font-mono text-slate-400">· {sess.ipAddress}</span>
+                            <span className="font-mono text-slate-500">· {sess.ipAddress}</span>
                           )}
-                          <span className="text-slate-400 tabular-nums">
+                          <span className="text-slate-500 tabular-nums">
                             · {formatTimestampDDMMYY(sess.lastSeenAt)}
                           </span>
                           {sess.isCurrent && (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">
                               Текущая
                             </span>
                           )}
@@ -836,7 +836,7 @@ export const ServerDbStatusModal: React.FC<ServerDbStatusModalProps> = ({
                     ))}
                   </div>
                 ) : (
-                  <div className="text-[11px] text-slate-400">Нет данных об активных сессиях.</div>
+                  <div className="text-[11px] text-slate-500">Нет данных об активных сессиях.</div>
                 )}
               </div>
             </div>

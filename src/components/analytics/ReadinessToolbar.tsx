@@ -145,7 +145,7 @@ export const ReadinessToolbar: React.FC<ReadinessToolbarProps> = ({
                           key={col.key}
                           className={`flex items-center gap-2 px-1.5 py-1 rounded text-xs select-none ${
                             disabled
-                              ? 'text-slate-400 cursor-not-allowed'
+                              ? 'text-slate-500 cursor-not-allowed'
                               : 'text-slate-700 hover:bg-slate-50 cursor-pointer'
                           }`}
                         >
@@ -217,7 +217,7 @@ export const ReadinessToolbar: React.FC<ReadinessToolbarProps> = ({
                 type="button"
                 onClick={() => onSearchQueryChange('')}
                 aria-label="Очистить поиск"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -266,7 +266,7 @@ export const ReadinessToolbar: React.FC<ReadinessToolbarProps> = ({
               aria-label="Дата сварки от"
               className="h-8 px-2 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#1e3799]"
             />
-            <span className="text-slate-400 text-xs">—</span>
+            <span className="text-slate-500 text-xs">—</span>
             <input
               type="date"
               value={weldingDateTo}

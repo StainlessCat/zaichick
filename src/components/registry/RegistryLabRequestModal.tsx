@@ -275,10 +275,10 @@ export const RegistryLabRequestModal: React.FC<RegistryLabRequestModalProps> = (
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-xs no-print"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/40 no-print zaychick-drawer-wrap"
     >
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="px-5 py-4 bg-gradient-to-r from-[#1e3799] to-[#15276e] text-white flex items-center justify-between">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-lg max-w-xl w-full overflow-hidden flex flex-col max-h-[90vh] zaychick-drawer-panel">
+        <div className="px-5 py-4 bg-[#1e3799] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <Radiation className="w-5 h-5 text-amber-400" />
             <div>
@@ -352,7 +352,7 @@ export const RegistryLabRequestModal: React.FC<RegistryLabRequestModalProps> = (
                     }
                     className={`flex flex-col gap-0.5 px-2.5 py-2 rounded-lg border transition-colors ${
                       isDisabled
-                        ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-65'
+                        ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed opacity-65'
                         : isChecked
                         ? 'bg-[#e8f1fc] border-[#1e3799] text-[#1e3799] cursor-pointer'
                         : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 cursor-pointer'
@@ -370,12 +370,12 @@ export const RegistryLabRequestModal: React.FC<RegistryLabRequestModalProps> = (
                         <span>{method}</span>
                       </span>
                       {info && info.planPct > 0 && (
-                        <span className="text-[10px] font-mono tabular-nums font-semibold">
+                        <span className="text-[11px] font-mono tabular-nums font-semibold">
                           {info.planPct}%
                         </span>
                       )}
                     </div>
-                    <span className="text-[10px] text-slate-500 truncate">
+                    <span className="text-[11px] text-slate-500 truncate">
                       {METHOD_FULL_LABELS[method]}
                     </span>
                   </label>

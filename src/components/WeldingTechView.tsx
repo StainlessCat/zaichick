@@ -156,7 +156,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
             <Users className="w-3.5 h-3.5" />
             <span>Сварщики и бригады</span>
             <span
-              className={`px-1.5 py-0.25 rounded text-[10px] font-mono font-bold ${
+              className={`px-1.5 py-0.25 rounded text-[11px] font-mono font-bold ${
                 activeTab === 'welders'
                   ? 'bg-white/20 text-white'
                   : 'bg-slate-200/80 text-slate-700'
@@ -178,7 +178,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
             <ClipboardCheck className="w-3.5 h-3.5" />
             <span>Допускные листы</span>
             <span
-              className={`px-1.5 py-0.25 rounded text-[10px] font-mono font-bold ${
+              className={`px-1.5 py-0.25 rounded text-[11px] font-mono font-bold ${
                 activeTab === 'admission_sheets'
                   ? 'bg-white/20 text-white'
                   : 'bg-slate-200/80 text-slate-700'
@@ -200,7 +200,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
             <FileCheck2 className="w-3.5 h-3.5" />
             <span>Технологические карты</span>
             <span
-              className={`px-1.5 py-0.25 rounded text-[10px] font-mono font-bold ${
+              className={`px-1.5 py-0.25 rounded text-[11px] font-mono font-bold ${
                 activeTab === 'tech_cards'
                   ? 'bg-white/20 text-white'
                   : 'bg-slate-200/80 text-slate-700'
@@ -222,7 +222,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
             <PackageCheck className="w-3.5 h-3.5" />
             <span>Сварочные материалы и ВК</span>
             <span
-              className={`px-1.5 py-0.25 rounded text-[10px] font-mono font-bold ${
+              className={`px-1.5 py-0.25 rounded text-[11px] font-mono font-bold ${
                 activeTab === 'materials'
                   ? 'bg-white/20 text-white'
                   : 'bg-slate-200/80 text-slate-700'
@@ -244,7 +244,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
             <HardHat className="w-3.5 h-3.5" />
             <span>Ответственные лица</span>
             <span
-              className={`px-1.5 py-0.25 rounded text-[10px] font-mono font-bold ${
+              className={`px-1.5 py-0.25 rounded text-[11px] font-mono font-bold ${
                 activeTab === 'responsible_persons'
                   ? 'bg-white/20 text-white'
                   : 'bg-slate-200/80 text-slate-700'

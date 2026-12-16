@@ -47,7 +47,7 @@ export const ReadinessKpiGrid: React.FC<ReadinessKpiGridProps> = ({
         <div className="bg-white rounded-md border border-slate-300 px-3.5 py-2.5">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center justify-between gap-2">
             <span>Объём сварки EDI</span>
-            <span className="text-[10px] font-medium text-slate-400">Метод А</span>
+            <span className="text-[11px] font-medium text-slate-500">Метод А</span>
           </div>
           <div className="text-lg font-bold text-slate-900 tabular-nums mt-1 truncate">
             {summary.weldedEquivInches} / {summary.totalEquivInches} дюйм

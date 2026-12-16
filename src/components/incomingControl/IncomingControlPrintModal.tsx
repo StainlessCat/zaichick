@@ -5,6 +5,7 @@ import type { IncomingControlAct } from '../../types/incomingControl';
 import type { FacilityObject } from '../../types/welding';
 import { Form21Sp392Sheet } from './print/Form21Sp392Sheet';
 import { Form33Vsn012Sheet } from './print/Form33Vsn012Sheet';
+import { exportForm21ToXlsx } from './print/form21ExcelExport';
 import { exportForm33ToXlsx } from './print/form33ExcelExport';
 import { buildActExportBaseName } from './print/printFormatters';
 
@@ -75,16 +76,18 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {isForm33 && (
-            <button
-              type="button"
-              onClick={() => exportForm33ToXlsx(act, facilities)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1e3799] cursor-pointer"
-            >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
-              <span>Выгрузить в Excel</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() =>
+              isForm33
+                ? exportForm33ToXlsx(act, facilities)
+                : exportForm21ToXlsx(act, facilities)
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1e3799] cursor-pointer"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+            <span>Выгрузить в Excel</span>
+          </button>
           <button
             type="button"
             onClick={handlePrint}
@@ -144,16 +147,39 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
         }
         .ntd-ruled-field {
           line-height: 13.5pt;
-          border-bottom: 1px solid #000000;
-          background-image: linear-gradient(
+          border-top: none !important;
+          background-color: transparent !important;
+          background-image: repeating-linear-gradient(
             to bottom,
+            transparent 0,
             transparent calc(13.5pt - 1px),
             #000000 calc(13.5pt - 1px),
             #000000 13.5pt
           );
-          background-size: 100% 13.5pt;
-          background-position: 0 1px;
-          background-repeat: repeat-y;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .sp392-single-line {
+          line-height: 14pt;
+          min-height: 14pt;
+          border-top: none !important;
+          border-bottom: 1px solid #000000 !important;
+          background: transparent !important;
+          background-color: transparent !important;
+        }
+        .sp392-ruled-block {
+          line-height: 14pt;
+          min-height: 14pt;
+          border-top: none !important;
+          border-bottom: none !important;
+          background-color: transparent !important;
+          background-image: repeating-linear-gradient(
+            to bottom,
+            transparent 0,
+            transparent calc(14pt - 1px),
+            #000000 calc(14pt - 1px),
+            #000000 14pt
+          );
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
@@ -202,6 +228,24 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             size: A4 portrait;
             margin: 0;
           }
+          @page sp392 {
+            size: A4 portrait;
+            margin: 13mm 10mm 12mm 20mm;
+            @top-left {
+              content: "СП 392.1325800.2018";
+              font-family: 'Times New Roman', 'Liberation Serif', Times, serif;
+              font-size: 9.5pt;
+              color: #000000;
+              vertical-align: bottom;
+              padding-bottom: 2mm;
+            }
+          }
+          @page sp392:first {
+            margin: 0;
+            @top-left {
+              content: none;
+            }
+          }
           html,
           body.ic-printing-act {
             margin: 0 !important;
@@ -245,6 +289,11 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             box-sizing: border-box !important;
             page-break-inside: avoid;
             break-inside: avoid;
+          }
+          .ic-print-sheet.ic-print-sheet-21 {
+            page: sp392;
+            page-break-inside: auto !important;
+            break-inside: auto !important;
           }
           .ic-print-sheet.ic-print-sheet-33 {
             padding: 9mm 10mm 8mm 20mm !important;

@@ -48,7 +48,7 @@ export const PassportValidationBanner: React.FC<PassportValidationBannerProps> =
                 )
               </span>
             </div>
-            <span className="text-[10px] font-medium opacity-80">
+            <span className="text-[11px] font-medium opacity-80">
               {comprehensiveValidation.errors.length > 0
                 ? 'Исправьте критические ошибки перед сохранением'
                 : 'Рекомендации технадзора (сохранение разрешено)'}

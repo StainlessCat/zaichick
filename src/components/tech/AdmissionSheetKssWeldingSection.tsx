@@ -30,7 +30,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Способ сварки *
                 </label>
                 <select
@@ -49,7 +49,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Клейма КСС
                 </label>
                 <input
@@ -61,7 +61,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Группа и марка стали
                 </label>
                 <input
@@ -83,7 +83,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 )}
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Диаметр КСС, мм
                 </label>
                 <input
@@ -99,7 +99,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Толщина КСС, мм
                 </label>
                 <input
@@ -120,7 +120,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
 
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Вид деталей
                 </label>
                 <input
@@ -140,7 +140,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 )}
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Тип шва
                 </label>
                 <input
@@ -160,7 +160,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 )}
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Слои шва
                 </label>
                 <input
@@ -180,7 +180,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 )}
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Тип и вид соединения
                 </label>
                 <input
@@ -200,7 +200,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 )}
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Положение сварки
                 </label>
                 <input
@@ -223,7 +223,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Покрытие и марка электродов
                 </label>
                 <input
@@ -243,7 +243,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 )}
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Сварочное оборудование
                 </label>
                 <input
@@ -266,7 +266,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="sm:col-span-2">
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Шифр НД по сварке и технологических карт
                 </label>
                 <input
@@ -288,7 +288,7 @@ export const AdmissionSheetKssWeldingSection: React.FC<AdmissionSheetKssWeldingS
                 )}
               </div>
               <div>
-                <label className="block text-[10px] text-slate-600 mb-0.5">
+                <label className="block text-[11px] text-slate-600 mb-0.5">
                   Проволока / защитный газ
                 </label>
                 <input

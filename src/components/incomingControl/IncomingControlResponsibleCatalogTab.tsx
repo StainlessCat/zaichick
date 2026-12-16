@@ -286,7 +286,7 @@ export const IncomingControlResponsibleCatalogTab: React.FC<
             <h3 className="text-sm font-semibold text-slate-900">
               Каталог ответственных лиц
             </h3>
-            <span className="text-xs text-slate-400 tabular-nums">
+            <span className="text-xs text-slate-500 tabular-nums">
               · {scopedPersons.length}
             </span>
           </div>

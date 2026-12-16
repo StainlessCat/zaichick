@@ -208,7 +208,7 @@ export const ActSignedScanWidget: React.FC<ActSignedScanWidgetProps> = ({
                 <button
                   type="button"
                   onClick={() => onDetachDoc(doc.id)}
-                  className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  className="p-1.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                   title="Открепить скан"
                 >
                   <Trash2 className="w-3.5 h-3.5" />

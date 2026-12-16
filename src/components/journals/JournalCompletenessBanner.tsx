@@ -50,7 +50,7 @@ export const JournalCompletenessBanner: React.FC<
                 {pluralizeRu(totalJointsCount, 'стыка', 'стыков', 'стыков')} не
                 заполнены обязательные реквизиты
               </span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-900 font-semibold">
+              <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-900 font-semibold">
                 Требуется заполнение
               </span>
             </div>
@@ -179,12 +179,12 @@ export const JournalCompletenessBanner: React.FC<
                         №{item.jointNumber}
                       </span>
                       {item.lineNumber && (
-                        <span className="font-mono text-[10px] text-slate-500 truncate">
+                        <span className="font-mono text-[11px] text-slate-500 truncate">
                           {item.lineNumber}
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-700 leading-snug mt-0.5 line-clamp-2">
+                    <div className="text-[11px] text-slate-700 leading-snug mt-0.5 line-clamp-2">
                       {item.missingFields.map((f) => f.label).join('; ')}
                     </div>
                   </div>

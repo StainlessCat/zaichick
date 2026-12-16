@@ -215,10 +215,10 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
       aria-label="Импорт и экспорт данных о сварщиках"
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/45 zaychick-drawer-backdrop"
         onClick={handleClose}
       />
-      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5">
             <FileSpreadsheet className="w-5 h-5 text-sky-300" />
@@ -430,7 +430,7 @@ export const WeldersImportExportModal: React.FC<WeldersImportExportModalProps> =
                         {previewRows.map(({ imported, action }) => (
                           <tr
                             key={imported.stamp}
-                            className={action === 'skip' ? 'bg-slate-50/70 text-slate-400' : 'hover:bg-sky-50/40'}
+                            className={action === 'skip' ? 'bg-slate-50/70 text-slate-500' : 'hover:bg-sky-50/40'}
                           >
                             <td className="py-1.5 px-2.5 font-mono font-bold text-[#1e3799]">
                               {imported.stamp}

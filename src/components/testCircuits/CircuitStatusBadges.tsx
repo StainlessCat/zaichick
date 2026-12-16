@@ -8,7 +8,7 @@ export const SriStatusBadge: React.FC<{ status: SriStatus; compact?: boolean }> 
   compact = false,
 }) => {
   const label = SRI_STATUS_LABELS[status] || status;
-  const size = compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]';
+  const size = compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-[11px]';
 
   if (status === 'APPROVED') {
     return (
@@ -47,7 +47,7 @@ export const CircuitTestStatusBadge: React.FC<{
   compact?: boolean;
 }> = ({ status, compact = false }) => {
   const label = CIRCUIT_TEST_STATUS_LABELS[status] || status;
-  const size = compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]';
+  const size = compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-[11px]';
 
   if (status === 'TESTED') {
     return (
@@ -105,7 +105,7 @@ export const ReadinessMiniBar: React.FC<{
         />
       </div>
       {(secondaryText || defectCount > 0) && (
-        <div className="flex items-center justify-between gap-1.5 text-[10px]">
+        <div className="flex items-center justify-between gap-1.5 text-[11px]">
           {secondaryText ? (
             <span className="text-slate-500 font-mono tabular-nums truncate">
               {secondaryText}

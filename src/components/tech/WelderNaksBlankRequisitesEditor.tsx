@@ -46,13 +46,13 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
             <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           )}
           <FileBadge2 className="w-3.5 h-3.5 text-[#1e3799] shrink-0" />
-          <span className="text-[10px] font-bold uppercase tracking-wide text-slate-700">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-slate-700">
             Реквизиты протокола и бланка НАКС
           </span>
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-mono truncate">
+        <div className="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono truncate">
           {filledCount === 0 ? (
-            <span className="text-slate-400 font-sans">Не заполнено</span>
+            <span className="text-slate-500 font-sans">Не заполнено</span>
           ) : (
             <span className="truncate text-[#1e3799] font-semibold">
               {[
@@ -72,7 +72,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
           {/* Строка 1: Протокол и АЦ */}
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px_1fr_1.2fr] gap-2 items-end">
             <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
+              <label className="block text-[11px] text-slate-500 mb-0.5">
                 № протокола аттестации
               </label>
               <input
@@ -87,7 +87,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
             </div>
 
             <div>
-              <label className="flex items-center justify-between text-[10px] text-slate-500 mb-0.5">
+              <label className="flex items-center justify-between text-[11px] text-slate-500 mb-0.5">
                 <span>Дата протокола</span>
                 {cert.protocolDate && (
                   <span className="font-mono text-[#1e3799]">
@@ -106,7 +106,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
+              <label className="block text-[11px] text-slate-500 mb-0.5">
                 Вид аттестации
               </label>
               <input
@@ -127,7 +127,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
+              <label className="block text-[11px] text-slate-500 mb-0.5">
                 Аттестационный центр
               </label>
               <input
@@ -153,7 +153,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
           {/* Строка 2: Место, спецподготовка, аттестат соответствия */}
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.2fr_1fr_140px] gap-2 items-end">
             <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
+              <label className="block text-[11px] text-slate-500 mb-0.5">
                 Место проведения аттестации
               </label>
               <input
@@ -168,7 +168,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
+              <label className="block text-[11px] text-slate-500 mb-0.5">
                 Специальная подготовка
               </label>
               <input
@@ -183,7 +183,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-500 mb-0.5">
+              <label className="block text-[11px] text-slate-500 mb-0.5">
                 Аттестат соответствия АЦ №
               </label>
               <input
@@ -198,7 +198,7 @@ export const WelderNaksBlankRequisitesEditor: React.FC<
             </div>
 
             <div>
-              <label className="flex items-center justify-between text-[10px] text-slate-500 mb-0.5">
+              <label className="flex items-center justify-between text-[11px] text-slate-500 mb-0.5">
                 <span>Аттестат до</span>
                 {cert.attestationComplianceExpiryDate && (
                   <span className="font-mono text-[#1e3799]">

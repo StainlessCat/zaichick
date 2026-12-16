@@ -511,12 +511,12 @@ export const LaboratoryView: React.FC<LaboratoryViewProps> = (props) => {
 
       {pendingDeleteRequest && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50"
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="lab-delete-dialog-title"
         >
-          <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+          <div className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-md overflow-hidden">
             <div className="px-5 py-3.5 bg-rose-700 text-white flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <h3 id="lab-delete-dialog-title" className="text-sm font-bold">

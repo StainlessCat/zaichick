@@ -349,17 +349,17 @@ export const BulkEditModal: React.FC<BulkEditModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 zaychick-drawer-wrap"
       role="dialog"
       aria-modal="true"
       aria-label="Массовое редактирование стыков"
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/45 zaychick-drawer-backdrop"
         onClick={handleRequestClose}
       />
 
-      <div className="relative z-10 w-full max-w-2xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden">
+      <div className="relative z-10 w-full max-w-2xl bg-white rounded-xl shadow-lg border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden zaychick-drawer-panel">
         {/* Шапка цвета #1e3799 */}
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5">

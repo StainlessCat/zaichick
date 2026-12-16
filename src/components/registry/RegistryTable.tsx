@@ -1,6 +1,7 @@
 import { normalizeCorporateJointNumber } from '../../api/mappers';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { useUiPreferences } from '../../hooks/useUiPreferences';
 import {
   AlertTriangle,
   ArrowDown,
@@ -169,12 +170,19 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
     return map;
   }, [filteredAndSortedJoints, labRequests, welders, techCards]);
 
+  const { prefs: uiPrefs } = useUiPreferences();
+  const isCompactDensity = uiPrefs.tableDensity === 'compact';
+
   const rowVirtualizer = useVirtualizer({
     count: filteredAndSortedJoints.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 38,
+    estimateSize: () => (isCompactDensity ? 30 : 38),
     overscan: 12,
   });
+
+  useEffect(() => {
+    rowVirtualizer.measure();
+  }, [isCompactDensity, rowVirtualizer]);
 
   const virtualRows = rowVirtualizer.getVirtualItems();
   const totalHeight = rowVirtualizer.getTotalSize();
@@ -220,7 +228,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
         </span>
       );
     }
-    return <span className="text-slate-400 font-mono">{val || '—'}</span>;
+    return <span className="text-slate-500 font-mono">{val || '—'}</span>;
   };
 
   const renderLabRequestStatusCell = (
@@ -276,14 +284,14 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                 onOpenSubmitLabRequestForJoint(joint.id);
               }}
               title="Направить заявку в Лабораторию НК по данному стыку"
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1e3799] hover:bg-[#15276e] text-white text-[10px] font-bold transition-colors cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#1e3799] hover:bg-[#15276e] text-white text-[11px] font-bold transition-colors cursor-pointer shadow-2xs"
             >
               <Send className="w-2.5 h-2.5" />
               <span>Подать</span>
             </button>
           ) : (
             <span
-              className="text-[10px] text-amber-700 font-medium cursor-help"
+              className="text-[11px] text-amber-700 font-medium cursor-help"
               title={`Подача заявки заблокирована: ${validation.reasons.join('; ')}`}
             >
               <AlertTriangle className="w-3.5 h-3.5 text-amber-500 inline" />
@@ -584,7 +592,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                                 <span className="truncate">{corp.jointNumber}</span>
                                 {(isSupp || corp.isSupplementary) && (
                                   <span
-                                    className="ml-1.5 px-1 py-0.2 rounded text-[10px] font-semibold bg-sky-100 text-[#1e3799] shrink-0"
+                                    className="ml-1.5 px-1 py-0.2 rounded text-[11px] font-semibold bg-sky-100 text-[#1e3799] shrink-0"
                                     title="Доборный стык"
                                   >
                                     доб.
@@ -592,7 +600,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                                 )}
                                 {duplicateJointIds.has(joint.id) && (
                                   <span
-                                    className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-[10px] font-bold border border-red-300 shrink-0"
+                                    className="ml-1.5 px-1.5 py-0.5 rounded bg-red-100 text-red-800 text-[11px] font-bold border border-red-300 shrink-0"
                                     title="Критическая ошибка: номер этого стыка дублируется на данной линии!"
                                   >
                                     ДУБЛЬ
@@ -838,7 +846,7 @@ export const RegistryTable: React.FC<RegistryTableProps> = ({
                                       onDoubleClick={(e) => e.stopPropagation()}
                                       aria-label={`Быстро изменить поле`}
                                       title="Быстрый ввод в ячейке"
-                                      className="p-0.5 rounded text-slate-400 hover:text-[#1e3799] hover:bg-slate-200/70 opacity-0 group-hover/cell:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shrink-0"
+                                      className="p-0.5 rounded text-slate-500 hover:text-[#1e3799] hover:bg-slate-200/70 opacity-0 group-hover/cell:opacity-100 focus:opacity-100 transition-opacity cursor-pointer shrink-0"
                                     >
                                       <Pencil className="w-3 h-3" />
                                     </button>

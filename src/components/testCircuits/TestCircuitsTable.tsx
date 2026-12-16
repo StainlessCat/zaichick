@@ -68,7 +68,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
   return (
 <div className="overflow-x-auto">
   <table className="w-full text-left border-collapse text-xs">
-    <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
       <tr>
         <th className="px-4 py-3">
           <button
@@ -158,7 +158,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
               </div>
               {(!selectedObjectName || selectedObjectName === 'ALL') &&
                 circuit.objectName && (
-                  <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[200px]">
+                  <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-[200px]">
                     {circuit.objectName}
                   </div>
                 )}
@@ -166,7 +166,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
 
             <td className="px-3 py-3 align-top">
               {circuit.linesSummary.length === 0 ? (
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-slate-500">
                   Стыки не назначены
                 </span>
               ) : (
@@ -179,7 +179,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
                     return (
                       <span
                         key={ls.lineId || ls.uniqueLineId}
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold border ${
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-mono font-semibold border ${
                           ls.isFullLine
                             ? 'bg-[#f0f5fc] border-[#1e3799]/20 text-[#1e3799]'
                             : 'bg-amber-50 border-amber-300 text-amber-900'
@@ -192,7 +192,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
                       >
                         <span>{badgeLabel}</span>
                         {!ls.isFullLine && (
-                          <span className="text-[9px] opacity-80">
+                          <span className="text-[11px] opacity-80">
                             {ls.assignedJointsCount}/{ls.lineTotalJointsCount}
                           </span>
                         )}
@@ -200,7 +200,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
                     );
                   })}
                   {remainingLines > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-semibold">
                       +{remainingLines}
                     </span>
                   )}
@@ -240,7 +240,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
                   }
                 />
               ) : (
-                <span className="text-[11px] text-slate-400">Нет стыков</span>
+                <span className="text-[11px] text-slate-500">Нет стыков</span>
               )}
             </td>
 
@@ -257,7 +257,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
                     : '—'}
                 </div>
               ) : (
-                <div className="text-slate-400 mt-0.5">Акт не оформлен</div>
+                <div className="text-slate-500 mt-0.5">Акт не оформлен</div>
               )}
             </td>
 
@@ -265,7 +265,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
               <div className="flex flex-col items-start gap-1">
                 <CircuitTestStatusBadge status={circuit.testStatus} />
                 {circuit.recordStatus === 'VERIFIED' && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200 whitespace-nowrap">
                     <ShieldCheck className="w-3 h-3 shrink-0" />
                     <span>Проверено</span>
                   </span>
@@ -332,7 +332,7 @@ export const TestCircuitsTable: React.FC<TestCircuitsTableProps> = ({
                       type="button"
                       onClick={() => setConfirmDeleteId(circuit.id)}
                       title="Удалить контур"
-                      className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                      className="p-1.5 rounded-md text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>

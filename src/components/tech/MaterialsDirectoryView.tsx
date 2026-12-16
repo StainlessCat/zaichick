@@ -369,7 +369,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`px-1 rounded text-[10px] font-mono ${
+                    className={`px-1 rounded text-[11px] font-mono ${
                       quickStatusFilter === tab.key
                         ? 'bg-white/20 text-white'
                         : 'bg-slate-200/80 text-slate-600'
@@ -629,7 +629,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                         {(m.electrodeCoatingType || m.isGazpromApproved || m.gazpromRegistryNumber) && (
                           <div className="mt-1 flex flex-wrap items-center gap-1">
                             {m.electrodeCoatingType && (
-                              <span className="inline-flex items-center px-1.5 py-0.25 rounded bg-slate-100 text-slate-700 border border-slate-300 font-mono text-[10px] font-semibold">
+                              <span className="inline-flex items-center px-1.5 py-0.25 rounded bg-slate-100 text-slate-700 border border-slate-300 font-mono text-[11px] font-semibold">
                                 Покрытие {m.electrodeCoatingType}
                               </span>
                             )}
@@ -640,7 +640,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                                     ? `Реестр ПАО «Газпром»: ${m.gazpromRegistryNumber}`
                                     : 'Включён в Реестр сварочных материалов ПАО «Газпром»'
                                 }
-                                className="inline-flex items-center gap-1 px-1.5 py-0.25 rounded bg-sky-50 text-[#1e3799] border border-sky-200 text-[10px] font-semibold"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.25 rounded bg-sky-50 text-[#1e3799] border border-sky-200 text-[11px] font-semibold"
                               >
                                 <ShieldCheck className="w-2.5 h-2.5 shrink-0" />
                                 <span>
@@ -720,7 +720,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                       >
                         <div>{m.incomingControlAct || '—'}</div>
                         {m.lrvCode && (
-                          <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                          <div className="text-[11px] font-mono text-slate-500 mt-0.5">
                             ЛРВ {m.lrvCode}
                           </div>
                         )}
@@ -765,7 +765,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                             className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-semibold ${
                               usedCount > 0
                                 ? 'bg-sky-50 text-[#1e3799] border border-sky-200'
-                                : 'text-slate-400'
+                                : 'text-slate-500'
                             }`}
                           >
                             {usedCount}
@@ -791,7 +791,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                                 <Eye className="w-4 h-4" />
                               </button>
                             )}
-                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                            <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
                               <Lock className="w-3.5 h-3.5" />
                             </span>
                           </div>
@@ -803,14 +803,14 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                                 onDeleteMaterial?.(m.id);
                                 setConfirmDeleteMatId(null);
                               }}
-                              className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold hover:bg-red-700 cursor-pointer"
                             >
                               Удалить
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteMatId(null)}
-                              className="px-1.5 py-0.5 rounded border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                              className="px-1.5 py-0.5 rounded border border-slate-300 text-slate-600 text-[11px] cursor-pointer"
                             >
                               Отмена
                             </button>
@@ -839,7 +839,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteMatId(m.id)}
-                                className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                                 title={`Удалить сварочный материал «${m.brandAndDiameter}»`}
                               >
                                 <Trash2 className="w-4 h-4" />

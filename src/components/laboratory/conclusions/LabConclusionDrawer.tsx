@@ -80,8 +80,8 @@ export const LabConclusionDrawer: React.FC<LabConclusionDrawerProps> = (props) =
   const needsDefectAndSketch = form.result === 'Ремонт' || form.result === 'Вырезать';
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-[1px]">
-      <div className="w-full max-w-5xl bg-slate-50 h-full flex flex-col shadow-2xl border-l border-slate-200 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50">
+      <div className="w-full max-w-5xl bg-slate-50 h-full flex flex-col shadow-lg border-l border-slate-200 overflow-hidden">
         <div className="px-5 py-3.5 bg-[#1e3799] text-white flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2">

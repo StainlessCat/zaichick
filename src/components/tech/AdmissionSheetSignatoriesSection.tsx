@@ -33,7 +33,7 @@ export const AdmissionSheetSignatoriesSection: React.FC<AdmissionSheetSignatorie
                 )}
                 <span>Утверждение и подписанты бланка</span>
               </div>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-slate-500">
                 Главный сварщик, Подрядчик, ПИЛ, СК заказчика
               </span>
             </button>
@@ -41,7 +41,7 @@ export const AdmissionSheetSignatoriesSection: React.FC<AdmissionSheetSignatorie
             {showSignatories && (
               <div className="p-3.5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
+                  <label className="block text-[11px] text-slate-600 mb-0.5">
                     Утверждающий — должность и организация
                   </label>
                   <input
@@ -61,7 +61,7 @@ export const AdmissionSheetSignatoriesSection: React.FC<AdmissionSheetSignatorie
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
+                  <label className="block text-[11px] text-slate-600 mb-0.5">
                     Утверждающий — ФИО
                   </label>
                   <input
@@ -82,7 +82,7 @@ export const AdmissionSheetSignatoriesSection: React.FC<AdmissionSheetSignatorie
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
+                  <label className="block text-[11px] text-slate-600 mb-0.5">
                     Представитель подрядчика — должность
                   </label>
                   <input
@@ -104,7 +104,7 @@ export const AdmissionSheetSignatoriesSection: React.FC<AdmissionSheetSignatorie
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
+                  <label className="block text-[11px] text-slate-600 mb-0.5">
                     Представитель подрядчика — ФИО
                   </label>
                   <input
@@ -127,7 +127,7 @@ export const AdmissionSheetSignatoriesSection: React.FC<AdmissionSheetSignatorie
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
+                  <label className="block text-[11px] text-slate-600 mb-0.5">
                     Представитель службы контроля качества — должность
                   </label>
                   <input
@@ -147,7 +147,7 @@ export const AdmissionSheetSignatoriesSection: React.FC<AdmissionSheetSignatorie
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
+                  <label className="block text-[11px] text-slate-600 mb-0.5">
                     Представитель службы контроля качества — ФИО
                   </label>
                   <input
@@ -168,7 +168,7 @@ export const AdmissionSheetSignatoriesSection: React.FC<AdmissionSheetSignatorie
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
+                  <label className="block text-[11px] text-slate-600 mb-0.5">
                     Представитель СК заказчика — должность
                   </label>
                   <input
@@ -190,7 +190,7 @@ export const AdmissionSheetSignatoriesSection: React.FC<AdmissionSheetSignatorie
                   )}
                 </div>
                 <div>
-                  <label className="block text-[10px] text-slate-600 mb-0.5">
+                  <label className="block text-[11px] text-slate-600 mb-0.5">
                     Представитель СК заказчика — ФИО
                   </label>
                   <input

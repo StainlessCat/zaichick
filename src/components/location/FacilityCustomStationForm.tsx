@@ -41,14 +41,14 @@ export const FacilityCustomStationForm: React.FC<FacilityCustomStationFormProps>
       <button
         type="button"
         onClick={() => setShowAddCustomModal(false)}
-        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+        className="text-slate-500 hover:text-slate-700 cursor-pointer"
       >
         <X className="w-4 h-4" />
       </button>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
       <div>
-        <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+        <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
           Наименование поста:
         </label>
         <input
@@ -63,7 +63,7 @@ export const FacilityCustomStationForm: React.FC<FacilityCustomStationFormProps>
         />
       </div>
       <div>
-        <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+        <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
           Модель средства измерений:
         </label>
         <input
@@ -77,7 +77,7 @@ export const FacilityCustomStationForm: React.FC<FacilityCustomStationFormProps>
         />
       </div>
       <div>
-        <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+        <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
           № свидетельства о поверке:
         </label>
         <input
@@ -95,7 +95,7 @@ export const FacilityCustomStationForm: React.FC<FacilityCustomStationFormProps>
         />
       </div>
       <div>
-        <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+        <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
           Поверка действительна до:
         </label>
         <input

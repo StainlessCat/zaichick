@@ -47,7 +47,7 @@ export const MaterialBatchSubTable: React.FC<MaterialBatchSubTableProps> = ({
           <span className="font-semibold text-slate-800">
             Партии поступления и акты входного контроля
           </span>
-          <span className="text-slate-400">·</span>
+          <span className="text-slate-500">·</span>
           <span className="text-slate-600 tabular-nums">Актов: {batches.length}</span>
         </div>
 
@@ -136,7 +136,7 @@ export const MaterialBatchSubTable: React.FC<MaterialBatchSubTableProps> = ({
                       {batch.serialNumbers && batch.serialNumbers.length > 0 ? (
                         <span className="break-words">{batch.serialNumbers.join(', ')}</span>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-500">—</span>
                       )}
                     </td>
 

@@ -148,7 +148,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
           <h4 className="text-xs font-bold uppercase tracking-wide text-slate-700">
             Паспорт / сертификат
           </h4>
-          <span className="text-xs font-semibold text-slate-400 tabular-nums">
+          <span className="text-xs font-semibold text-slate-500 tabular-nums">
             · {certificates.length}
           </span>
         </div>
@@ -227,7 +227,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => onRemoveCertificate(cert.key)}
-                      className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-colors cursor-pointer"
+                      className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-colors cursor-pointer"
                       title="Удалить сертификат"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -470,7 +470,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                     {mfrStatusHint && (
                       <span
                         title={mfrStatusHint}
-                        className={`text-[10px] truncate shrink-0 max-w-[55%] ${
+                        className={`text-[11px] truncate shrink-0 max-w-[55%] ${
                           catalogManufacturer && catalogManufacturer !== enteredMfr
                             ? 'text-amber-700 font-semibold'
                             : 'text-emerald-700 font-medium'
@@ -496,7 +496,7 @@ export const ActCertificatesSection: React.FC<ActCertificatesSectionProps> = ({
                     <label className={LABEL_TEXT_CLS}>Заводские номера</label>
                     {expandedSerials.length > 0 && (
                       <span
-                        className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                        className={`text-[11px] font-mono tabular-nums shrink-0 ${
                           isPieceSerialMismatch
                             ? 'text-amber-700 font-semibold'
                             : 'text-slate-500'

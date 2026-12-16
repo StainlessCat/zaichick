@@ -386,7 +386,7 @@ export const PassportControlTab: React.FC<PassportControlTabProps> = ({
               Дублирующий контроль
             </h4>
             {isPrimaryDefective && (
-              <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">
+              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800">
                 Не требуется (первичный дефект)
               </span>
             )}

@@ -94,12 +94,12 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px] zaychick-drawer-wrap"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 zaychick-drawer-wrap"
       role="dialog"
       aria-modal="true"
       aria-label="Формирование пакетной заявки в Лабораторию НК"
     >
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden zaychick-drawer-panel">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden zaychick-drawer-panel">
         <div className="px-5 py-3.5 bg-[#1e3799] text-white flex items-center justify-between">
           <div>
             <div className="text-[11px] text-sky-200 font-mono">
@@ -278,7 +278,7 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
                     title={avail.disabled ? 'Не требуется по Лайнлисту' : `Метод ${m}`}
                     className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs transition-colors ${
                       avail.disabled
-                        ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                        ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-not-allowed'
                         : isChecked
                         ? 'bg-white border-[#1e3799] text-[#1e3799] font-bold shadow-2xs cursor-pointer'
                         : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 cursor-pointer'
@@ -294,7 +294,7 @@ export const LabRequestModal: React.FC<LabRequestModalProps> = ({
                       />
                       <span className="font-mono">{m}</span>
                     </div>
-                    <span className="text-[10px] font-mono tabular-nums text-slate-500">
+                    <span className="text-[11px] font-mono tabular-nums text-slate-500">
                       {avail.disabled
                         ? '0%'
                         : m === 'ВИК'

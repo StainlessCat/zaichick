@@ -4,12 +4,17 @@ import {
   Check,
   ChevronDown,
   HelpCircle,
+  LayoutGrid,
   Lock,
+  Moon,
   Redo2,
   RotateCw,
+  Search,
   Settings,
+  Sun,
   Undo2,
 } from 'lucide-react';
+import { useUiPreferences } from '../../hooks/useUiPreferences';
 import { AppSection, ServerDbMetadata, UserAccount } from '../../types/welding';
 import {
   getUserRolePermissions,
@@ -21,6 +26,11 @@ import { AppSettingsModal } from '../AppSettingsModal';
 import { useAuth, useAppContext, useSyncStatus } from '../../context';
 import { FacilitySwitcherMenu } from './FacilitySwitcherMenu';
 import { HeaderAccountMenu } from './HeaderAccountMenu';
+import {
+  ALL_NAV_SECTIONS,
+  getPinnedSectionsForDepartment,
+  getVisibleNavGroups,
+} from './headerNavConfig';
 
 export interface AppHeaderProps {
   activeSection?: AppSection;
@@ -54,99 +64,8 @@ export interface AppHeaderProps {
   lastRedoLabel?: string;
   onUndo?: () => void;
   onRedo?: () => void;
+  onOpenCommandPalette?: () => void;
 }
-
-interface IndustrialNavGroup {
-  id: string;
-  label: string;
-  title: string;
-  sectionId?: AppSection;
-  items?: Array<{
-    id: AppSection;
-    label: string;
-    title: string;
-  }>;
-}
-
-const INDUSTRIAL_NAV_GROUPS: IndustrialNavGroup[] = [
-  {
-    id: 'analytics',
-    label: 'Аналитика',
-    title: 'Отчётность по готовности',
-    sectionId: 'readiness',
-  },
-  {
-    id: 'production',
-    label: 'Производство',
-    title: 'Производственные реестры, испытания и материалы',
-    items: [
-      {
-        id: 'registry',
-        label: 'Реестр стыков',
-        title: 'Реестр сварных стыков и ввод данных',
-      },
-      {
-        id: 'project_linelist',
-        label: 'Перечень линий',
-        title: 'Перечень технологических линий',
-      },
-      {
-        id: 'testing_circuits',
-        label: 'Испытания',
-        title: 'Испытательные контуры и готовность к испытаниям',
-      },
-      {
-        id: 'lrv_catalog',
-        label: 'Материалы',
-        title: 'База материалов и комплектующих',
-      },
-      {
-        id: 'incoming_control',
-        label: 'Входной контроль',
-        title: 'Входной контроль МТР',
-      },
-    ],
-  },
-  {
-    id: 'tech_control',
-    label: 'Технология и контроль',
-    title: 'Лаборатория НК и технология сварочного производства',
-    items: [
-      {
-        id: 'laboratory',
-        label: 'Лаборатория НК',
-        title: 'Лаборатория неразрушающего контроля',
-      },
-      {
-        id: 'welding_tech',
-        label: 'Технология',
-        title: 'Технология сварочного производства',
-      },
-    ],
-  },
-  {
-    id: 'documentation',
-    label: 'Документация',
-    title: 'Исполнительная документация и журналы сварки',
-    items: [
-      {
-        id: 'executive_docs',
-        label: 'Исполнительная документация',
-        title: 'Исполнительная документация',
-      },
-      {
-        id: 'journals',
-        label: 'Журналы сварки',
-        title: 'Журналы сварочных работ',
-      },
-      {
-        id: 'svok',
-        label: 'СВОК',
-        title: 'СВОК — перечень шифров РД',
-      },
-    ],
-  },
-];
 
 export const AppHeader: React.FC<AppHeaderProps> = (props) => {
   const auth = useAuth();
@@ -194,6 +113,7 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [openNavGroup, setOpenNavGroup] = useState<string | null>(null);
+  const { prefs: uiPrefs, toggleColorMode } = useUiPreferences();
 
   const facilityMenuRef = useRef<HTMLDivElement>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
@@ -210,17 +130,25 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
   const canViewAudit = isAuthenticated && perms.canViewAuditLogs;
   const canAccessIncomingControl = isAuthenticated && perms.canAccessIncomingControlSection;
   const canAccessSvok = isAuthenticated && perms.canAccessSvok;
-  const visibleIndustrialGroups = INDUSTRIAL_NAV_GROUPS.map((group) => {
-    if (!group.items) return group;
-    return {
-      ...group,
-      items: group.items.filter((item) => {
-        if (item.id === 'incoming_control') return canAccessIncomingControl;
-        if (item.id === 'svok') return canAccessSvok;
-        return true;
-      }),
-    };
+
+  const pinnedSections = getPinnedSectionsForDepartment(userDepartment, {
+    canAccessIncomingControl,
+    canAccessSvok,
   });
+  const pinnedSectionIds = new Set(pinnedSections.map((s) => s.id));
+  const visibleIndustrialGroups = getVisibleNavGroups({
+    canAccessIncomingControl,
+    canAccessSvok,
+  });
+  const activeNonPinnedSection = !pinnedSectionIds.has(activeSection)
+    ? ALL_NAV_SECTIONS.find((s) => s.id === activeSection)
+    : undefined;
+
+  useEffect(() => {
+    const onOpenSettingsEvent = () => setIsSettingsModalOpen(true);
+    window.addEventListener('ligatura:open-settings', onOpenSettingsEvent);
+    return () => window.removeEventListener('ligatura:open-settings', onOpenSettingsEvent);
+  }, []);
 
   useEffect(() => {
     if (!isFacilityMenuOpen && !isAccountMenuOpen && !openNavGroup) return;
@@ -305,8 +233,29 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
           />
         </div>
 
-        {/* Правая зона: статус СУБД, история Undo/Redo, профиль и инструменты */}
+        {/* Правая зона: быстрый поиск, статус СУБД, история Undo/Redo, профиль и инструменты */}
         <div className="flex items-center gap-2 shrink-0">
+          {props.onOpenCommandPalette && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsFacilityMenuOpen(false);
+                setIsAccountMenuOpen(false);
+                setOpenNavGroup(null);
+                props.onOpenCommandPalette?.();
+              }}
+              aria-label="Быстрый поиск и команды"
+              title="Быстрый поиск и команды"
+              className="h-8 inline-flex items-center gap-2 px-2.5 rounded-md bg-white/10 hover:bg-white/15 border border-white/20 text-white/90 hover:text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
+            >
+              <Search className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+              <span className="hidden xl:inline">Поиск</span>
+              <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[11px] font-mono leading-none bg-white/15 border border-white/25 rounded text-sky-100">
+                Ctrl K
+              </kbd>
+            </button>
+          )}
+
           {/* Статус СУБД и синхронизации */}
           {isAuthenticated && isDbConnected && pendingSyncCount === 0 ? (
             <button
@@ -420,6 +369,27 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
             <HelpCircle className="w-4 h-4" />
           </button>
 
+          {/* Переключатель тёмного режима ЛНК */}
+          <button
+            type="button"
+            onClick={toggleColorMode}
+            aria-label={
+              uiPrefs.colorMode === 'dark'
+                ? 'Переключить на светлый режим'
+                : 'Включить тёмный режим ЛНК'
+            }
+            title={
+              uiPrefs.colorMode === 'dark' ? 'Светлый режим' : 'Тёмный режим ЛНК'
+            }
+            className="h-8 w-8 inline-flex items-center justify-center rounded-md bg-white/10 hover:bg-white/15 border border-white/20 text-white/90 hover:text-white transition-colors cursor-pointer shrink-0"
+          >
+            {uiPrefs.colorMode === 'dark' ? (
+              <Sun className="w-4 h-4 text-amber-300" />
+            ) : (
+              <Moon className="w-4 h-4" />
+            )}
+          </button>
+
           {/* Настройки программы */}
           <button
             type="button"
@@ -465,83 +435,91 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
         </div>
       </div>
 
-      {/* Нижняя строка: навигация по разделам */}
+      {/* Нижняя строка: ролевые вкладки 1-го клика + меню всех разделов */}
       <nav
         ref={navMenuRef}
         className="border-t border-white/10 bg-[#162a75] overflow-visible"
         aria-label="Основная навигация по разделам программы"
-        >
-          <div className="max-w-[1920px] mx-auto px-3 sm:px-6 flex flex-wrap items-center justify-start lg:justify-center gap-2 sm:gap-4 lg:gap-8 xl:gap-12">
-            {visibleIndustrialGroups.map((group) => {
-              const activeChild = group.items?.find((item) => item.id === activeSection);
-              const isDirectActive = Boolean(group.sectionId && activeSection === group.sectionId);
-              const isActive = isDirectActive || Boolean(activeChild);
-              const isOpen = openNavGroup === group.id;
+      >
+        <div className="max-w-[1920px] mx-auto px-3 sm:px-6 flex flex-wrap items-center justify-start lg:justify-center gap-1 sm:gap-2 lg:gap-4">
+          {/* Закреплённые разделы 1-го клика под отдел пользователя */}
+          {pinnedSections.map((sec) => {
+            const isActive = activeSection === sec.id;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => {
+                  setOpenNavGroup(null);
+                  app.setActiveSection(sec.id);
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                title={sec.title}
+                className={`relative h-10 px-3 lg:px-4 inline-flex items-center whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.07em] transition-colors cursor-pointer ${
+                  isActive
+                    ? 'text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
+                    : 'text-sky-100/80 hover:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
+                }`}
+              >
+                {sec.shortLabel || sec.label}
+              </button>
+            );
+          })}
 
-              if (group.sectionId && !group.items) {
-                return (
-                  <button
-                    key={group.id}
-                    type="button"
-                    onClick={() => {
-                      setOpenNavGroup(null);
-                      app.setActiveSection(group.sectionId!);
-                    }}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`relative h-10 px-4 lg:px-5 inline-flex items-center whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.08em] transition-colors cursor-pointer ${
-                      isActive
-                        ? 'text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
-                        : 'text-sky-100/75 hover:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
-                    }`}
-                    title={group.title}
-                  >
-                    {group.label}
-                  </button>
-                );
-              }
+          <span className="hidden sm:block h-4 w-px bg-white/20 mx-1 shrink-0" aria-hidden="true" />
 
-              return (
-                <div key={group.id} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsFacilityMenuOpen(false);
-                      setIsAccountMenuOpen(false);
-                      setOpenNavGroup((prev) => (prev === group.id ? null : group.id));
-                    }}
-                    aria-expanded={isOpen}
-                    aria-haspopup="menu"
-                    title={activeChild ? `${group.label}: ${activeChild.label}` : group.title}
-                    className={`relative h-10 px-4 lg:px-5 inline-flex items-center gap-2 whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.08em] transition-colors cursor-pointer ${
-                      isActive
-                        ? 'text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
-                        : isOpen
-                          ? 'text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-white/60'
-                          : 'text-sky-100/75 hover:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
-                    }`}
-                  >
-                    <span>{group.label}</span>
-                    {activeChild && (
-                      <span className="inline-flex items-center gap-1.5 text-sky-200 font-semibold">
-                        <span className="text-white/45" aria-hidden="true">
-                          /
-                        </span>
-                        <span>{activeChild.label}</span>
-                      </span>
-                    )}
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 text-white/75 shrink-0 transition-transform ${
-                        isOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
+          {/* Меню «Все разделы» */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setIsFacilityMenuOpen(false);
+                setIsAccountMenuOpen(false);
+                setOpenNavGroup((prev) => (prev === 'all_sections' ? null : 'all_sections'));
+              }}
+              aria-expanded={openNavGroup === 'all_sections'}
+              aria-haspopup="menu"
+              title="Все разделы системы"
+              className={`relative h-10 px-3 lg:px-4 inline-flex items-center gap-2 whitespace-nowrap shrink-0 uppercase text-[11px] tracking-[0.07em] transition-colors cursor-pointer ${
+                activeNonPinnedSection
+                  ? 'text-white font-bold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-white'
+                  : openNavGroup === 'all_sections'
+                    ? 'text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-white/60'
+                    : 'text-sky-100/75 hover:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-transparent hover:after:bg-white/30 after:transition-colors'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+              <span>Все разделы</span>
+              {activeNonPinnedSection && (
+                <span className="inline-flex items-center gap-1.5 text-sky-200 font-semibold">
+                  <span className="text-white/45" aria-hidden="true">
+                    /
+                  </span>
+                  <span>{activeNonPinnedSection.shortLabel || activeNonPinnedSection.label}</span>
+                </span>
+              )}
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-white/75 shrink-0 transition-transform ${
+                  openNavGroup === 'all_sections' ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
 
-                  {isOpen && group.items && (
-                    <div
-                      role="menu"
-                      className="absolute left-0 top-full mt-0.5 min-w-[240px] bg-white text-slate-900 rounded-md shadow-xl border border-slate-300 py-1 z-50"
-                    >
-                      {group.items.map((item) => {
+            {openNavGroup === 'all_sections' && (
+              <div
+                role="menu"
+                className="absolute left-0 lg:right-0 lg:left-auto top-full mt-0.5 w-[520px] max-w-[92vw] bg-white text-slate-900 rounded-md shadow-lg border border-slate-300 p-3 z-50 grid grid-cols-1 sm:grid-cols-2 gap-3"
+              >
+                {visibleIndustrialGroups.map((group) => {
+                  const groupItems = group.items ?? (group.sectionId
+                    ? [{ id: group.sectionId, label: group.label, title: group.title }]
+                    : []);
+                  return (
+                    <div key={group.id} className="space-y-1">
+                      <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                        {group.label}
+                      </div>
+                      {groupItems.map((item) => {
                         const isItemActive = activeSection === item.id;
                         return (
                           <button
@@ -554,7 +532,7 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
                             }}
                             title={item.title}
                             aria-current={isItemActive ? 'page' : undefined}
-                            className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            className={`w-full px-2.5 py-1.5 rounded text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                               isItemActive
                                 ? 'bg-slate-100 text-[#1e3799] font-bold'
                                 : 'text-slate-700 font-medium hover:bg-slate-50 hover:text-[#1e3799]'
@@ -568,12 +546,13 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
                         );
                       })}
                     </div>
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </nav>
+        </div>
+      </nav>
 
       <AppSettingsModal
         isOpen={isSettingsModalOpen}

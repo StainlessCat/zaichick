@@ -343,11 +343,11 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
       aria-label="Сканы технологической карты"
     >
       <div
-        className="fixed inset-0 bg-slate-900/55 backdrop-blur-[1px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/55 zaychick-drawer-backdrop"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-6xl h-[90vh] bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-6xl h-[90vh] bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col zaychick-drawer-panel">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <Paperclip className="w-5 h-5 text-sky-300 shrink-0" />
@@ -394,7 +394,7 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[10px] text-slate-600 mb-0.5">
+                        <label className="block text-[11px] text-slate-600 mb-0.5">
                           Тип файла
                         </label>
                         <select
@@ -412,7 +412,7 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[10px] text-slate-600 mb-0.5">
+                        <label className="block text-[11px] text-slate-600 mb-0.5">
                           Наименование
                         </label>
                         <input
@@ -518,7 +518,7 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={`px-1 rounded font-mono tabular-nums text-[10px] ${
+                      className={`px-1 rounded font-mono tabular-nums text-[11px] ${
                         active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'
                       }`}
                     >
@@ -569,7 +569,7 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
                             )}
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[10px] font-semibold text-slate-500 mb-0.5">
+                            <div className="text-[11px] font-semibold text-slate-500 mb-0.5">
                               {TECH_CARD_DOC_TYPE_LABELS[doc.docType] || doc.docType}
                             </div>
                             <div
@@ -578,14 +578,14 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
                             >
                               {doc.title || doc.originalFilename}
                             </div>
-                            <div className="text-[10px] text-slate-500 font-mono tabular-nums truncate">
+                            <div className="text-[11px] text-slate-500 font-mono tabular-nums truncate">
                               {doc.originalFilename} · {formatFileSizeBytes(doc.fileSizeBytes)}
                               {doc.createdAt
                                 ? ` · ${formatDateDDMMYYYY(doc.createdAt.slice(0, 10))}`
                                 : ''}
                             </div>
                             {doc.uploadedByName && (
-                              <div className="text-[10px] text-slate-400 truncate">
+                              <div className="text-[11px] text-slate-500 truncate">
                                 Загрузил: {doc.uploadedByName}
                               </div>
                             )}
@@ -619,14 +619,14 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
                                   type="button"
                                   disabled={deletingId === doc.id}
                                   onClick={() => void handleDeleteDocument(doc)}
-                                  className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 cursor-pointer"
+                                  className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold hover:bg-red-700 cursor-pointer"
                                 >
                                   Удалить
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="px-1 py-0.5 rounded border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                                  className="px-1 py-0.5 rounded border border-slate-300 text-slate-600 text-[11px] cursor-pointer"
                                 >
                                   Нет
                                 </button>
@@ -636,7 +636,7 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
                                 type="button"
                                 onClick={() => setConfirmDeleteId(doc.id)}
                                 title="Удалить скан"
-                                className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                className="p-1 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -658,7 +658,7 @@ export const TechCardDocumentsModal: React.FC<TechCardDocumentsModalProps> = ({
                     <div className="text-xs font-bold text-slate-900 truncate">
                       {selectedDoc.title || selectedDoc.originalFilename}
                     </div>
-                    <div className="text-[10px] text-slate-500 font-mono tabular-nums truncate">
+                    <div className="text-[11px] text-slate-500 font-mono tabular-nums truncate">
                       {TECH_CARD_DOC_TYPE_LABELS[selectedDoc.docType] || selectedDoc.docType} ·{' '}
                       {formatFileSizeBytes(selectedDoc.fileSizeBytes)}
                     </div>

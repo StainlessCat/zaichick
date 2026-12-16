@@ -6,8 +6,8 @@ import {
 import type { FacilityObject } from '../../../types/welding';
 import type { SvokRdEntry } from '../../../utils/svokValidation';
 import {
-  formatCombinedNtd,
   normalizeInspectionMode,
+  parseActRdCodes,
 } from '../incomingControlHelpers';
 import {
   applyForm21Typography,
@@ -15,14 +15,14 @@ import {
   cleanPunctuationEdges,
   collectForm21Block2Documents,
   collectUniqueNtdList,
-  formatDateLongRu,
+  formatDatePartsSp392,
   formatDateShortRu,
   formatItemIdentParts,
-  formatNoValue,
-  formatSignatoryOrgPosition,
+  formatSp392PreambleMember,
+  formatSp392SignatureMember,
   mapCommissionToSp392Slots,
   resolveSvokRdTitleForAct,
-  summarizeActQuantities,
+  splitTextToRuledLines,
 } from './printFormatters';
 
 interface Form21Sp392SheetProps {
@@ -31,19 +31,109 @@ interface Form21Sp392SheetProps {
   svokEntries?: SvokRdEntry[];
 }
 
+const DEFAULT_LEGACY_CONCLUSION =
+  'Предъявленные материально-технические ресурсы и оборудование соответствуют требованиям проектной и нормативной документации, допускаются к применению.';
+
+/**
+ * Полноширинное подчеркнутое поле (без верхней границы, ровное нижнее подчеркивание каждой строки,
+ * курсив для значения и мелкий курсив для подстрочника строго под последней строкой).
+ */
+const FullWidthRuledField: React.FC<{
+  value: string;
+  caption: string;
+  align?: 'left' | 'center';
+  className?: string;
+}> = ({ value, caption, align = 'center', className = '' }) => (
+  <div className={`w-full ${className}`}>
+    <div
+      className={`sp392-ruled-block w-full px-1 italic ${
+        align === 'center' ? 'text-center' : 'text-left'
+      }`}
+    >
+      {value || '\u00A0'}
+    </div>
+    <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
+      {caption}
+    </div>
+  </div>
+);
+
+/**
+ * Строка вида «Статический текст [подчеркнутое значение с автопереносом на доп. полные строки]»
+ * и центрированным мелким курсивным подстрочником строго под последней подчеркнутой строкой.
+ */
+const LabeledRuledField: React.FC<{
+  label: string;
+  value: string;
+  caption: string;
+  firstLineChars?: number;
+  fullLineChars?: number;
+  trailingText?: string;
+}> = ({
+  label,
+  value,
+  caption,
+  firstLineChars = 54,
+  fullLineChars = 92,
+  trailingText,
+}) => {
+  const lines = splitTextToRuledLines(value, firstLineChars, fullLineChars);
+  const firstLine = lines[0] ?? '';
+  const extraLines = lines.slice(1);
+  const hasExtra = extraLines.length > 0;
+
+  return (
+    <div className="w-full break-inside-avoid">
+      <div className="flex items-end gap-1.5 w-full">
+        <span className="shrink-0 leading-[14pt]">{label}</span>
+        <div className="flex-1 min-w-0">
+          <div className="sp392-single-line w-full px-1 italic">{firstLine || '\u00A0'}</div>
+          {!hasExtra && (
+            <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
+              {caption}
+            </div>
+          )}
+        </div>
+        {!hasExtra && trailingText && (
+          <span className="shrink-0 leading-[14pt] pb-[9.5pt]">{trailingText}</span>
+        )}
+      </div>
+      {hasExtra &&
+        extraLines.map((line, idx) => {
+          const isLast = idx === extraLines.length - 1;
+          return (
+            <div key={idx} className="w-full mt-[1pt] flex items-end gap-1.5">
+              <div className="flex-1 min-w-0">
+                <div className="sp392-single-line w-full px-1 italic">{line || '\u00A0'}</div>
+                {isLast && (
+                  <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
+                    {caption}
+                  </div>
+                )}
+              </div>
+              {isLast && trailingText && (
+                <span className="shrink-0 leading-[14pt] pb-[9.5pt]">{trailingText}</span>
+              )}
+            </div>
+          );
+        })}
+    </div>
+  );
+};
+
 export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
   act,
   facilities = [],
   svokEntries,
 }) => {
   const firstItem = act.items[0];
-  const rdCode = cleanPunctuationEdges(act.rdCode || firstItem?.rdCode || '');
-  const svokRdTitle = resolveSvokRdTitleForAct(rdCode, act, facilities, svokEntries);
+  const rdCodesList = parseActRdCodes(act.rdCode || firstItem?.rdCode || '');
+  const rdCodesJoined = rdCodesList.join(', ');
+  const svokRdTitle = resolveSvokRdTitleForAct(rdCodesJoined, act, facilities, svokEntries);
   const siteSectionText = applyForm21Typography(
     cleanPunctuationEdges(svokRdTitle || act.pipelineBinding || '')
   );
 
-  // В строку «Наименование МТР и оборудования:» выводим только наименование/марку/типоразмер без поля «Геометрия»
   const productNames = Array.from(
     new Set(
       (act.items || [])
@@ -59,9 +149,9 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
       : 'сплошной';
   const hasRejected = act.items.some((i) => i.verdict === 'rejected');
   const ntdSummary = applyForm21Typography(collectUniqueNtdList(act.items));
-  const rawQtySummary = summarizeActQuantities(act.items);
-  const qtyDisplay =
-    rawQtySummary && rawQtySummary !== '—' ? applyForm21Typography(rawQtySummary) : '';
+
+  // Маппинг строительной организации строго из поля «СУ, СМУ, ПМК, КТП» (act.orgSmu)
+  const constructionOrgLine = applyForm21Typography(cleanPunctuationEdges(act.orgSmu));
 
   const constructionObjectText = cleanPunctuationEdges(
     act.constructionObject || act.objectName || ''
@@ -70,97 +160,95 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
     cleanCommaFragments([act.constructionProject, constructionObjectText])
   );
 
+  // Роли в строгом порядке СП 392.1325800.2018:
+  // 1) субподрядная строительная организация
+  // 2) служба СК подрядчика
+  // 3) служба СК застройщика или технического заказчика
+  // 4) застройщик или технический заказчик
   const rawSlots = mapCommissionToSp392Slots(act.commissionMembers || []);
   const slotByKey = new Map(rawSlots.map((s) => [s.roleKey, s]));
-  const orderedSignatureSlots = [
+  const orderedSlots = [
     slotByKey.get('subcontractor'),
     slotByKey.get('contractor_sk'),
-    slotByKey.get('developer'),
     slotByKey.get('developer_sk'),
+    slotByKey.get('developer'),
   ].filter((s): s is NonNullable<typeof s> => Boolean(s));
 
-  const constructionOrgLine = applyForm21Typography(
-    cleanCommaFragments([act.orgTrust, act.orgSmu]) ||
-      cleanPunctuationEdges(slotByKey.get('subcontractor')?.member?.organization)
+  const actNoClean = (act.actNumber || '').trim().replace(/^№[ \t\u00A0]*/u, '');
+  const dateParts = formatDatePartsSp392(act.actDate);
+  const block2Docs = collectForm21Block2Documents(act, IC_DOC_TYPE_LABELS);
+  const docsDisplay = applyForm21Typography(block2Docs.join(', '));
+
+  // Пункт 1: наименование и заводской номер
+  const itemsWithSerials = applyForm21Typography(
+    (act.items || [])
+      .map((item) => {
+        const ident = formatItemIdentParts(item);
+        return [cleanPunctuationEdges(item.productName), ident].filter(Boolean).join(', ');
+      })
+      .filter(Boolean)
+      .join('; ')
   );
 
-  const actNoClean = (act.actNumber || '').trim().replace(/^№[ \t\u00A0]*/u, '');
-  const block2Docs = collectForm21Block2Documents(act, IC_DOC_TYPE_LABELS);
-
-  const attachmentLines: string[] = [
-    ...(act.supportingDocs || []).map((sd) =>
-      applyForm21Typography(
-        [
-          cleanPunctuationEdges(sd.title) || 'Сопроводительный документ',
-          formatNoValue(sd.number),
-          sd.date ? `от ${formatDateShortRu(sd.date)}` : '',
-        ]
+  // Пункт 1: контролируемые параметры (геометрия)
+  const controlledParams = applyForm21Typography(
+    Array.from(
+      new Set(
+        (act.items || [])
+          .map((item) => cleanPunctuationEdges(item.geometry))
           .filter(Boolean)
-          .join(' ')
       )
-    ),
-    ...(act.documents || []).map((doc) =>
-      applyForm21Typography(
-        [
-          IC_DOC_TYPE_LABELS[doc.docType] || doc.docType,
-          formatNoValue(doc.docNumber),
-          doc.docDate ? `от ${formatDateShortRu(doc.docDate)}` : '',
-          doc.issuer ? `— ${cleanPunctuationEdges(doc.issuer)}` : '',
-          doc.title && !doc.docNumber ? `— ${cleanPunctuationEdges(doc.title)}` : '',
-        ]
-          .filter(Boolean)
-          .join(' ')
-      )
-    ),
-  ];
+    ).join('; ')
+  );
 
-  const defaultConclusion =
-    'Предъявленные материально-технические ресурсы и оборудование соответствуют требованиям проектной и нормативной документации, допускаются к применению.';
-  const conclusionDisplay = applyForm21Typography(
-    cleanPunctuationEdges(act.conclusionText) || defaultConclusion
+  // Пункт 1: технические характеристики
+  const techCharacteristics = docsDisplay
+    ? 'по данным сопроводительной документации'
+    : '';
+
+  // Пункт 5: дополнительно отмечено следующее (только нестандартный текст / примечания)
+  const cleanedConclusion = cleanPunctuationEdges(act.conclusionText);
+  const customConclusion =
+    cleanedConclusion && cleanedConclusion !== DEFAULT_LEGACY_CONCLUSION
+      ? cleanedConclusion
+      : '';
+  const extraNotesDisplay = applyForm21Typography(
+    cleanCommaFragments([customConclusion, act.notes])
   );
 
   return (
-    <div className="ic-print-sheet ntd-times-font mx-auto w-[210mm] min-h-[297mm] bg-white pt-[13mm] pr-[10mm] pb-[12mm] pl-[20mm] text-[10pt] leading-[1.2] font-normal text-black shadow-lg">
-      {/* Обозначение формы справа сверху по СП 392.1325800.2018 */}
+    <div
+      data-print-sheet="true"
+      className="ic-print-sheet ic-print-sheet-21 ntd-times-font mx-auto w-[210mm] min-h-[297mm] bg-white pt-[13mm] pr-[10mm] pb-[12mm] pl-[20mm] text-[10pt] leading-[1.2] font-normal text-black shadow-lg"
+    >
+      {/* 1. Правый верхний угол: ТОЛЬКО СП 392.1325800.2018 */}
       <div className="flex justify-end text-[9.5pt] leading-[1.15]">
-        <div className="text-right">
-          <div>{'Форма №\u00A02.1'}</div>
-          <div>{'СП\u00A0392.1325800.2018'}</div>
-        </div>
+        <span>{'СП\u00A0392.1325800.2018'}</span>
       </div>
 
-      {/* Шапка СП 392: строительная организация и объект строительства */}
-      <div className="mt-[4pt] flex items-start gap-2 break-inside-avoid">
-        <span className="shrink-0 leading-[13.5pt]">Строительная организация:</span>
-        <div className="flex flex-1 min-w-0 flex-col">
-          <div className="ntd-ruled-field border-b border-black w-full px-1.5 min-h-[13.5pt] leading-[13.5pt] italic">
-            {constructionOrgLine || '\u00A0'}
-          </div>
-          <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
-            (наименование строительной организации)
-          </div>
-        </div>
+      {/* 2. По центру: Форма № 2.1 */}
+      <div className="mt-[2pt] text-center text-[10.5pt] font-bold leading-[1.15]">
+        {'Форма №\u00A02.1'}
       </div>
 
-      <div className="mt-[3pt] flex items-start gap-2 break-inside-avoid">
-        <span className="shrink-0 leading-[13.5pt]">Объект строительства:</span>
-        <div className="flex flex-1 min-w-0 flex-col">
-          <div className="ntd-ruled-field border-b border-black w-full px-1.5 min-h-[13.5pt] leading-[13.5pt] italic">
-            {constructionLine || '\u00A0'}
-          </div>
-          <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
-            (наименование объекта строительства)
-          </div>
-        </div>
-      </div>
+      {/* 3. Строительная организация (ТОЛЬКО из поля «СУ, СМУ, ПМК, КТП») и объект строительства */}
+      <FullWidthRuledField
+        value={constructionOrgLine}
+        caption="(наименование строительной организации)"
+        className="mt-[4pt]"
+      />
+      <FullWidthRuledField
+        value={constructionLine}
+        caption="(наименование объекта)"
+        className="mt-[3pt]"
+      />
 
-      {/* Заголовок акта */}
+      {/* 4. Заголовок АКТ № ... результатов входного контроля МТР и оборудования */}
       <div className="mt-[6pt] text-center">
         <div className="text-[11pt] leading-[1.2]">
           <span className="inline-flex items-baseline whitespace-nowrap">
             <span className="font-bold">{'АКТ №\u00A0'}</span>
-            <span className="inline-block min-w-[24mm] border-b border-black px-2 font-bold align-baseline">
+            <span className="sp392-single-line inline-block min-w-[24mm] px-2 italic font-normal align-baseline">
               {actNoClean || '\u00A0'}
             </span>
           </span>
@@ -168,274 +256,251 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
         <div className="mt-[2pt] text-[10.5pt] font-bold leading-[1.15]">
           {'результатов входного контроля МТР и\u00A0оборудования'}
         </div>
-        <div className="mt-[2pt] text-[10pt] leading-[1.2]">
-          <span className="inline-flex items-baseline whitespace-nowrap">
-            <span className="font-bold">{'от\u00A0'}</span>
-            <span className="inline-block min-w-[52mm] border-b border-black px-2 text-center italic align-baseline whitespace-nowrap">
-              {formatDateLongRu(act.actDate)}
-            </span>
-          </span>
-        </div>
       </div>
 
-      {/* Наименование МТР и оборудования */}
-      <div className="mt-[4pt] flex items-start gap-2 break-inside-avoid">
-        <span className="shrink-0 leading-[13.5pt]">
-          {'Наименование МТР и\u00A0оборудования:'}
+      {/* 5. Наименование МТР на всю ширину сразу под заголовком */}
+      <FullWidthRuledField
+        value={productDisplay}
+        caption="(наименование МТР)"
+        className="mt-[3pt]"
+      />
+
+      {/* 6. Дата по центру: от «[ДД]» [месяц прописью] 20[ГГ] г. */}
+      <div className="mt-[4pt] text-center text-[10pt] leading-[1.2] whitespace-nowrap">
+        <span>{'от «'}</span>
+        <span className="sp392-single-line inline-block min-w-[8mm] px-1 text-center italic">
+          {dateParts.day || '\u00A0'}
         </span>
-        <div className="flex flex-1 min-w-0 flex-col">
-          <div className="ntd-ruled-field border-b border-black w-full px-1.5 min-h-[13.5pt] leading-[13.5pt] italic">
-            {productDisplay || '\u00A0'}
-          </div>
-          <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
-            {'(наименование, марка, типоразмер МТР и\u00A0оборудования)'}
-          </div>
-        </div>
+        <span>{'» '}</span>
+        <span className="sp392-single-line inline-block min-w-[30mm] px-2 text-center italic">
+          {dateParts.month || '\u00A0'}
+        </span>
+        <span>{' 20'}</span>
+        <span className="sp392-single-line inline-block min-w-[7mm] px-0.5 text-center italic">
+          {dateParts.year2 || '\u00A0'}
+        </span>
+        <span>{' г.'}</span>
       </div>
 
-      {/* Условия контроля, шифр документации, привязка и количество */}
-      <div className="mt-[4pt] space-y-[3pt] text-[10pt]">
-        <div className="leading-[13.5pt]">
-          <span>{'Комиссия в\u00A0составе представителей, указанных ниже, провела '}</span>
-          <span className="inline-flex flex-col align-baseline mx-[3pt] min-w-[30mm]">
-            <span className="border-b border-black px-1.5 min-h-[13.5pt] leading-[13.5pt] text-center italic">
-              {inspectionLabel}
-            </span>
-            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px] whitespace-nowrap">
-              (сплошной, выборочный)
-            </span>
-          </span>
-          <span>{' входной\u00A0контроль'}</span>
-        </div>
+      {/* 7. Единый блок преамбулы строго по СП 392.1325800.2018 */}
+      <div className="mt-[6pt] space-y-[3pt] text-[10pt]">
+        <div className="leading-[13pt]">Составлен представителями:</div>
 
-        <div className="flex items-start gap-2 break-inside-avoid">
-          <span className="shrink-0 leading-[13.5pt]">
-            {'МТР и\u00A0оборудования, предназначенных проектной документацией'}
-          </span>
-          <span className="inline-flex flex-col flex-1 min-w-0 align-baseline">
-            <span className="ntd-ruled-field border-b border-black w-full px-1.5 min-h-[13.5pt] leading-[13.5pt] italic">
-              {applyForm21Typography(rdCode) || '\u00A0'}
-            </span>
-            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
-              (шифр проектной, рабочей документации)
-            </span>
-          </span>
-        </div>
+        <LabeledRuledField
+          label="субподрядной организации"
+          value={formatSp392PreambleMember(slotByKey.get('subcontractor')?.member ?? null)}
+          caption="(должность, организация, ФИО)"
+          firstLineChars={58}
+        />
+        <LabeledRuledField
+          label="строительного контроля подрядчика"
+          value={formatSp392PreambleMember(slotByKey.get('contractor_sk')?.member ?? null)}
+          caption="(должность, организация, ФИО)"
+          firstLineChars={50}
+        />
+        <LabeledRuledField
+          label={'строительного контроля застройщика или\u00A0технического заказчика'}
+          value={formatSp392PreambleMember(slotByKey.get('developer_sk')?.member ?? null)}
+          caption="(должность, организация, ФИО)"
+          firstLineChars={28}
+        />
+        <LabeledRuledField
+          label={'застройщика или\u00A0технического заказчика'}
+          value={formatSp392PreambleMember(slotByKey.get('developer')?.member ?? null)}
+          caption="(должность, организация, ФИО)"
+          firstLineChars={46}
+        />
 
-        <div className="flex items-start gap-2 break-inside-avoid">
-          <span className="shrink-0 leading-[13.5pt]">
-            {'для\u00A0строительства на\u00A0участке'}
-          </span>
-          <span className="inline-flex flex-col flex-1 min-w-0 align-baseline">
-            <span className="ntd-ruled-field border-b border-black w-full px-1.5 min-h-[13.5pt] leading-[13.5pt] italic">
-              {siteSectionText || '\u00A0'}
+        {/* в том, что произведен ___ осмотр МТР и оборудования ___ */}
+        <div className="w-full break-inside-avoid pt-[1pt]">
+          <div className="flex items-end gap-1.5 w-full">
+            <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+              {'в\u00A0том, что произведен'}
             </span>
-            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
-              (привязка, км/ПК)
+            <div className="w-[30mm] shrink-0">
+              <div className="sp392-single-line w-full px-1 text-center italic">
+                {inspectionLabel}
+              </div>
+              <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px] whitespace-nowrap">
+                (сплошной, выборочный)
+              </div>
+            </div>
+            <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+              {'осмотр МТР и\u00A0оборудования'}
             </span>
-          </span>
-        </div>
-
-        <div className="flex items-start gap-2 break-inside-avoid">
-          <span className="shrink-0 leading-[13.5pt]">
-            Количество предъявленных МТР:
-          </span>
-          <span className="inline-flex flex-col flex-1 min-w-0 align-baseline">
-            <span className="ntd-ruled-field border-b border-black w-full px-1.5 min-h-[13.5pt] leading-[13.5pt] italic">
-              {qtyDisplay || '\u00A0'}
-            </span>
-            <span className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
-              (количество, единица измерения)
-            </span>
-          </span>
-        </div>
-
-        <div className="pt-[1pt]">
-          <div className="leading-[1.15]">
-            {'Документы о\u00A0качестве (паспорта, сертификаты):'}
+            <div className="flex-1 min-w-0">
+              <div className="sp392-single-line w-full px-1 italic">
+                {productDisplay || '\u00A0'}
+              </div>
+              <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
+                (наименование)
+              </div>
+            </div>
           </div>
-          <ol className="mt-[2pt] list-decimal space-y-[1.5pt] pl-5 text-[9.5pt]">
-            {act.items.map((item) => {
-              const ident = formatItemIdentParts(item);
-              const ntd = formatCombinedNtd(item);
-              const docTitle =
-                cleanPunctuationEdges(item.certificateTitle) || 'Паспорт / сертификат';
-              const cleanCertNum = (item.certificateNumber || '')
-                .trim()
-                .replace(/^№[ \t\u00A0]*/u, '');
-              const certPrefix = cleanCertNum
-                ? `${docTitle} №\u00A0${cleanCertNum}`
-                : `Без номера (${docTitle})`;
-              const datePart = item.certificateDate
-                ? `от\u00A0${formatDateShortRu(item.certificateDate)}`
-                : '';
-              const qtyPart = `— ${item.quantity}\u00A0${item.unit}${
-                item.secondaryQtyNote ? ` (${item.secondaryQtyNote})` : ''
-              }`;
-              const headerSegment = [certPrefix, datePart, qtyPart]
-                .filter(Boolean)
-                .join(' ');
-              const rawLine = [
-                headerSegment,
-                item.manufacturer
-                  ? `завод-изготовитель: ${cleanPunctuationEdges(item.manufacturer)}`
-                  : '',
-                cleanPunctuationEdges(ntd),
-                cleanPunctuationEdges(ident),
-              ]
-                .filter(Boolean)
-                .join('; ');
-              const formattedLine = applyForm21Typography(rawLine);
-
-              return (
-                <li key={item.id} className="leading-[1.25]">
-                  <span className="ntd-inline-underline border-b border-black pb-[0.5px] italic">
-                    {formattedLine}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
         </div>
+
+        {/* предназначенных проектной документацией ___ (множественные шифры РД с автопереносом) */}
+        <LabeledRuledField
+          label="предназначенных проектной документацией"
+          value={rdCodesJoined}
+          caption="(шифр проектной, рабочей документации)"
+          firstLineChars={46}
+          fullLineChars={90}
+        />
+
+        {/* для строительства на участке ___ */}
+        <LabeledRuledField
+          label={'для\u00A0строительства на\u00A0участке'}
+          value={siteSectionText}
+          caption="(участок линейной части (км/ПК), подобъект НПС/ЛПДС)"
+          firstLineChars={56}
+          fullLineChars={90}
+        />
       </div>
 
-      {/* Нумерованные пункты по СП 392.1325800.2018 Форма № 2.1 */}
-      <div className="mt-[4pt] space-y-[3pt] text-[10pt]">
-        <div className="leading-[1.25]">
-          {'1.\u00A0'}
-          {applyForm21Typography(
-            'Осмотром геометрических размеров, маркировки МТР и оборудования и проверкой сопроводительной документации (паспортов, сертификатов) установлено, что предъявленные МТР и оборудование по своим техническим параметрам, требованиям стандартов и технических условий'
-          )}{' '}
-          (
-          <span className="ntd-inline-underline border-b border-black px-1 italic">
-            {ntdSummary || 'НТД\u00A0изготовления'}
-          </span>
-          ),{' '}
-          {applyForm21Typography('техническим характеристикам и проектной документации')}{' '}
-          (
-          <span className="ntd-inline-underline border-b border-black px-1 italic">
-            {applyForm21Typography(rdCode) || 'РД'}
-          </span>
-          ){' '}
-          <span className="inline-block min-w-[36mm] border-b border-black px-1.5 text-center italic align-baseline whitespace-nowrap">
-            {hasRejected ? 'не\u00A0соответствуют' : 'соответствуют'}
-          </span>
-          .
+      {/* 8. Констатирующая часть: СТРОГО 5 ПУНКТОВ по СП 392.1325800.2018 */}
+      <div className="mt-[6pt] space-y-[3.5pt] text-[10pt]">
+        {/* Пункт 1 */}
+        <div className="space-y-[2.5pt]">
+          <LabeledRuledField
+            label={'1 Осмотром геометрических размеров, маркировки МТР и\u00A0оборудования'}
+            value={itemsWithSerials}
+            caption="(наименование, заводской номер)"
+            firstLineChars={24}
+            fullLineChars={90}
+          />
+          <LabeledRuledField
+            label="сопроводительной документации"
+            value={docsDisplay}
+            caption="(паспорта, сертификаты)"
+            firstLineChars={56}
+            fullLineChars={90}
+          />
+          <LabeledRuledField
+            label={'установлено, что данный МТР и\u00A0оборудование по\u00A0своим техническим параметрам'}
+            value={controlledParams}
+            caption="(контролируемые параметры)"
+            firstLineChars={20}
+            fullLineChars={90}
+          />
+          <LabeledRuledField
+            label="номеру технических условий"
+            value={ntdSummary}
+            caption="(номер технических условий)"
+            firstLineChars={60}
+            fullLineChars={90}
+          />
+          <LabeledRuledField
+            label="техническим характеристикам"
+            value={techCharacteristics}
+            caption="(по данным сопроводительной документации, результатам испытаний)"
+            firstLineChars={58}
+            fullLineChars={90}
+          />
+          <div className="flex items-end gap-1.5 w-full break-inside-avoid">
+            <div className="flex-1 min-w-0">
+              <div className="sp392-single-line w-full px-1 text-center italic">
+                {hasRejected ? 'не\u00A0соответствует' : 'соответствует'}
+              </div>
+              <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
+                (соответствует/не соответствует)
+              </div>
+            </div>
+            <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+              проектной документации.
+            </span>
+          </div>
         </div>
 
-        <div className="leading-[1.25]">
-          {'2.\u00A0'}
-          {applyForm21Typography(
-            `Сопроводительная документация на МТР и оборудование (паспорта, сертификаты качества${
-              attachmentLines.length > 0 ? ' и приложенные документы' : ''
-            })`
-          )}{' '}
-          <span className="ntd-inline-underline border-b border-black px-1.5 italic align-baseline">
-            {applyForm21Typography(
-              hasRejected
-                ? 'имеется с замечаниями, отражёнными в настоящем акте'
-                : 'имеется в полном комплекте'
-            )}
+        {/* Пункт 2 */}
+        <LabeledRuledField
+          label={'2 Сопроводительная документация на\u00A0МТР и\u00A0оборудование'}
+          value={docsDisplay}
+          caption="(паспорта, сертификаты)"
+          firstLineChars={28}
+          fullLineChars={72}
+          trailingText={'имеются в\u00A0полном комплекте.'}
+        />
+
+        {/* Пункт 3 */}
+        <div className="flex items-end gap-1.5 w-full break-inside-avoid">
+          <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+            {'3 МТР и\u00A0оборудование'}
           </span>
-          {block2Docs.length > 0 ? (
-            <>
-              {': '}
-              <span className="ntd-inline-underline border-b border-black pb-[0.5px] italic">
-                {applyForm21Typography(block2Docs.join('; '))}
-              </span>
-              .
-            </>
-          ) : (
-            '.'
-          )}
+          <div className="flex-1 min-w-0">
+            <div className="sp392-single-line w-full px-1 text-center italic">
+              находится
+            </div>
+            <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
+              (находится/не находится)
+            </div>
+          </div>
+          <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+            {'в\u00A0Перечне основных видов МТР и\u00A0оборудования.'}
+          </span>
         </div>
 
-        <div className="ntd-ruled-lines min-h-[13.5pt]">
-          <span className="ntd-ruled-label pb-[1px]">
-            {'3.\u00A0Заключение комиссии:'}
-          </span>
-          <span className="italic">{conclusionDisplay}</span>
-        </div>
+        {/* Пункт 4 */}
+        <LabeledRuledField
+          label={'4 Техническая документация на\u00A0МТР и\u00A0оборудование'}
+          value=""
+          caption="(номер учетной записи в Реестре/отсутствует в Реестре)"
+          firstLineChars={40}
+          fullLineChars={90}
+        />
+
+        {/* Пункт 5 */}
+        <LabeledRuledField
+          label="5 Дополнительно отмечено следующее"
+          value={extraNotesDisplay}
+          caption="(заполняется при необходимости)"
+          firstLineChars={52}
+          fullLineChars={90}
+        />
       </div>
 
-      {attachmentLines.length > 0 && (
-        <div className="mt-[3pt] text-[9.5pt]">
-          <div className="leading-[1.15]">Приложения:</div>
-          <ol className="mt-[1pt] list-decimal space-y-[1pt] pl-5 italic">
-            {attachmentLines.map((line, idx) => (
-              <li key={idx} className="leading-[1.15]">
-                {line}
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
-
-      {/* Подписи 4 сторон по СП 392.1325800.2018: выравнивание ячеек по нижнему краю */}
-      <table className="w-full table-fixed border-collapse mt-[6pt] text-[9.5pt]">
+      {/* 9. Блок подписей: единая сетка из 4 строк строго по СП 392.1325800.2018 */}
+      <table className="w-full table-fixed border-collapse mt-[8pt] text-[9.5pt]">
         <colgroup>
-          <col className="w-[41%]" />
-          <col className="w-[7%]" />
-          <col className="w-[15%]" />
-          <col className="w-[22%]" />
-          <col className="w-[15%]" />
+          <col className="w-[33%]" />
+          <col className="w-[31%]" />
+          <col className="w-[14%]" />
+          <col className="w-[14%]" />
+          <col className="w-[8%]" />
         </colgroup>
-        {orderedSignatureSlots.map((slot) => {
+        {orderedSlots.map((slot) => {
           const m = slot.member;
-          const orgPos = formatSignatoryOrgPosition(m);
+          const orgFio = formatSp392SignatureMember(m);
           return (
             <tbody key={slot.roleKey} className="ic-sig-row">
               <tr>
-                <td
-                  colSpan={5}
-                  className="p-0 pt-[4pt] pb-[1pt] leading-[1.15]"
-                >
-                  {applyForm21Typography(`${slot.roleTitle}:`)}
+                <td className="align-bottom p-0 pr-[2mm] pb-[12pt] leading-[1.15]">
+                  {applyForm21Typography(slot.roleTitle)}
                 </td>
-              </tr>
-              <tr>
-                <td className="align-bottom p-0 pr-[2mm] pb-[3pt]">
-                  <div className="border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] italic">
-                    {orgPos}
+                <td className="align-bottom p-0 px-[1.5mm] pb-[3pt]">
+                  <div className="sp392-single-line px-1 italic">
+                    {orgFio || '\u00A0'}
                   </div>
-                  <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
-                    (организация, должность)
-                  </div>
-                </td>
-                <td className="align-bottom p-0 px-[1mm] pb-[3pt]">
-                  <div className="min-h-[13.5pt] leading-[13.5pt] text-center whitespace-nowrap">
-                    М.П.
-                  </div>
-                  <div
-                    className="text-[7.5pt] leading-[1.05] pt-[1.5px] select-none"
-                    aria-hidden="true"
-                  >
-                    {'\u00A0'}
+                  <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
+                    (организация, ФИО)
                   </div>
                 </td>
                 <td className="align-bottom p-0 px-[1.5mm] pb-[3pt]">
-                  <div className="border-b border-black min-h-[13.5pt] leading-[13.5pt]">
-                    {'\u00A0'}
-                  </div>
-                  <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
+                  <div className="sp392-single-line">{'\u00A0'}</div>
+                  <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
                     (подпись)
                   </div>
                 </td>
                 <td className="align-bottom p-0 px-[1.5mm] pb-[3pt]">
-                  <div className="border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] text-center italic">
-                    {m?.fullName?.trim() || '\u00A0'}
-                  </div>
-                  <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
-                    (Ф.И.О.)
-                  </div>
-                </td>
-                <td className="align-bottom p-0 pl-[1.5mm] pb-[3pt]">
-                  <div className="border-b border-black px-1 min-h-[13.5pt] leading-[13.5pt] text-center italic whitespace-nowrap">
+                  <div className="sp392-single-line px-1 text-center italic whitespace-nowrap">
                     {m ? formatDateShortRu(act.actDate) || '\u00A0' : '\u00A0'}
                   </div>
-                  <div className="text-center text-[7.5pt] leading-[1.05] pt-[1.5px]">
+                  <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
                     (дата)
                   </div>
+                </td>
+                <td className="align-bottom p-0 pl-[1mm] pb-[12pt] text-right whitespace-nowrap">
+                  М.П.
                 </td>
               </tr>
             </tbody>

@@ -150,10 +150,10 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
       }
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/45 zaychick-drawer-backdrop"
         onClick={handleRequestClose}
       />
-      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-lg border border-slate-200 flex flex-col max-h-[90vh] overflow-hidden zaychick-drawer-panel">
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div>
             <h2 className="font-display text-base font-bold">
@@ -235,7 +235,7 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
               {selectedObjectName !== 'ALL' ? (
                 <div className="w-full h-9 px-3 bg-slate-50 border border-slate-300 rounded-md text-xs font-semibold text-[#1e3799] flex items-center justify-between">
                   <span className="truncate">{selectedObjectName}</span>
-                  <span className="text-[10px] text-slate-500 font-mono shrink-0 ml-1">
+                  <span className="text-[11px] text-slate-500 font-mono shrink-0 ml-1">
                     Зафиксирован в меню
                   </span>
                 </div>
@@ -285,7 +285,7 @@ export const LineListEditModal: React.FC<LineListEditModalProps> = ({
                 >
                   2. Шифр РД *
                 </label>
-                <span className="text-[10px] font-semibold text-slate-500">
+                <span className="text-[11px] font-semibold text-slate-500">
                   Из СВОК
                 </span>
               </div>

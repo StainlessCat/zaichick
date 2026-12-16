@@ -544,7 +544,7 @@ export const JointUnwrapSketchEditor: React.FC<JointUnwrapSketchEditorProps> = (
                   <button
                     type="button"
                     onClick={() => handleDeleteMarker(m.id)}
-                    className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                    className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"
                     title="Удалить точку"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -584,7 +584,7 @@ export const JointUnwrapSketchEditor: React.FC<JointUnwrapSketchEditorProps> = (
                       photoDocIds: sketchData.photoDocIds.filter((id) => id !== doc.id),
                     })
                   }
-                  className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                  className="text-slate-500 hover:text-rose-600 cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" />
                 </button>

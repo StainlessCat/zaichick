@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Check, ChevronRight, Lock } from 'lucide-react';
 import {
   AuditLogEntry,
@@ -212,6 +212,20 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
     onClose,
   });
 
+  const formRef = useRef<HTMLFormElement>(null);
+
+  const handleNavigateToJoint = useCallback(
+    async (targetJoint: WeldJoint) => {
+      if (isSubmitting) return;
+      const ok = await saveCurrentJointForNavigation();
+      if (!ok) return;
+      if (onNavigateJoint) {
+        onNavigateJoint(targetJoint);
+      }
+    },
+    [isSubmitting, onNavigateJoint, saveCurrentJointForNavigation]
+  );
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -223,22 +237,42 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
         } else {
           handleSafeClose();
         }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        if (!isSubmitting && canSaveAnyField && (mode === 'create' || recordEditCheck.allowed)) {
+          formRef.current?.requestSubmit();
+        }
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowLeft' && prevJoint) {
+        e.preventDefault();
+        void handleNavigateToJoint(prevJoint);
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'ArrowRight' && nextJoint) {
+        e.preventDefault();
+        void handleNavigateToJoint(nextJoint);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleSafeClose, showDiscardConfirm, cancelDiscardClose]);
+  }, [
+    isOpen,
+    handleSafeClose,
+    showDiscardConfirm,
+    cancelDiscardClose,
+    isSubmitting,
+    canSaveAnyField,
+    mode,
+    recordEditCheck.allowed,
+    prevJoint,
+    nextJoint,
+    handleNavigateToJoint,
+  ]);
 
   if (!isOpen) return null;
-
-  const handleNavigateToJoint = async (targetJoint: WeldJoint) => {
-    if (isSubmitting) return;
-    const ok = await saveCurrentJointForNavigation();
-    if (!ok) return;
-    if (onNavigateJoint) {
-      onNavigateJoint(targetJoint);
-    }
-  };
 
   const formatLrvOptionLabel = (item: LRVItem) => {
     const dims = item.diameterMm2
@@ -270,7 +304,7 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
       />
 
       <div
-        className="relative z-10 w-full max-w-[1220px] h-full bg-white shadow-2xl border-l border-slate-300 flex flex-col overflow-hidden"
+        className="relative z-10 w-full max-w-[1220px] h-full bg-white shadow-lg border-l border-slate-300 flex flex-col overflow-hidden"
       >
         <PassportHeader
           mode={mode}
@@ -284,7 +318,11 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
           onClose={handleSafeClose}
         />
 
-        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit}
+          className="flex-1 flex flex-col min-h-0 overflow-hidden"
+        >
           <div className="flex-1 overflow-y-auto p-5 space-y-4">
             {mode === 'edit' && !recordEditCheck.allowed && recordEditCheck.reason && (
               <div className="p-3 rounded-lg bg-slate-100 border border-slate-300 text-slate-800 text-xs font-semibold flex items-center gap-2">
@@ -503,12 +541,12 @@ export const JointPassportModal: React.FC<JointPassportModalProps> = ({
         </form>
 
         {showDiscardConfirm && (
-          <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4">
+          <div className="absolute inset-0 z-40 flex items-center justify-center bg-slate-900/50 p-4">
             <div
               role="alertdialog"
               aria-modal="true"
               aria-label="Подтверждение закрытия паспорта"
-              className="w-full max-w-md bg-white rounded-xl border border-slate-200 shadow-2xl p-5 space-y-4"
+              className="w-full max-w-md bg-white rounded-xl border border-slate-200 shadow-lg p-5 space-y-4"
             >
               <div className="space-y-1.5">
                 <h3 className="text-sm font-bold text-slate-900">

@@ -195,7 +195,7 @@ export const LineListToolbar: React.FC<LineListToolbarProps> = ({
                   type="button"
                   onClick={() => onChangeSearchQuery('')}
                   aria-label="Очистить поиск"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -258,7 +258,7 @@ export const LineListToolbar: React.FC<LineListToolbarProps> = ({
                           <span className="truncate text-slate-700">{col.label}</span>
                         </span>
                         {isPinned && (
-                          <span className="text-[10px] text-slate-400 shrink-0">Закреплён</span>
+                          <span className="text-[11px] text-slate-500 shrink-0">Закреплён</span>
                         )}
                       </label>
                     );

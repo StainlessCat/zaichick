@@ -140,7 +140,7 @@ export const JournalRdSelector: React.FC<JournalRdSelectorProps> = ({
             </span>
           )}
           <ChevronDown
-            className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+            className={`w-3.5 h-3.5 text-slate-500 transition-transform ${
               isRdOpen ? 'rotate-180 text-[#1e3799]' : ''
             }`}
           />
@@ -174,7 +174,7 @@ export const JournalRdSelector: React.FC<JournalRdSelectorProps> = ({
                     setRdSearch('');
                     rdInputRef.current?.focus();
                   }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-0.5"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -188,7 +188,7 @@ export const JournalRdSelector: React.FC<JournalRdSelectorProps> = ({
                 ? 'Шифры РД всех объектов'
                 : `Объект: ${selectedObjectName}`}
             </span>
-            <span className="font-mono text-slate-400 shrink-0">
+            <span className="font-mono text-slate-500 shrink-0">
               Найдено: {filteredRdOptions.length}
             </span>
           </div>
@@ -227,17 +227,17 @@ export const JournalRdSelector: React.FC<JournalRdSelectorProps> = ({
                         {opt.rdCode === 'ALL' ? 'Все шифры РД' : opt.rdCode}
                       </span>
                       {opt.suffix && (
-                        <span className="font-mono text-[10px] text-[#1e3799] font-semibold px-1.5 py-0.2 rounded bg-sky-100 shrink-0">
+                        <span className="font-mono text-[11px] text-[#1e3799] font-semibold px-1.5 py-0.2 rounded bg-sky-100 shrink-0">
                           {opt.suffix}
                         </span>
                       )}
                       {opt.rdCode === 'ALL' && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-200/70 text-slate-600 font-sans shrink-0">
+                        <span className="text-[11px] px-1.5 py-0.2 rounded bg-slate-200/70 text-slate-600 font-sans shrink-0">
                           сводный
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
+                    <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
                       <span>
                         {opt.linesCount}{' '}
                         {pluralizeRu(opt.linesCount, 'линия', 'линии', 'линий')}
@@ -254,7 +254,7 @@ export const JournalRdSelector: React.FC<JournalRdSelectorProps> = ({
               );
             })}
             {filteredRdOptions.length === 0 && (
-              <div className="px-3 py-6 text-center text-xs text-slate-400">
+              <div className="px-3 py-6 text-center text-xs text-slate-500">
                 Шифры РД не найдены
               </div>
             )}

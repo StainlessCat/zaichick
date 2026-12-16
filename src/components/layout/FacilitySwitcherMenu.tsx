@@ -118,7 +118,7 @@ export const FacilitySwitcherMenu: React.FC<FacilitySwitcherMenuProps> = ({
       {isOpen && (
         <div
           role="menu"
-          className="absolute left-0 top-full mt-1.5 w-80 sm:w-96 bg-white text-slate-900 rounded-xl shadow-2xl border border-slate-200 overflow-hidden z-50"
+          className="absolute left-0 top-full mt-1.5 w-80 sm:w-96 bg-white text-slate-900 rounded-xl shadow-lg border border-slate-200 overflow-hidden z-50"
         >
           <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
@@ -234,7 +234,7 @@ export const FacilitySwitcherMenu: React.FC<FacilitySwitcherMenuProps> = ({
                   <div className="text-[11px] font-semibold text-slate-700 truncate">
                     Метеостанция: {currentFacility.weatherStation || 'Не назначена'}
                   </div>
-                  <div className="text-[10px] text-slate-500 truncate">
+                  <div className="text-[11px] text-slate-500 truncate">
                     {currentFacility.region}
                   </div>
                 </div>
@@ -275,7 +275,7 @@ export const FacilitySwitcherMenu: React.FC<FacilitySwitcherMenuProps> = ({
                           onClick={() => setConfirmDeleteObj(currentFacility.name)}
                           title="Удалить объект"
                           aria-label="Удалить объект"
-                          className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-white border border-slate-200 text-slate-400 hover:text-red-600 hover:border-red-300 transition-colors cursor-pointer"
+                          className="h-7 w-7 inline-flex items-center justify-center rounded-md bg-white border border-slate-200 text-slate-500 hover:text-red-600 hover:border-red-300 transition-colors cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

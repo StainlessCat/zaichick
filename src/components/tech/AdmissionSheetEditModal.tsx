@@ -168,10 +168,10 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
       aria-label="Допускной лист сварщика"
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/45 zaychick-drawer-backdrop"
         onClick={onClose}
       />
-      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5">
             <ClipboardCheck className="w-5 h-5 text-sky-300" />
@@ -360,7 +360,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
             </div>
 
             <div>
-              <label className="block text-[10px] text-slate-600 mb-0.5">
+              <label className="block text-[11px] text-slate-600 mb-0.5">
                 Нормативный документ по контролю
               </label>
               <input
@@ -382,7 +382,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
 
             {controlResults.length > 0 && (
               <div className="space-y-1.5">
-                <div className="grid grid-cols-[95px_1fr_1fr_1fr_28px] gap-1.5 text-[10px] font-semibold text-slate-500 px-0.5">
+                <div className="grid grid-cols-[95px_1fr_1fr_1fr_28px] gap-1.5 text-[11px] font-semibold text-slate-500 px-0.5">
                   <span>Клеймо КСС</span>
                   <span>ВИК</span>
                   <span>РК</span>
@@ -433,7 +433,7 @@ export const AdmissionSheetEditModal: React.FC<AdmissionSheetEditModalProps> = (
                     <button
                       type="button"
                       onClick={() => handleRemoveKssRow(idx)}
-                      className="p-1 text-slate-400 hover:text-red-600 cursor-pointer"
+                      className="p-1 text-slate-500 hover:text-red-600 cursor-pointer"
                       aria-label={`Удалить КСС ${row.kssStamp}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />

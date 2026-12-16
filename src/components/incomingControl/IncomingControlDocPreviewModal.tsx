@@ -368,7 +368,7 @@ export const IncomingControlDocPreviewModal: React.FC<IncomingControlDocPreviewM
                   <span>Загрузка документа…</span>
                 </div>
               ) : !selectedDoc || !previewUrl ? (
-                <div className="flex flex-col items-center gap-2 text-slate-400">
+                <div className="flex flex-col items-center gap-2 text-slate-500">
                   <FileText className="h-10 w-10" />
                   <span className="text-sm">Выберите документ для просмотра</span>
                 </div>

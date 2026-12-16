@@ -617,7 +617,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
             <tbody className="divide-y divide-slate-200">
               {svokEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-400 text-xs">
+                  <td colSpan={5} className="py-10 text-center text-slate-500 text-xs">
                     {searchQuery.trim()
                       ? 'По поисковому запросу комплекты РД не найдены.'
                       : 'Список СВОК пуст. Добавьте первый шифр РД для этого объекта.'}
@@ -635,17 +635,17 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
                         {entry.code}
                       </td>
                       <td className="py-2.5 px-3.5 text-slate-800">
-                        {entry.title || <span className="text-slate-400">—</span>}
+                        {entry.title || <span className="text-slate-500">—</span>}
                       </td>
                       <td className="py-2.5 px-3.5 text-slate-700">
                         {entry.subObjectName ? (
                           <span>{entry.subObjectName}</span>
                         ) : activeFacility.subObjectName ? (
-                          <span className="text-slate-400">
+                          <span className="text-slate-500">
                             {activeFacility.subObjectName}
                           </span>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-500">—</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3.5 font-mono font-semibold text-slate-700">
@@ -654,7 +654,7 @@ export const SvokView: React.FC<SvokViewProps> = ({ onSaveFacilitySvok }) => {
                             {entry.actualRevision}
                           </span>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-500">—</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">

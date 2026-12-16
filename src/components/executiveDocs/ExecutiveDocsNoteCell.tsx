@@ -71,7 +71,7 @@ export const ExecutiveDocsNoteCell: React.FC<ExecutiveDocsNoteCellProps> = ({
           className="w-full px-2 py-1.5 bg-white border border-[#1e3799] focus:outline-none rounded text-xs text-slate-900 resize-y min-h-[54px]"
         />
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] text-slate-400">
+          <span className="text-[11px] text-slate-500">
             Дата сохранится автоматически
           </span>
           <div className="flex items-center gap-1">
@@ -106,10 +106,10 @@ export const ExecutiveDocsNoteCell: React.FC<ExecutiveDocsNoteCellProps> = ({
           className="text-xs text-slate-700 whitespace-pre-wrap break-words min-w-0"
           title={noteText || undefined}
         >
-          {noteText || <span className="text-slate-400">—</span>}
+          {noteText || <span className="text-slate-500">—</span>}
         </span>
         {noteText && formattedDate && (
-          <span className="font-mono tabular-nums text-[10px] text-slate-400 shrink-0">
+          <span className="font-mono tabular-nums text-[11px] text-slate-500 shrink-0">
             {formattedDate}
           </span>
         )}
@@ -136,12 +136,12 @@ export const ExecutiveDocsNoteCell: React.FC<ExecutiveDocsNoteCellProps> = ({
             {noteText}
           </div>
         ) : (
-          <span className="text-xs text-slate-400 group-hover:text-slate-600">
+          <span className="text-xs text-slate-500 group-hover:text-slate-600">
             Добавить примечание
           </span>
         )}
         {noteText && formattedDate && (
-          <div className="font-mono tabular-nums text-[10px] text-slate-400 mt-0.5">
+          <div className="font-mono tabular-nums text-[11px] text-slate-500 mt-0.5">
             {formattedDate}
           </div>
         )}

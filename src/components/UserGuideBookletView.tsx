@@ -109,7 +109,7 @@ export const UserGuideBookletView: React.FC = () => {
       </div>
 
       {/* Баннер интерактивного руководства пользователя */}
-      <div className="bg-gradient-to-r from-[#1e3799] to-[#005eb8] rounded-xl p-4 text-white flex flex-wrap items-center justify-between gap-4 shadow-sm no-print">
+      <div className="bg-[#1e3799] rounded-lg p-4 text-white flex flex-wrap items-center justify-between gap-4 border border-slate-300 no-print">
         <div className="max-w-2xl">
           <div className="text-xs font-bold uppercase tracking-wider text-sky-200 mb-1">
             Интерактивная документация ligatura v2.4.0
@@ -276,7 +276,7 @@ export const UserGuideBookletView: React.FC = () => {
                       <div className="space-y-1.5">
                         <div className="flex items-center justify-between text-xs font-mono text-[#1e3799] font-bold">
                           <span>{item.step}</span>
-                          {idx < 4 && <ArrowRight className="w-3.5 h-3.5 text-slate-400 hidden md:inline" />}
+                          {idx < 4 && <ArrowRight className="w-3.5 h-3.5 text-slate-500 hidden md:inline" />}
                         </div>
                         <div className="text-[11px] font-semibold text-slate-500">
                           {item.role}
@@ -316,7 +316,7 @@ export const UserGuideBookletView: React.FC = () => {
               </div>
 
               {/* Колонтитул листа */}
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 font-mono">
                 <span>Система «ligatura» · Руководство пользователя</span>
                 <span>Лист 1 из 6</span>
               </div>
@@ -417,7 +417,7 @@ export const UserGuideBookletView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 font-mono">
                 <span>Система «ligatura» · Роль 1: Инженер-технолог по сварке</span>
                 <span>Лист 2 из 6</span>
               </div>
@@ -524,7 +524,7 @@ export const UserGuideBookletView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 font-mono">
                 <span>Система «ligatura» · Роль 2: Инженер ПТО (Проектная подготовка)</span>
                 <span>Лист 3 из 6</span>
               </div>
@@ -661,7 +661,7 @@ export const UserGuideBookletView: React.FC = () => {
                 </p>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 font-mono">
                 <span>Система «ligatura» · Роль 2: Инженер ПТО (Ввод сварки по рапортам)</span>
                 <span>Лист 4 из 6</span>
               </div>
@@ -758,7 +758,7 @@ export const UserGuideBookletView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 font-mono">
                 <span>Система «ligatura» · Роль 3: Дефектоскопист ЛНК / Инженер СК</span>
                 <span>Лист 5 из 6</span>
               </div>
@@ -895,7 +895,7 @@ export const UserGuideBookletView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 font-mono">
                 <span>Система «ligatura» · Настольная памятка специалистов</span>
                 <span>Лист 6 из 7</span>
               </div>
@@ -1017,7 +1017,7 @@ export const UserGuideBookletView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 font-mono">
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 font-mono">
                 <span>Система «ligatura» · Руководство по установке и развёртыванию</span>
                 <span>Лист 7 из 7</span>
               </div>

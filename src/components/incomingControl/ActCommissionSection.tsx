@@ -189,7 +189,7 @@ export const ActCommissionSection: React.FC<ActCommissionSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => handleRemoveMember(idx)}
-                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-colors cursor-pointer"
+                  className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 transition-colors cursor-pointer"
                   title="Удалить участника"
                 >
                   <Trash2 className="w-4 h-4" />

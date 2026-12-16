@@ -437,7 +437,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
                 }}
                 aria-label={`Очистить все поля Элемента ${slot}`}
                 title={`Очистить все поля Элемента ${slot}`}
-                className="p-1 rounded border border-slate-200 bg-white text-slate-400 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                className="p-1 rounded border border-slate-200 bg-white text-slate-500 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -450,7 +450,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
           <div className="grid grid-cols-12 gap-1.5">
             <div className="col-span-6">
               <div className="flex items-center justify-between gap-1 mb-0.5">
-                <label className="block text-[10px] font-bold text-slate-600">
+                <label className="block text-[11px] font-bold text-slate-600">
                   1. Тип элемента
                 </label>
                 {!disabled && typeFilter !== 'Все типы' && (
@@ -459,7 +459,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
                     onClick={() => setTypeFilter('Все типы')}
                     aria-label={`Сбросить тип элемента ${slot}`}
                     title="Сбросить тип элемента"
-                    className="p-0.5 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                    className="p-0.5 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
                   >
                     <X className="w-2.5 h-2.5" />
                   </button>
@@ -481,7 +481,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
               </select>
             </div>
             <div className="col-span-6">
-              <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+              <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
                 2. Типоразмер
               </label>
               <SmartAutocompleteInput<LrvSizeOption | null>
@@ -529,10 +529,10 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
           {/* Объединённое поле поиска и выбора изделия из базы ЛРВ */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-0.5">
-              <label className="text-[10px] font-bold text-slate-600">
+              <label className="text-[11px] font-bold text-slate-600">
                 3. Изделие из базы ЛРВ
               </label>
-              <span className="text-[10px] font-mono tabular-nums text-slate-500">
+              <span className="text-[11px] font-mono tabular-nums text-slate-500">
                 найдено: {filteredLrvOptions.length}
               </span>
             </div>
@@ -571,7 +571,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
               ariaLabel={`Изделие Элемент ${slot} из базы ЛРВ`}
               emptyText="Подходящие материалы не найдены"
               clearTitle="Очистить выбранный материал"
-              leadingIcon={<Search className="w-3 h-3 text-slate-400" />}
+              leadingIcon={<Search className="w-3 h-3 text-slate-500" />}
               showChevron
               clearable
               disabled={disabled}
@@ -585,7 +585,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
 
           {/* Прямой ввод кода ЛРВ с автодополнением ближайших совпадений */}
           <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2">
-            <span className="text-[10px] text-slate-500 shrink-0">
+            <span className="text-[11px] text-slate-500 shrink-0">
               Код ЛРВ:
             </span>
             <div className="w-40">
@@ -699,7 +699,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
             <div className="flex items-center justify-between text-[11px] text-slate-500 mb-0.5">
               <span>Краткое наименование</span>
               <span
-                className={`font-mono text-[10px] font-semibold ${
+                className={`font-mono text-[11px] font-semibold ${
                   isMaterialMismatch ? 'text-red-600' : 'text-[#1e3799]'
                 }`}
               >
@@ -818,7 +818,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
                     );
                   }}
                   title="Присвоить номер катушки"
-                  className="inline-flex items-center gap-1 h-5 px-1.5 py-0 rounded border border-sky-200 bg-sky-50 text-[10px] font-semibold leading-none text-[#1e3799] hover:bg-sky-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 h-5 px-1.5 py-0 rounded border border-sky-200 bg-sky-50 text-[11px] font-semibold leading-none text-[#1e3799] hover:bg-sky-100 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Scissors className="w-2.5 h-2.5" />
                   <span>Катушка</span>
@@ -888,7 +888,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
                   }
                   aria-label={`Очистить длину Элемента ${slot}`}
                   title="Очистить длину"
-                  className="p-0.5 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-50 absolute right-1 cursor-pointer"
+                  className="p-0.5 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50 absolute right-1 cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -903,7 +903,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
             isSpoolTotalExceeded ||
             (pipeSpoolUsage &&
               (parsedPipeSpool.isSpool || pipeSpoolUsage.spoolCount > 0))) && (
-            <div className="space-y-1 text-[10px]">
+            <div className="space-y-1 text-[11px]">
               {isPipeTooLong && (
                 <div className="flex items-center gap-1 text-amber-800 font-medium">
                   <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" />
@@ -964,7 +964,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
         {/* Прослеживаемость материалов: Сертификат, плавка, партия */}
         <div className="grid grid-cols-3 gap-2 pt-1 border-t border-dashed border-slate-200">
           <div>
-            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+            <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
               № сертификата
             </label>
             <SmartAutocompleteInput<TraceabilitySuggestion>
@@ -994,7 +994,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
             />
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+            <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
               № плавки
             </label>
             <SmartAutocompleteInput<TraceabilitySuggestion>
@@ -1024,7 +1024,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
             />
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-slate-600 mb-0.5">
+            <label className="block text-[11px] font-bold text-slate-600 mb-0.5">
               № партии
             </label>
             <SmartAutocompleteInput<TraceabilitySuggestion>
@@ -1056,7 +1056,7 @@ export const PassportElementSelectorCard: React.FC<PassportElementSelectorCardPr
         </div>
 
         {bundleFilledHint && (
-          <div className="flex items-center gap-1 text-[10px] text-emerald-700 font-medium">
+          <div className="flex items-center gap-1 text-[11px] text-emerald-700 font-medium">
             <CheckCircle2 className="w-3 h-3 shrink-0" />
             <span>{bundleFilledHint}</span>
           </div>

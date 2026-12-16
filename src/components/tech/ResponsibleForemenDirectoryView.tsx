@@ -178,7 +178,7 @@ export const ResponsibleForemenDirectoryView: React.FC<
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Сбросить поиск"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -243,7 +243,7 @@ export const ResponsibleForemenDirectoryView: React.FC<
                         {item.fullName}
                       </td>
                       <td className="py-2.5 px-3 text-slate-700">
-                        {item.position || <span className="text-slate-400">—</span>}
+                        {item.position || <span className="text-slate-500">—</span>}
                       </td>
                       <td className="py-2.5 px-3">
                         {item.naksLevel ? (
@@ -251,13 +251,13 @@ export const ResponsibleForemenDirectoryView: React.FC<
                             {item.naksLevel}
                           </span>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-500">—</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3 font-mono text-slate-800">
-                        <div>{item.certNumber || <span className="text-slate-400">—</span>}</div>
+                        <div>{item.certNumber || <span className="text-slate-500">—</span>}</div>
                         {item.certDate && (
-                          <div className="text-[10px] text-slate-500 tabular-nums">
+                          <div className="text-[11px] text-slate-500 tabular-nums">
                             от {formatDateDDMMYY(item.certDate)}
                           </div>
                         )}
@@ -276,7 +276,7 @@ export const ResponsibleForemenDirectoryView: React.FC<
                             до {formatDateDDMMYY(item.naksExpiryDate)}
                           </span>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-500">—</span>
                         )}
                       </td>
                       <td className="py-2.5 px-3" title={opoTooltip || undefined}>
@@ -285,7 +285,7 @@ export const ResponsibleForemenDirectoryView: React.FC<
                             {opoGroups.map((g, gIdx) => (
                               <span
                                 key={`${g.group}-${gIdx}`}
-                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-800"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-800"
                               >
                                 {g.group}
                                 {g.points && g.points.length > 0
@@ -295,7 +295,7 @@ export const ResponsibleForemenDirectoryView: React.FC<
                             ))}
                           </div>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-500">—</span>
                         )}
                       </td>
                       {canEdit && (
@@ -318,14 +318,14 @@ export const ResponsibleForemenDirectoryView: React.FC<
                                       await onDeleteForeman(item.id);
                                       setConfirmDeleteId(null);
                                     }}
-                                    className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold hover:bg-rose-700 cursor-pointer"
+                                    className="px-2 py-0.5 rounded bg-rose-600 text-white text-[11px] font-bold hover:bg-rose-700 cursor-pointer"
                                   >
                                     Удалить
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteId(null)}
-                                    className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-semibold hover:bg-slate-300 cursor-pointer"
+                                    className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-slate-300 cursor-pointer"
                                   >
                                     Отмена
                                   </button>
@@ -361,10 +361,10 @@ export const ResponsibleForemenDirectoryView: React.FC<
           aria-label="Карточка ответственного лица"
         >
           <div
-            className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+            className="fixed inset-0 bg-slate-900/45"
             onClick={handleRequestClose}
           />
-          <div className="relative z-10 w-full max-w-2xl max-h-[90vh] flex flex-col bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden">
+          <div className="relative z-10 w-full max-w-2xl max-h-[90vh] flex flex-col bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
             <div className="px-5 py-3.5 bg-[#1e3799] text-white flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2">
                 <HardHat className="w-4 h-4 text-sky-200" />

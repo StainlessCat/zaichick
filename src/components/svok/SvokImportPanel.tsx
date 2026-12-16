@@ -198,13 +198,13 @@ export const SvokImportPanel: React.FC<SvokImportPanelProps> = ({
                     {row.code || <span className="text-rose-700">Пусто</span>}
                   </td>
                   <td className="py-2 px-3 text-slate-700">
-                    {row.title || <span className="text-slate-400">—</span>}
+                    {row.title || <span className="text-slate-500">—</span>}
                   </td>
                   <td className="py-2 px-3 text-slate-600">
-                    {row.subObjectName || <span className="text-slate-400">—</span>}
+                    {row.subObjectName || <span className="text-slate-500">—</span>}
                   </td>
                   <td className="py-2 px-3 font-mono text-slate-700">
-                    {row.actualRevision || <span className="text-slate-400">—</span>}
+                    {row.actualRevision || <span className="text-slate-500">—</span>}
                   </td>
                 </tr>
               );

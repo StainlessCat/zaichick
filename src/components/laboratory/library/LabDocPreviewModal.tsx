@@ -206,7 +206,7 @@ export const LabDocPreviewModal: React.FC<LabDocPreviewModalProps> = ({
                   <span>Загрузка документа…</span>
                 </div>
               ) : !selectedDoc ? (
-                <div className="flex flex-col items-center gap-2 text-slate-400">
+                <div className="flex flex-col items-center gap-2 text-slate-500">
                   <FileText className="h-10 w-10" />
                   <span className="text-sm">Выберите файл для просмотра</span>
                 </div>

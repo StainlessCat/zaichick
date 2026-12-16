@@ -185,9 +185,9 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                   <span className="font-bold text-slate-900">
                                     {line.weldedCount}
                                   </span>
-                                  <span className="text-slate-400"> / {line.totalJoints}</span>
+                                  <span className="text-slate-500"> / {line.totalJoints}</span>
                                   {line.inRepairCount > 0 && (
-                                    <div className="text-[10px] text-rose-700 font-semibold">
+                                    <div className="text-[11px] text-rose-700 font-semibold">
                                       В ремонте: {line.inRepairCount} ст.
                                     </div>
                                   )}
@@ -234,7 +234,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                 {/* УЗК */}
                                 <td className="py-2.5 px-3 text-center font-mono tabular-nums">
                                   {line.uzkPlanPct === 0 ? (
-                                    <span className="text-slate-400">0%</span>
+                                    <span className="text-slate-500">0%</span>
                                   ) : (
                                     <>
                                       <div className="text-[11px] text-slate-500">
@@ -259,7 +259,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                 {/* ПВК / МПК */}
                                 <td className="py-2.5 px-3 text-center font-mono tabular-nums">
                                   {line.pvkPlanPct === 0 ? (
-                                    <span className="text-slate-400">0%</span>
+                                    <span className="text-slate-500">0%</span>
                                   ) : (
                                     <>
                                       <div className="text-[11px] text-slate-500">
@@ -307,7 +307,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                 {/* Статус квоты */}
                                 <td className="py-2.5 px-3 text-center">
                                   {line.weldedCount === 0 ? (
-                                    <span className="text-slate-400 text-[11px]">
+                                    <span className="text-slate-500 text-[11px]">
                                       Нет сварки
                                     </span>
                                   ) : line.hasDeficit ? (
@@ -429,7 +429,7 @@ export const LabDeficitTab: React.FC<LabDeficitTabProps> = ({
                                                     {j.weldingType} · {j.welderStamp}
                                                   </span>
                                                   {siteNotes.length > 0 && (
-                                                    <div className="text-[10px] font-sans font-semibold text-amber-800 mt-0.5">
+                                                    <div className="text-[11px] font-sans font-semibold text-amber-800 mt-0.5">
                                                       {siteNotes.join(' · ')}
                                                     </div>
                                                   )}

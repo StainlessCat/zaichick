@@ -43,11 +43,11 @@ export const OptimisticConflictModal: React.FC<OptimisticConflictModalProps> = (
       aria-label="Разрешение конфликта оптимистической блокировки СУБД"
     >
       <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-slate-900/60"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-300 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-xl shadow-lg border border-slate-300 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Шапка модального окна HTTP 409 Conflict */}
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-3">
@@ -182,11 +182,11 @@ export const OptimisticConflictModal: React.FC<OptimisticConflictModalProps> = (
                         </td>
                         <td className="py-2 px-3">
                           {diff.isDirectCollision ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-100 text-red-800 font-semibold text-[10px]">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-100 text-red-800 font-semibold text-[11px]">
                               Коллизия правок
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-[11px]">
                               Разные поля (Auto-Merge)
                             </span>
                           )}

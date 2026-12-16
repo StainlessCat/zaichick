@@ -36,7 +36,7 @@ export const PassportHistoryTab: React.FC<PassportHistoryTabProps> = ({
                 <span className="font-semibold text-slate-800">
                   {log.fieldLabel}:
                 </span>{' '}
-                <span className="line-through text-slate-400 font-mono">
+                <span className="line-through text-slate-500 font-mono">
                   {log.oldValue || '—'}
                 </span>{' '}
                 →{' '}

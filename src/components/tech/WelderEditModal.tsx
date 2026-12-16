@@ -138,10 +138,10 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
     aria-label="Данные сварщика или бригадного клейма"
   >
     <div
-      className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
+      className="fixed inset-0 bg-slate-900/45 zaychick-drawer-backdrop"
       onClick={closeWelderModal}
     />
-    <div className="relative z-10 w-full max-w-5xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
+    <div className="relative z-10 w-full max-w-5xl bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
       <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
         <div className="flex items-center gap-2.5">
           <Award className="w-5 h-5 text-sky-300" />
@@ -239,7 +239,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                         type="button"
                         onClick={() => setBrigadeMemberSearch('')}
                         aria-label="Очистить поиск сварщиков"
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -252,7 +252,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
 
                 <div className="max-h-52 overflow-y-auto divide-y divide-slate-100">
                   {filteredPersonalWelders.length === 0 ? (
-                    <div className="px-3 py-6 text-center text-[11px] text-slate-400">
+                    <div className="px-3 py-6 text-center text-[11px] text-slate-500">
                       Сварщики по запросу не найдены
                     </div>
                   ) : (
@@ -278,7 +278,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                             {pw.fullName}
                           </span>
                           {pw.certExpiryDate && (
-                            <span className="text-[10px] text-slate-400 tabular-nums shrink-0 hidden sm:inline">
+                            <span className="text-[11px] text-slate-500 tabular-nums shrink-0 hidden sm:inline">
                               до {formatDateDDMMYY(pw.certExpiryDate)}
                             </span>
                           )}
@@ -301,7 +301,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                 </div>
                 <div className="max-h-52 overflow-y-auto divide-y divide-slate-100 flex-1">
                   {selectedBrigadeProfiles.length === 0 ? (
-                    <div className="px-3 py-6 text-center text-[11px] text-slate-400">
+                    <div className="px-3 py-6 text-center text-[11px] text-slate-500">
                       Отметьте сварщиков в списке слева
                     </div>
                   ) : (
@@ -323,7 +323,7 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                           onClick={() => toggleBrigadeMemberInForm(stamp)}
                           title={`Убрать ${stamp} из бригады`}
                           aria-label={`Убрать ${stamp} из бригады`}
-                          className="p-0.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
+                          className="p-0.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer shrink-0"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>

@@ -153,7 +153,7 @@ export const LabResourcesTab: React.FC<LabResourcesTabProps> = ({
                 <span>{item.label}</span>
                 {'count' in item && (
                   <span
-                    className={`px-1.5 py-0.2 rounded font-mono tabular-nums text-[10px] ${
+                    className={`px-1.5 py-0.2 rounded font-mono tabular-nums text-[11px] ${
                       subTab === item.id ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
                     }`}
                   >
@@ -366,7 +366,7 @@ export const LabResourcesTab: React.FC<LabResourcesTabProps> = ({
                         <td className="py-2.5 px-3 font-semibold text-slate-900">
                           {p.fullName}
                           {!p.isActive && (
-                            <span className="ml-2 text-[11px] text-slate-400">· неактивен</span>
+                            <span className="ml-2 text-[11px] text-slate-500">· неактивен</span>
                           )}
                         </td>
                         <td className="py-2.5 px-3 font-mono tabular-nums">
@@ -414,7 +414,7 @@ export const LabResourcesTab: React.FC<LabResourcesTabProps> = ({
                               type="button"
                               onClick={() => void onDeletePersonnel(p.id)}
                               aria-label="Удалить"
-                              className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              className="p-1.5 rounded text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -502,7 +502,7 @@ export const LabResourcesTab: React.FC<LabResourcesTabProps> = ({
                               type="button"
                               onClick={() => void onDeleteEquipment(eq.id)}
                               aria-label="Удалить"
-                              className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              className="p-1.5 rounded text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -569,7 +569,7 @@ export const LabResourcesTab: React.FC<LabResourcesTabProps> = ({
                             type="button"
                             onClick={() => void onDeleteOtkCard(card.id)}
                             aria-label="Удалить"
-                            className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            className="p-1.5 rounded text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

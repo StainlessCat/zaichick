@@ -33,7 +33,7 @@ export const ExecutiveDocsSignConfirmModal: React.FC<ExecutiveDocsSignConfirmMod
       aria-label={`Подтверждение подписания ИД линии ${row.lineNumber}`}
     >
       <div
-        className="w-full max-w-lg bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden"
+        className="w-full max-w-lg bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-3.5 bg-amber-50 border-b border-amber-200 flex items-start justify-between gap-3">

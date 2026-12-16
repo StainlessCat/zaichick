@@ -370,7 +370,7 @@ export const WeldingJournalsView: React.FC<WeldingJournalsViewProps> = (
                 title={`Перейти к графам ${section.rangeLabel}`}
               >
                 <span>{section.label}</span>
-                <span className="font-mono text-[10px] text-slate-400">
+                <span className="font-mono text-[11px] text-slate-500">
                   {section.rangeLabel}
                 </span>
               </button>
@@ -424,7 +424,7 @@ export const WeldingJournalsView: React.FC<WeldingJournalsViewProps> = (
         </div>
 
         {/* Подписной лист для печатной формы */}
-        <div className="print-only px-6 py-4 border-t border-slate-300 text-[10px] text-slate-800">
+        <div className="print-only px-6 py-4 border-t border-slate-300 text-[11px] text-slate-800">
           <div className="grid grid-cols-2 gap-8 mt-2">
             <div>
               <div className="font-semibold">
@@ -432,7 +432,7 @@ export const WeldingJournalsView: React.FC<WeldingJournalsViewProps> = (
               </div>
               <div className="mt-4 border-b border-slate-500 pb-0.5 flex items-end justify-between">
                 <span>{titleMeta.responsibleKeeper || '\u00A0'}</span>
-                <span className="text-[9px] text-slate-500">
+                <span className="text-[11px] text-slate-500">
                   подпись / Ф.И.О.
                 </span>
               </div>
@@ -443,13 +443,13 @@ export const WeldingJournalsView: React.FC<WeldingJournalsViewProps> = (
               </div>
               <div className="mt-4 border-b border-slate-500 pb-0.5 flex items-end justify-between">
                 <span>{'\u00A0'}</span>
-                <span className="text-[9px] text-slate-500">
+                <span className="text-[11px] text-slate-500">
                   подпись / Ф.И.О.
                 </span>
               </div>
             </div>
           </div>
-          <div className="mt-3 text-[9px] text-slate-500 flex items-center justify-between">
+          <div className="mt-3 text-[11px] text-slate-500 flex items-center justify-between">
             <span>Дата формирования: {currentFormationDate}</span>
             <span>Записей в журнале: {chronologicalJoints.length}</span>
           </div>

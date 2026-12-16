@@ -369,7 +369,7 @@ export const TestCircuitsView: React.FC<TestCircuitsViewProps> = ({
 
   const renderSortIcon = (key: SortKey) => {
     if (!sortConfig || sortConfig.key !== key) {
-      return <ArrowUpDown className="w-3 h-3 text-slate-400 shrink-0" />;
+      return <ArrowUpDown className="w-3 h-3 text-slate-500 shrink-0" />;
     }
     return sortConfig.direction === 'asc' ? (
       <ArrowUp className="w-3 h-3 text-[#1e3799] shrink-0" />
@@ -676,7 +676,7 @@ export const TestCircuitsView: React.FC<TestCircuitsViewProps> = ({
       <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
         {filteredCircuits.length === 0 ? (
           <div className="py-14 px-6 text-center space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
               <Gauge className="w-6 h-6" />
             </div>
             <div className="space-y-1">

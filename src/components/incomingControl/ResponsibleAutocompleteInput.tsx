@@ -244,7 +244,7 @@ export const ResponsibleAutocompleteInput: React.FC<
             inputRef.current?.focus();
           }}
           aria-label={`Показать подсказки: ${ariaLabel || placeholder || 'ответственные лица'}`}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:text-slate-700 cursor-pointer"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:text-slate-700 cursor-pointer"
         >
           {isQuickPick ? (
             <UserPlus className="w-3.5 h-3.5" />
@@ -296,7 +296,7 @@ export const ResponsibleAutocompleteInput: React.FC<
                         {option.primary}
                       </span>
                       {option.badge && (
-                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-medium text-slate-600">
+                        <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-600">
                           {option.badge}
                         </span>
                       )}

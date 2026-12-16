@@ -26,7 +26,7 @@ export const ExecutiveDocsSurnameCell: React.FC<ExecutiveDocsSurnameCellProps> =
   if (disabled) {
     return (
       <span className="block truncate text-xs text-slate-800">
-        {value || <span className="text-slate-400">—</span>}
+        {value || <span className="text-slate-500">—</span>}
       </span>
     );
   }

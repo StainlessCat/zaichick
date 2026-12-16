@@ -240,14 +240,14 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] gap-2 items-end">
                     <div>
                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <label className="block text-[10px] text-slate-500">
+                        <label className="block text-[11px] text-slate-500">
                           T возд. от, °C
                         </label>
                         {hasAmbientMin && (
                           <button
                             type="button"
                             onClick={() => onUpdatePreheatRule(idx, { ambientMinC: null })}
-                            className="text-[10px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
+                            className="text-[11px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
                             title="Оставить нижнюю границу открытой («ниже верхнего значения»)"
                           >
                             Ниже макс.
@@ -270,7 +270,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
                         T возд. до, °C
                       </label>
                       <TemperatureInput
@@ -289,7 +289,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
                         Подогрев мин., °C
                       </label>
                       <TemperatureInput
@@ -306,7 +306,7 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] text-slate-500 mb-0.5">
+                      <label className="block text-[11px] text-slate-500 mb-0.5">
                         Подогрев макс., °C
                       </label>
                       <TemperatureInput
@@ -325,18 +325,18 @@ export const TechCardThermalSection: React.FC<TechCardThermalSectionProps> = ({
                     <button
                       type="button"
                       onClick={() => onRemovePreheatRule(idx)}
-                      className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                      className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                       title="Удалить строку режима подогрева"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[10px] text-slate-500 font-mono tabular-nums">
+                    <div className="text-[11px] text-slate-500 font-mono tabular-nums">
                       {formatPreheatConditionLabel(rule)}
                     </div>
                     {ambientRangeInvalid && (
-                      <div className="text-[10px] font-semibold text-red-700">
+                      <div className="text-[11px] font-semibold text-red-700">
                         Нижний предел ({rule.ambientMinC} °C) превышает верхний ({rule.ambientMaxC} °C)
                       </div>
                     )}

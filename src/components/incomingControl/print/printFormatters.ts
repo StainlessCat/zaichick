@@ -200,27 +200,71 @@ export interface Sp392SignatorySlot {
   member: CommissionMember | null;
 }
 
+export function formatSp392PreambleMember(member: CommissionMember | null): string {
+  if (!member) return '';
+  return applyForm21Typography(
+    cleanCommaFragments([member.position, member.organization, member.fullName])
+  );
+}
+
+export function formatSp392SignatureMember(member: CommissionMember | null): string {
+  if (!member) return '';
+  return applyForm21Typography(
+    cleanCommaFragments([member.organization, member.fullName])
+  );
+}
+
 export const SP_392_STANDARD_ROLES: ReadonlyArray<{
   roleKey: Sp392SignatorySlot['roleKey'];
   roleTitle: string;
 }> = [
   {
     roleKey: 'subcontractor',
-    roleTitle: 'Представитель субподрядчика',
+    roleTitle: 'Представитель субподрядной строительной организации',
   },
   {
     roleKey: 'contractor_sk',
-    roleTitle: 'Представитель строительного контроля подрядчика',
+    roleTitle: 'Представитель службы строительного контроля подрядчика',
   },
   {
     roleKey: 'developer_sk',
-    roleTitle: 'Представитель строительного контроля застройщика или технического заказчика',
+    roleTitle: 'Представитель службы строительного контроля застройщика или технического заказчика',
   },
   {
     roleKey: 'developer',
-    roleTitle: 'Представитель застройщика (технического заказчика)',
+    roleTitle: 'Представитель застройщика или технического заказчика',
   },
 ];
+
+export function formatDatePartsSp392(iso?: string): {
+  day: string;
+  month: string;
+  year2: string;
+} {
+  if (!iso) return { day: '', month: '', year2: '' };
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return { day: '', month: '', year2: '' };
+  const months = [
+    'января',
+    'февраля',
+    'марта',
+    'апреля',
+    'мая',
+    'июня',
+    'июля',
+    'августа',
+    'сентября',
+    'октября',
+    'ноября',
+    'декабря',
+  ];
+  const monthIdx = Math.max(0, Math.min(11, parseInt(m[2], 10) - 1));
+  return {
+    day: m[3],
+    month: months[monthIdx],
+    year2: m[1].slice(-2),
+  };
+}
 
 export function formatDateLongRu(iso?: string): string {
   if (!iso) return '«___» ____________ 20__ г.';
@@ -513,19 +557,25 @@ export function resolveSvokRdTitleForAct(
   facilities: import('../../../types/welding').FacilityObject[] = [],
   svokEntries?: import('../../../utils/svokValidation').SvokRdEntry[]
 ): string {
-  const normCode = String(rdCode || '').trim().toLowerCase();
-  if (!normCode) return '';
+  const normCodes = String(rdCode || '')
+    .split(/[,;\n]+/)
+    .map((c) => c.trim().toLowerCase())
+    .filter(Boolean);
+  if (normCodes.length === 0) return '';
 
-  if (Array.isArray(svokEntries) && svokEntries.length > 0) {
-    const entry = svokEntries.find(
-      (e) => String(e.code || '').trim().toLowerCase() === normCode && e.title?.trim()
-    );
-    if (entry?.title?.trim()) return entry.title.trim();
-  }
+  const foundTitles: string[] = [];
+  const seenTitles = new Set<string>();
+  const pushTitle = (t?: string | null) => {
+    const clean = String(t || '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seenTitles.has(key)) return;
+    seenTitles.add(key);
+    foundTitles.push(clean);
+  };
 
   const targetFacId = String(act.facilityId || '').trim().toLowerCase();
   const targetObjName = String(act.objectName || '').trim().toLowerCase();
-
   const prioritized = facilities.filter((f) => {
     const fId = String(f.id || '').trim().toLowerCase();
     const fName = String(f.name || '').trim().toLowerCase();
@@ -533,14 +583,31 @@ export function resolveSvokRdTitleForAct(
   });
   const searchPool = prioritized.length > 0 ? [...prioritized, ...facilities] : facilities;
 
-  for (const fac of searchPool) {
-    for (const rc of fac.rdCodes || []) {
-      if (String(rc.code || '').trim().toLowerCase() === normCode && rc.title?.trim()) {
-        return rc.title.trim();
+  for (const normCode of normCodes) {
+    let matched = false;
+    if (Array.isArray(svokEntries) && svokEntries.length > 0) {
+      const entry = svokEntries.find(
+        (e) => String(e.code || '').trim().toLowerCase() === normCode && e.title?.trim()
+      );
+      if (entry?.title?.trim()) {
+        pushTitle(entry.title);
+        matched = true;
+      }
+    }
+    if (!matched) {
+      for (const fac of searchPool) {
+        for (const rc of fac.rdCodes || []) {
+          if (String(rc.code || '').trim().toLowerCase() === normCode && rc.title?.trim()) {
+            pushTitle(rc.title);
+            matched = true;
+            break;
+          }
+        }
+        if (matched) break;
       }
     }
   }
-  return '';
+  return foundTitles.join(', ');
 }
 
 export function collectForm21Block2Documents(
@@ -628,11 +695,42 @@ export function buildActExportBaseName(
 
   const parts = [
     cleanNo ? `Акт № ${cleanNo}` : 'Акт',
+    shortDate,
     firstProduct,
-    shortDate ? `от ${shortDate}` : '',
   ].filter(Boolean);
 
-  return parts.join(' ').replace(/[. ]+$/g, '').trim() || 'Акт входного контроля';
+  return parts.join(', ').replace(/[. ]+$/g, '').trim() || 'Акт входного контроля';
+}
+
+export function splitTextToRuledLines(
+  text: string,
+  firstLineMaxChars: number,
+  nextLineMaxChars: number = firstLineMaxChars
+): string[] {
+  const clean = String(text || '').trim();
+  if (!clean) return [''];
+  const words = clean.split(/[ \t\r\n]+/);
+  const lines: string[] = [];
+  let current = '';
+
+  const limitFor = (lineIdx: number) =>
+    lineIdx === 0 ? Math.max(8, firstLineMaxChars) : Math.max(8, nextLineMaxChars);
+
+  for (const word of words) {
+    const limit = limitFor(lines.length);
+    if (!current) {
+      current = word;
+      continue;
+    }
+    if (current.length + 1 + word.length <= limit) {
+      current = `${current} ${word}`;
+    } else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current) lines.push(current);
+  return lines.length > 0 ? lines : [''];
 }
 
 export function normalizeRdCodeForPrint(rdCode?: string | null): string {

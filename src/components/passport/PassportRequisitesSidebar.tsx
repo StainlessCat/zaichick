@@ -84,10 +84,10 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
         <>
           <div className="p-3 rounded-lg bg-[#1e3799] text-white flex items-center justify-between">
             <div>
-              <div className="text-[10px] text-sky-200 flex items-center gap-1.5">
+              <div className="text-[11px] text-sky-200 flex items-center gap-1.5">
                 <span>Номер стыка</span>
                 <span
-                  className="px-1.5 py-0.2 rounded bg-white/15 text-sky-100 font-mono font-bold text-[10px]"
+                  className="px-1.5 py-0.2 rounded bg-white/15 text-sky-100 font-mono font-bold text-[11px]"
                   title="Версия записи для контроля оптимистической блокировки (OCC)"
                 >
                   v{form.version ?? 1}
@@ -106,7 +106,7 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
                 <Lock className="w-3.5 h-3.5" />
               </span>
               {isSupplementaryMode && (
-                <div className="text-[10px] text-sky-200 font-semibold mt-1">
+                <div className="text-[11px] text-sky-200 font-semibold mt-1">
                   Доп. стык
                 </div>
               )}
@@ -115,7 +115,7 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
 
           <div className="space-y-2.5 text-xs">
             <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
-              <div className="flex items-center justify-between gap-1 text-[10px] text-slate-400 mb-0.5">
+              <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500 mb-0.5">
                 <span>Объект</span>
                 <span
                   className="font-medium text-[#1e3799] text-right truncate max-w-[155px]"
@@ -143,14 +143,14 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
             </div>
 
             <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
-              <div className="text-[10px] text-slate-400 mb-0.5">Шифр РД</div>
+              <div className="text-[11px] text-slate-500 mb-0.5">Шифр РД</div>
               <div className="font-mono font-semibold text-slate-900 text-[11px] break-all">
                 {form.rdCode}
               </div>
             </div>
 
             <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
-              <div className="text-[10px] text-slate-400 mb-0.5">Линия</div>
+              <div className="text-[11px] text-slate-500 mb-0.5">Линия</div>
               <div className="font-mono font-bold text-[#1e3799]">
                 {form.lineNumber}
               </div>
@@ -160,7 +160,7 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
             </div>
 
             <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
-              <div className="flex items-center justify-between gap-1 text-[10px] text-slate-400 mb-1">
+              <div className="flex items-center justify-between gap-1 text-[11px] text-slate-500 mb-1">
                 <span>Испытательный контур</span>
                 {boundCircuit && (
                   <span
@@ -210,14 +210,14 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
                 </div>
               )}
               {boundCircuit?.sriName && (
-                <div className="text-[10px] text-slate-500 mt-1 truncate">
+                <div className="text-[11px] text-slate-500 mt-1 truncate">
                   СРИ: {boundCircuit.sriName}
                 </div>
               )}
             </div>
 
             <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
-              <div className="text-[10px] text-slate-400 mb-0.5">Диаметр и толщина стенки</div>
+              <div className="text-[11px] text-slate-500 mb-0.5">Диаметр и толщина стенки</div>
               <div className="font-mono font-bold text-slate-900">
                 Ø{elem1Diam}×{form.elem1WallThickness ?? form.wallThickness} мм ({mmToInchDiameter(elem1Diam)})
               </div>
@@ -277,7 +277,7 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
           <div>
             <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 mb-1">
               <span>Объект (из лайнлиста)</span>
-              <span className="text-[10px] text-[#1e3799] font-semibold">
+              <span className="text-[11px] text-[#1e3799] font-semibold">
                 {currentWeatherStationName}
               </span>
             </div>
@@ -444,7 +444,7 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
           </div>
 
           <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
-            <div className="text-[10px] text-slate-400 mb-0.5">Диаметр и толщина стенки</div>
+            <div className="text-[11px] text-slate-500 mb-0.5">Диаметр и толщина стенки</div>
             {elem1Diam > 0 ? (
               <>
                 <div className="font-mono tabular-nums font-bold text-slate-900">
@@ -458,7 +458,7 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
                 </div>
               </>
             ) : (
-              <div className="font-mono text-xs text-slate-400">
+              <div className="font-mono text-xs text-slate-500">
                 — · выберите элементы ЛРВ
               </div>
             )}
@@ -536,7 +536,7 @@ export const PassportRequisitesSidebar: React.FC<PassportRequisitesSidebarProps>
                   </span>
                 </div>
               ) : (
-                <div className="text-[10px] text-slate-500 mt-1">
+                <div className="text-[11px] text-slate-500 mt-1">
                   После добавления стыка его номер не подлежит переименованию
                 </div>
               )}

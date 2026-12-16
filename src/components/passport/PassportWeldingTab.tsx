@@ -205,7 +205,7 @@ export const PassportWeldingTab: React.FC<PassportWeldingTabProps> = ({
               Сварочные работы
             </h3>
             <span
-              className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+              className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
                 !form.weldingDate
                   ? 'bg-amber-50 text-amber-800 border-amber-200'
                   : form.ndtResult === 'Годен'

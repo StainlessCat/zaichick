@@ -42,14 +42,14 @@ export const FacilityUgmsImportPanel: React.FC<FacilityUgmsImportPanelProps> = (
       <button
         type="button"
         onClick={() => setShowUgmsModal(false)}
-        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+        className="text-slate-500 hover:text-slate-700 cursor-pointer"
       >
         <X className="w-4 h-4" />
       </button>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
       <div>
-        <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+        <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
           № справки УГМС:
         </label>
         <input
@@ -61,7 +61,7 @@ export const FacilityUgmsImportPanel: React.FC<FacilityUgmsImportPanelProps> = (
         />
       </div>
       <div>
-        <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+        <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
           Дата справки:
         </label>
         <input
@@ -72,7 +72,7 @@ export const FacilityUgmsImportPanel: React.FC<FacilityUgmsImportPanelProps> = (
         />
       </div>
       <div>
-        <label className="block text-[10px] font-bold text-slate-700 mb-0.5">
+        <label className="block text-[11px] font-bold text-slate-700 mb-0.5">
           Кем выдана:
         </label>
         <input
@@ -86,10 +86,10 @@ export const FacilityUgmsImportPanel: React.FC<FacilityUgmsImportPanelProps> = (
     </div>
     <div>
       <div className="flex items-center justify-between mb-1">
-        <label className="text-[10px] font-bold text-slate-700">
+        <label className="text-[11px] font-bold text-slate-700">
           Строки ведомости (Дата; Температура):
         </label>
-        <span className="text-[10px] text-slate-500 font-mono">
+        <span className="text-[11px] text-slate-500 font-mono">
           ГГГГ-ММ-ДД; +18.2 или ДД.ММ.ГГГГ; 18,2
         </span>
       </div>

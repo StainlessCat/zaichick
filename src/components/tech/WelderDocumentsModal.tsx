@@ -372,11 +372,11 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
       aria-label="Сканы документов сварщика"
     >
       <div
-        className="fixed inset-0 bg-slate-900/55 backdrop-blur-[1px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/55 zaychick-drawer-backdrop"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-6xl h-[90vh] bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-6xl h-[90vh] bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col zaychick-drawer-panel">
         {/* Шапка */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -426,7 +426,7 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[10px] text-slate-600 mb-0.5">
+                        <label className="block text-[11px] text-slate-600 mb-0.5">
                           Тип документа
                         </label>
                         <select
@@ -458,7 +458,7 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[10px] text-slate-600 mb-0.5">
+                        <label className="block text-[11px] text-slate-600 mb-0.5">
                           Номер документа
                         </label>
                         <input
@@ -580,7 +580,7 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={`px-1 rounded font-mono text-[10px] ${
+                      className={`px-1 rounded font-mono text-[11px] ${
                         active ? 'bg-white/20 text-white' : 'bg-white text-slate-600'
                       }`}
                     >
@@ -633,11 +633,11 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
                           </div>
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1 mb-0.5">
-                              <span className="px-1.5 py-0.25 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-semibold">
+                              <span className="px-1.5 py-0.25 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold">
                                 {WELDER_DOC_TYPE_LABELS[doc.docType]}
                               </span>
                               {doc.documentRef && (
-                                <span className="px-1.5 py-0.25 rounded bg-sky-100 text-[#1e3799] font-mono font-bold text-[10px]">
+                                <span className="px-1.5 py-0.25 rounded bg-sky-100 text-[#1e3799] font-mono font-bold text-[11px]">
                                   № {doc.documentRef}
                                 </span>
                               )}
@@ -648,14 +648,14 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
                             >
                               {doc.title || doc.originalFilename}
                             </div>
-                            <div className="text-[10px] text-slate-500 font-mono truncate">
+                            <div className="text-[11px] text-slate-500 font-mono truncate">
                               {doc.originalFilename} · {formatFileSizeBytes(doc.fileSizeBytes)}
                               {doc.createdAt
                                 ? ` · ${formatDateDDMMYYYY(doc.createdAt.slice(0, 10))}`
                                 : ''}
                             </div>
                             {doc.uploadedByName && (
-                              <div className="text-[10px] text-slate-400 truncate">
+                              <div className="text-[11px] text-slate-500 truncate">
                                 Загрузил: {doc.uploadedByName}
                               </div>
                             )}
@@ -689,14 +689,14 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
                                   type="button"
                                   disabled={deletingId === doc.id}
                                   onClick={() => void handleDeleteDocument(doc)}
-                                  className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 cursor-pointer"
+                                  className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold hover:bg-red-700 cursor-pointer"
                                 >
                                   Удалить
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteId(null)}
-                                  className="px-1 py-0.5 rounded border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                                  className="px-1 py-0.5 rounded border border-slate-300 text-slate-600 text-[11px] cursor-pointer"
                                 >
                                   Нет
                                 </button>
@@ -706,7 +706,7 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
                                 type="button"
                                 onClick={() => setConfirmDeleteId(doc.id)}
                                 title="Удалить скан"
-                                className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                className="p-1 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -729,7 +729,7 @@ export const WelderDocumentsModal: React.FC<WelderDocumentsModalProps> = ({
                     <div className="text-xs font-bold text-slate-900 truncate">
                       {selectedDoc.title || selectedDoc.originalFilename}
                     </div>
-                    <div className="text-[10px] text-slate-500 font-mono truncate">
+                    <div className="text-[11px] text-slate-500 font-mono truncate">
                       {WELDER_DOC_TYPE_LABELS[selectedDoc.docType]}
                       {selectedDoc.documentRef ? ` № ${selectedDoc.documentRef}` : ''} ·{' '}
                       {formatFileSizeBytes(selectedDoc.fileSizeBytes)}

@@ -87,19 +87,19 @@ export const WelderAttestationSummaryPanel: React.FC<
           <div className="text-[11px] font-bold text-slate-800">
             Параметры аттестации НАКС
           </div>
-          <span className="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#1e3799] text-[10px] font-semibold">
+          <span className="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[#1e3799] text-[11px] font-semibold">
             Автоматически из удостоверений НАКС
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
           <div className="p-2 rounded bg-white border border-slate-200">
-            <div className="text-[10px] text-slate-500">Основное удостоверение</div>
+            <div className="text-[11px] text-slate-500">Основное удостоверение</div>
             <div className="font-mono font-bold text-slate-900 mt-0.5 tabular-nums">
               {welderForm.certNumber || 'Не указано'}
             </div>
             {(welderForm.certIssueDate || welderForm.certExpiryDate) && (
-              <div className="text-[10px] text-slate-500 font-mono mt-0.5 tabular-nums">
+              <div className="text-[11px] text-slate-500 font-mono mt-0.5 tabular-nums">
                 {formatDateDDMMYY(welderForm.certIssueDate) || '—'} —{' '}
                 {formatDateDDMMYY(welderForm.certExpiryDate) || '—'}
               </div>
@@ -107,13 +107,13 @@ export const WelderAttestationSummaryPanel: React.FC<
           </div>
 
           <div className="p-2 rounded bg-white border border-slate-200">
-            <div className="text-[10px] text-slate-500">Способы сварки и стали</div>
+            <div className="text-[11px] text-slate-500">Способы сварки и стали</div>
             <div className="font-mono font-bold text-[#1e3799] mt-0.5">
               {welderForm.allowedMethods.length > 0
                 ? welderForm.allowedMethods.join(', ')
                 : '—'}
             </div>
-            <div className="text-[10px] text-slate-700 font-mono mt-0.5">
+            <div className="text-[11px] text-slate-700 font-mono mt-0.5">
               {(welderForm.steelGroups || []).length > 0
                 ? (welderForm.steelGroups || []).join(', ')
                 : 'Группы сталей не заданы'}
@@ -121,7 +121,7 @@ export const WelderAttestationSummaryPanel: React.FC<
           </div>
 
           <div className="p-2 rounded bg-white border border-slate-200">
-            <div className="text-[10px] text-slate-500">Общий диапазон Ø и S</div>
+            <div className="text-[11px] text-slate-500">Общий диапазон Ø и S</div>
             <div className="font-mono font-semibold text-slate-800 mt-0.5 tabular-nums">
               Ø:{' '}
               {formatNumericBoundRange(
@@ -137,7 +137,7 @@ export const WelderAttestationSummaryPanel: React.FC<
               )}
             </div>
             {rebarHasBounds && (
-              <div className="font-mono text-[10px] text-emerald-700 mt-0.5 tabular-nums">
+              <div className="font-mono text-[11px] text-emerald-700 mt-0.5 tabular-nums">
                 Ø стерж.:{' '}
                 {formatNumericBoundRange(
                   rebarMinDs.length > 0 ? Math.min(...rebarMinDs) : undefined,
@@ -154,7 +154,7 @@ export const WelderAttestationSummaryPanel: React.FC<
 
         <div>
           <div className="flex items-center justify-between gap-2 mb-1">
-            <label className="block text-[10px] font-semibold text-slate-600">
+            <label className="block text-[11px] font-semibold text-slate-600">
               Область аттестации
             </label>
             <button
@@ -165,7 +165,7 @@ export const WelderAttestationSummaryPanel: React.FC<
                   setWelderForm((prev) => ({ ...prev, attestationArea: summary }));
                 }
               }}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-200 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[10px] font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-sky-200 bg-sky-50 text-[#1e3799] hover:bg-sky-100 text-[11px] font-semibold cursor-pointer"
             >
               <Sparkles className="w-3 h-3" />
               <span>Обновить из удостоверений</span>
@@ -297,7 +297,7 @@ export const WelderAttestationSummaryPanel: React.FC<
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <div className="text-[10px] font-semibold text-slate-600 mb-1.5">
+            <div className="text-[11px] font-semibold text-slate-600 mb-1.5">
               Допущенные способы сварки
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -322,7 +322,7 @@ export const WelderAttestationSummaryPanel: React.FC<
           </div>
 
           <div>
-            <div className="text-[10px] font-semibold text-slate-600 mb-1.5">
+            <div className="text-[11px] font-semibold text-slate-600 mb-1.5">
               Группы свариваемых сталей
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -374,7 +374,7 @@ export const WelderAttestationSummaryPanel: React.FC<
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div>
-            <label className="block text-[10px] text-slate-600 mb-0.5">
+            <label className="block text-[11px] text-slate-600 mb-0.5">
               Мин. диаметр Ø, мм
             </label>
             <input
@@ -390,7 +390,7 @@ export const WelderAttestationSummaryPanel: React.FC<
             />
           </div>
           <div>
-            <label className="block text-[10px] text-slate-600 mb-0.5">
+            <label className="block text-[11px] text-slate-600 mb-0.5">
               Макс. диаметр Ø, мм
             </label>
             <input
@@ -406,7 +406,7 @@ export const WelderAttestationSummaryPanel: React.FC<
             />
           </div>
           <div>
-            <label className="block text-[10px] text-slate-600 mb-0.5">
+            <label className="block text-[11px] text-slate-600 mb-0.5">
               Мин. толщина S, мм
             </label>
             <input
@@ -422,7 +422,7 @@ export const WelderAttestationSummaryPanel: React.FC<
             />
           </div>
           <div>
-            <label className="block text-[10px] text-slate-600 mb-0.5">
+            <label className="block text-[11px] text-slate-600 mb-0.5">
               Макс. толщина S, мм
             </label>
             <input

@@ -149,7 +149,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
             <div className="flex flex-col gap-0.5 min-w-0">
               <span
                 className={`font-mono font-bold text-[11px] truncate ${
-                  isSuperseded ? 'line-through text-slate-400' : 'text-[#1e3799]'
+                  isSuperseded ? 'line-through text-slate-500' : 'text-[#1e3799]'
                 }`}
                 title={eff.lrvCode}
               >
@@ -157,19 +157,19 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
               </span>
               {resolved.isSubstituted && (
                 <span
-                  className="text-[10px] font-semibold text-amber-700 truncate"
+                  className="text-[11px] font-semibold text-amber-700 truncate"
                   title={`Проектный код ЛРВ: ${base.lrvCode}`}
                 >
                   Замена · проект: {base.lrvCode}
                 </span>
               )}
               {batches.length > 0 && (
-                <span className="text-[10px] text-slate-400 tabular-nums">
+                <span className="text-[11px] text-slate-500 tabular-nums">
                   Актов ВК: {batches.length}
                 </span>
               )}
               {isSuperseded && (
-                <span className="text-[10px] font-semibold text-indigo-700 truncate">
+                <span className="text-[11px] font-semibold text-indigo-700 truncate">
                   Аннулирована
                 </span>
               )}
@@ -200,19 +200,19 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
             </div>
             {resolved.isSubstituted && (
               <div
-                className="text-[10px] text-amber-800 mt-0.5 truncate"
+                className="text-[11px] text-amber-800 mt-0.5 truncate"
                 title={`Проект: ${base.shortName}`}
               >
                 Непроектная замена · {resolved.notice?.letterNumber || 'согласовано'} · Проект: {base.shortName}
               </div>
             )}
             {!resolved.isSubstituted && item.replacementNotice?.letterNumber && (
-              <div className="text-[10px] text-indigo-700 mt-0.5 truncate">
+              <div className="text-[11px] text-indigo-700 mt-0.5 truncate">
                 Замена по {item.replacementNotice.letterNumber}
               </div>
             )}
             {isSuperseded && item.replacementLetter && (
-              <div className="text-[10px] text-amber-700 mt-0.5 truncate">
+              <div className="text-[11px] text-amber-700 mt-0.5 truncate">
                 Письмо: {item.replacementLetter}
               </div>
             )}
@@ -280,7 +280,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
           >
             <div>{eff.material || <span className="text-slate-300">—</span>}</div>
             {resolved.isSubstituted && base.material !== eff.material && (
-              <div className="text-[10px] font-normal text-slate-400 truncate">
+              <div className="text-[11px] font-normal text-slate-500 truncate">
                 Проект: {base.material}
               </div>
             )}
@@ -296,7 +296,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
           >
             <div>{eff.ntd || <span className="text-slate-300">—</span>}</div>
             {resolved.isSubstituted && base.ntd !== eff.ntd && (
-              <div className="text-[10px] text-slate-400 truncate">
+              <div className="text-[11px] text-slate-500 truncate">
                 Проект: {base.ntd}
               </div>
             )}
@@ -323,7 +323,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
           >
             <div className="font-semibold text-slate-800 whitespace-nowrap">{size.primary}</div>
             {size.secondary && (
-              <div className="text-[10px] text-slate-500 whitespace-nowrap">{size.secondary}</div>
+              <div className="text-[11px] text-slate-500 whitespace-nowrap">{size.secondary}</div>
             )}
           </td>
         );
@@ -428,7 +428,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
                 <ArrowUpRight className="w-3 h-3" />
               </button>
             ) : (
-              <span className="font-mono text-[11px] text-slate-400">{linkedJointsCount}</span>
+              <span className="font-mono text-[11px] text-slate-500">{linkedJointsCount}</span>
             )}
           </td>
         );
@@ -455,7 +455,7 @@ export const LrvTableRow: React.FC<LrvTableRowProps> = ({
 
       default:
         return (
-          <td key={col.key} className="px-2.5 py-2.5 border-r border-slate-100 text-slate-400">
+          <td key={col.key} className="px-2.5 py-2.5 border-r border-slate-100 text-slate-500">
             —
           </td>
         );

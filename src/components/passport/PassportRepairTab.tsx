@@ -97,7 +97,7 @@ export const PassportRepairTab: React.FC<PassportRepairTabProps> = ({
               <h4 className="text-xs font-bold text-amber-950 uppercase tracking-wide">
                 Устранение дефекта и контроль после ремонта
               </h4>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-200/80 text-amber-900 border border-amber-300">
+              <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-200/80 text-amber-900 border border-amber-300">
                 Дефектный стык
               </span>
             </div>
@@ -112,7 +112,7 @@ export const PassportRepairTab: React.FC<PassportRepairTabProps> = ({
               <span className="text-xs font-bold text-slate-800">
                 1. Сведения о проведении ремонта
               </span>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[11px] text-slate-500">
                 Заполняет: Инженер ПТО / Мастер СМР
               </span>
             </div>
@@ -292,7 +292,7 @@ export const PassportRepairTab: React.FC<PassportRepairTabProps> = ({
               <span className="text-xs font-bold text-slate-800">
                 2. Приемка после ремонта — Контроль ВИК
               </span>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[11px] text-slate-500">
                 Заполняет: Специалист ЛНК
               </span>
             </div>
@@ -403,7 +403,7 @@ export const PassportRepairTab: React.FC<PassportRepairTabProps> = ({
               <span className="text-xs font-bold text-slate-800">
                 3. Приемка после ремонта — Неразрушающий контроль НК
               </span>
-              <span className="text-[10px] text-slate-500">
+              <span className="text-[11px] text-slate-500">
                 Заполняет: Специалист ЛНК
               </span>
             </div>

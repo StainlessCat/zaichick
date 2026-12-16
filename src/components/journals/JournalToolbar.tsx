@@ -257,7 +257,7 @@ export const JournalToolbar: React.FC<JournalToolbarProps> = ({
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-0.5 cursor-pointer"
                 aria-label="Очистить поиск"
               >
                 <X className="w-3 h-3" />
@@ -276,7 +276,7 @@ export const JournalToolbar: React.FC<JournalToolbarProps> = ({
               aria-label="Дата сварки с"
               className="h-6 bg-transparent text-[11px] font-mono text-slate-800 focus:outline-none cursor-pointer"
             />
-            <span className="text-[11px] text-slate-400">—</span>
+            <span className="text-[11px] text-slate-500">—</span>
             <span className="text-[11px] text-slate-500">по</span>
             <input
               type="date"
@@ -292,7 +292,7 @@ export const JournalToolbar: React.FC<JournalToolbarProps> = ({
                   onDateFromChange('');
                   onDateToChange('');
                 }}
-                className="text-slate-400 hover:text-slate-700 p-0.5 cursor-pointer"
+                className="text-slate-500 hover:text-slate-700 p-0.5 cursor-pointer"
                 title="Сбросить период дат"
                 aria-label="Сбросить период дат"
               >
@@ -332,7 +332,7 @@ export const JournalToolbar: React.FC<JournalToolbarProps> = ({
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded font-mono text-[10px] font-bold ${badgeClass}`}
+                    className={`px-1.5 py-0.2 rounded font-mono text-[11px] font-bold ${badgeClass}`}
                   >
                     {tab.count}
                   </span>

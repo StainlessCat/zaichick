@@ -223,7 +223,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                         <RecordStatusBadge status={item.recordStatus} compact />
                       )}
                     </div>
-                    <div className="text-[10px] font-normal text-slate-400">
+                    <div className="text-[11px] font-normal text-slate-500">
                       {item.uniqueLineId}
                     </div>
                   </div>
@@ -236,7 +236,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                       <RecordStatusBadge status={item.recordStatus} compact />
                     )}
                   </div>
-                  <div className="text-[10px] font-normal text-slate-400">
+                  <div className="text-[11px] font-normal text-slate-500">
                     {item.uniqueLineId}
                   </div>
                 </div>
@@ -248,7 +248,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                     onClick={() => onOpenLineInRegistry(item.uniqueLineId)}
                     aria-label={`Открыть стыки линии ${item.uniqueLineId} в реестре`}
                     title={`Перейти к стыкам линии ${item.uniqueLineId} в реестре`}
-                    className="p-1 rounded hover:bg-sky-100 text-slate-400 hover:text-[#1e3799] cursor-pointer"
+                    className="p-1 rounded hover:bg-sky-100 text-slate-500 hover:text-[#1e3799] cursor-pointer"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                   </button>
@@ -270,7 +270,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                       }}
                       aria-label={`Удалить линию ${item.lineNumber}`}
                       title={`Удалить линию ${item.lineNumber}`}
-                      className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                      className="p-1 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -283,7 +283,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                           onDeleteLineItems([item.id]);
                           setConfirmDeleteLineId(null);
                         }}
-                        className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 cursor-pointer"
+                        className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold hover:bg-red-700 cursor-pointer"
                       >
                         Удалить
                       </button>
@@ -293,7 +293,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                           e.stopPropagation();
                           setConfirmDeleteLineId(null);
                         }}
-                        className="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                        className="px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-600 text-[11px] cursor-pointer"
                       >
                         Отмена
                       </button>
@@ -337,7 +337,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
               const bindings = lineCircuitsMap?.get(item.uniqueLineId);
               if (!bindings || bindings.length === 0) {
                 return item.testContour || (
-                  <span className="text-slate-400">—</span>
+                  <span className="text-slate-500">—</span>
                 );
               }
               return (
@@ -363,7 +363,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                       <Gauge className="w-3 h-3 shrink-0" />
                       <span className="truncate max-w-[140px]">{b.circuitName}</span>
                       {!b.isFull && (
-                        <span className="font-mono text-[10px] opacity-80">
+                        <span className="font-mono text-[11px] opacity-80">
                           {b.assigned}/{b.total}
                         </span>
                       )}
@@ -498,7 +498,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                   onOpenLineLengthModal?.(item, lengthSummary);
                 }}
                 title="В паспортах стыков не заполнены длины элементов. Нажмите для подробностей"
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-slate-400 hover:text-[#1e3799] hover:bg-sky-50 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] text-slate-500 hover:text-[#1e3799] hover:bg-sky-50 transition-colors cursor-pointer"
               >
                 <Ruler className="w-3 h-3 shrink-0" />
                 <span>Нет длин</span>
@@ -529,7 +529,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                     м
                   </span>
                 </div>
-                <div className="text-[10px] font-mono text-slate-500 leading-tight mt-0.5 whitespace-nowrap">
+                <div className="text-[11px] font-mono text-slate-500 leading-tight mt-0.5 whitespace-nowrap">
                   {diametersCount > 1
                     ? `${diametersCount} диам. · ${lengthSummary.exactSharePct}% зав.№`
                     : lengthSummary.byDiameter[0]?.diameterMm
@@ -551,7 +551,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
           >
             {status.totalJoints === 0 ? (
               <span
-                className="text-slate-400 font-mono text-[11px]"
+                className="text-slate-500 font-mono text-[11px]"
                 title="Стыки не внесены"
               >
                 —
@@ -565,7 +565,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                   <span className="font-mono font-bold text-[#1e3799]">
                     {status.jointsReadinessPct}%
                   </span>
-                  <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap">
+                  <span className="font-mono text-[11px] text-slate-500 whitespace-nowrap">
                     {status.weldedJoints}/{status.totalJoints} ст.
                   </span>
                 </div>
@@ -581,7 +581,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                     }}
                   />
                 </div>
-                <div className="flex items-center justify-between gap-2 text-[10px] leading-tight">
+                <div className="flex items-center justify-between gap-2 text-[11px] leading-tight">
                   <span className="font-mono font-semibold text-slate-700">
                     {status.ediReadinessPct}%
                   </span>
@@ -622,7 +622,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                   </span>
                 ) : (
                   <span
-                    className="text-slate-400 font-mono text-[11px] px-2"
+                    className="text-slate-500 font-mono text-[11px] px-2"
                     title={status.statusLabel}
                   >
                     —
@@ -630,7 +630,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
                 )}
                 {tcWarn && tcWarn.jointsCount > 0 && (
                   <span
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-mono tabular-nums font-bold bg-amber-50 text-amber-900 border border-amber-300"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums font-bold bg-amber-50 text-amber-900 border border-amber-300"
                     title={tcWarn.tooltip}
                   >
                     <AlertTriangle className="w-3 h-3 shrink-0 text-amber-600" />
@@ -843,7 +843,7 @@ export const LineListTable: React.FC<LineListTableProps> = ({
               <tr>
                 <td
                   colSpan={activeColumns.length + 1}
-                  className="py-10 text-center text-slate-400"
+                  className="py-10 text-center text-slate-500"
                 >
                   Линии по заданным условиям фильтрации не найдены
                 </td>

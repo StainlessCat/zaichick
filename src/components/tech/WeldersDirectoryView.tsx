@@ -967,7 +967,7 @@ export const WeldersDirectoryView: React.FC<WeldersDirectoryViewProps> = ({
                     }`}
                   >
                     <span>{tab.label}</span>
-                    <span className={`px-1 rounded text-[10px] font-mono ${badgeCls}`}>
+                    <span className={`px-1 rounded text-[11px] font-mono ${badgeCls}`}>
                       {tab.count}
                     </span>
                   </button>

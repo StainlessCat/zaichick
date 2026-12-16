@@ -106,11 +106,11 @@ export const IncomingControlActModal: React.FC<IncomingControlActModalProps> = (
       aria-label={drawerTitle}
     >
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/50 zaychick-drawer-backdrop"
         onClick={form.requestClose}
       />
 
-      <div className="relative z-10 w-full max-w-4xl h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-4xl h-full bg-white shadow-lg border-l border-slate-200 flex flex-col overflow-hidden zaychick-drawer-panel">
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-[#1e3799] text-white shrink-0">
           <div className="min-w-0">
             <h3 className="text-sm font-bold truncate">{drawerTitle}</h3>

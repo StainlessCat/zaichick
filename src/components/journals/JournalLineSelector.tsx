@@ -167,7 +167,7 @@ export const JournalLineSelector: React.FC<JournalLineSelectorProps> = ({
           </span>
         )}
         <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+          className={`w-3.5 h-3.5 text-slate-500 transition-transform ${
             isLineOpen ? 'rotate-180 text-[#1e3799]' : ''
           }`}
         />
@@ -200,7 +200,7 @@ export const JournalLineSelector: React.FC<JournalLineSelectorProps> = ({
                     setLineDropdownSearch('');
                     lineInputRef.current?.focus();
                   }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-600 p-0.5"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -216,7 +216,7 @@ export const JournalLineSelector: React.FC<JournalLineSelectorProps> = ({
                   : `Линии объекта «${selectedObjectName}»`
                 : `Шифр: ${extractRdSuffix(currentRdCode) || currentRdCode}`}
             </span>
-            <span className="font-mono text-slate-400 shrink-0">
+            <span className="font-mono text-slate-500 shrink-0">
               Найдено: {filteredLineOptions.length}
             </span>
           </div>
@@ -255,12 +255,12 @@ export const JournalLineSelector: React.FC<JournalLineSelectorProps> = ({
                         {opt.lineNumber}
                       </span>
                       {opt.uniqueLineId && opt.uniqueLineId !== opt.lineNumber && (
-                        <span className="font-mono text-[10px] text-slate-500 px-1 py-0.2 rounded bg-slate-100 truncate">
+                        <span className="font-mono text-[11px] text-slate-500 px-1 py-0.2 rounded bg-slate-100 truncate">
                           {opt.uniqueLineId}
                         </span>
                       )}
                       {opt.id === 'ALL' && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-200/70 text-slate-600 font-sans">
+                        <span className="text-[11px] px-1.5 py-0.2 rounded bg-slate-200/70 text-slate-600 font-sans">
                           все
                         </span>
                       )}
@@ -287,7 +287,7 @@ export const JournalLineSelector: React.FC<JournalLineSelectorProps> = ({
                         {opt.product && (
                           <>
                             <span>·</span>
-                            <span className="text-slate-400 truncate">{opt.product}</span>
+                            <span className="text-slate-500 truncate">{opt.product}</span>
                           </>
                         )}
                       </div>
@@ -298,7 +298,7 @@ export const JournalLineSelector: React.FC<JournalLineSelectorProps> = ({
               );
             })}
             {filteredLineOptions.length === 0 && (
-              <div className="px-3 py-6 text-center text-xs text-slate-400">
+              <div className="px-3 py-6 text-center text-xs text-slate-500">
                 Линии не найдены
               </div>
             )}

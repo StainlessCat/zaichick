@@ -206,13 +206,13 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
             </th>
             <th
               colSpan={4}
-              className="px-2 py-1.5 text-center font-semibold text-[10px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
+              className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
             >
               по результатам контроля физическими методами или механическим испытаниям (заключение о годности сварного соединения, номер, дата заключения)
             </th>
             <th
               colSpan={4}
-              className="px-2 py-1.5 text-center font-semibold text-[10px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
+              className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
             >
               по результатам контроля физическими методами (заключение о годности сварного соединения, номер, дата заключения)
             </th>
@@ -236,13 +236,13 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
                 </th>
                 <th
                   colSpan={4}
-                  className="px-2 py-1.5 text-center font-semibold text-[10px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
+                  className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
                 >
                   по результатам контроля физическими методами или механическим испытаниям (заключение о годности сварного соединения, номер, дата заключения)
                 </th>
                 <th
                   colSpan={4}
-                  className="px-2 py-1.5 text-center font-semibold text-[10px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
+                  className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
                 >
                   по результатам контроля физическими методами (заключение о годности сварного соединения, номер, дата заключения)
                 </th>
@@ -318,14 +318,14 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
             <tr>
               <td
                 colSpan={visibleColumns.length + 1}
-                className="py-14 text-center text-xs text-slate-400 bg-white"
+                className="py-14 text-center text-xs text-slate-500 bg-white"
               >
                 <div className="flex flex-col items-center justify-center gap-1.5">
                   <BookOpen className="w-8 h-8 text-slate-300 stroke-1" />
                   <span className="font-semibold text-slate-700">
                     В журнале нет записей по заданным условиям
                   </span>
-                  <span className="text-[11px] text-slate-400 max-w-md">
+                  <span className="text-[11px] text-slate-500 max-w-md">
                     {selectedLineKey !== 'ALL'
                       ? `По выбранной линии «${activeLineDisplayLabel}» отсутствуют сваренные стыки, соответствующие активным фильтрам.`
                       : 'В текущей выборке отсутствуют сваренные стыки с заполненной датой сварки.'}
@@ -376,7 +376,7 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
                 >
                   <div className="flex flex-col items-start gap-0.5 leading-tight">
                     <div className="flex items-center gap-1.5 w-full">
-                      <span className="font-mono text-[10px] text-slate-400 shrink-0">
+                      <span className="font-mono text-[11px] text-slate-500 shrink-0">
                         {index + 1}.
                       </span>
                       <button
@@ -396,7 +396,7 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
                       )}
                     </div>
                     {selectedLineKey === 'ALL' && j.lineNumber && (
-                      <span className="font-mono text-[10px] text-slate-500 truncate max-w-[96px]">
+                      <span className="font-mono text-[11px] text-slate-500 truncate max-w-[96px]">
                         {j.lineNumber}
                       </span>
                     )}

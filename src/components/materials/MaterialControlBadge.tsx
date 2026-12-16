@@ -105,7 +105,7 @@ export const MaterialBalanceIndicator: React.FC<MaterialBalanceIndicatorProps> =
               ? 'text-rose-700'
               : totalCoveredPct > 0
               ? 'text-amber-700'
-              : 'text-slate-400'
+              : 'text-slate-500'
           }`}
         >
           {totalCoveredPct}%

@@ -266,7 +266,7 @@ export const LineListImportPanel: React.FC<LineListImportPanelProps> = ({
 
           <div className="flex-1 max-h-56 overflow-y-auto overflow-x-auto border border-slate-200 rounded-lg bg-slate-50 table-scroll-container">
             {previewItems.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">
+              <div className="p-6 text-center text-xs text-slate-500">
                 Выберите файл Excel слева или нажмите «Распознать строки из поля» для предпросмотра.
               </div>
             ) : (
@@ -299,14 +299,14 @@ export const LineListImportPanel: React.FC<LineListImportPanelProps> = ({
                       <tr key={it.id} className={rowTint}>
                         <td className="py-1.5 px-2 whitespace-nowrap">
                           {row.status === 'new' && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-[10px]">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold text-[11px]">
                               Новая
                             </span>
                           )}
                           {row.status === 'duplicate_db' && (
                             <span
                               title={row.reasons.join('; ')}
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-semibold text-[10px] ${
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-semibold text-[11px] ${
                                 row.isExistingLocked
                                   ? 'bg-slate-200 text-slate-700'
                                   : duplicateMode === 'update'
@@ -327,7 +327,7 @@ export const LineListImportPanel: React.FC<LineListImportPanelProps> = ({
                           {row.status === 'duplicate_file' && (
                             <span
                               title={row.reasons.join('; ')}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-orange-100 text-orange-900 font-semibold text-[10px]"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-orange-100 text-orange-900 font-semibold text-[11px]"
                             >
                               <Info className="w-2.5 h-2.5" />
                               <span>Дубль</span>
@@ -336,7 +336,7 @@ export const LineListImportPanel: React.FC<LineListImportPanelProps> = ({
                           {row.status === 'invalid' && (
                             <span
                               title={row.reasons.join('; ')}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold text-[10px]"
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-semibold text-[11px]"
                             >
                               <AlertTriangle className="w-2.5 h-2.5" />
                               <span>Ошибка</span>

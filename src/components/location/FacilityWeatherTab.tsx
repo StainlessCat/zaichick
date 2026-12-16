@@ -583,7 +583,7 @@ export const FacilityWeatherTab: React.FC<FacilityWeatherTabProps> = ({
                   Доступность сервиса метеоданных:
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${
                     serviceHealth?.status === 'online'
                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                       : 'bg-rose-100 text-rose-800 border border-rose-300'
@@ -591,7 +591,7 @@ export const FacilityWeatherTab: React.FC<FacilityWeatherTabProps> = ({
                 >
                   {serviceHealth?.status === 'online' ? 'На связи' : 'Нет связи'}
                   {serviceHealth?.responseTimeMs !== undefined && (
-                    <span className="text-[9px] opacity-75">
+                    <span className="text-[11px] opacity-75">
                       ({serviceHealth.responseTimeMs} мс)
                     </span>
                   )}
@@ -816,7 +816,7 @@ export const FacilityWeatherTab: React.FC<FacilityWeatherTabProps> = ({
                   <Compass className="w-3.5 h-3.5 text-amber-700" />
                   <span>Геокодер населённых пунктов (найдено: {onlineLocations.length})</span>
                 </span>
-                <span className="text-[10px] text-amber-800">
+                <span className="text-[11px] text-amber-800">
                   Нажмите «Привязать» для центрирования координат
                 </span>
               </div>
@@ -832,14 +832,14 @@ export const FacilityWeatherTab: React.FC<FacilityWeatherTabProps> = ({
                       <div className="font-bold text-xs text-slate-900 truncate">
                         {loc.name}
                       </div>
-                      <div className="text-[10px] text-slate-500 truncate">
+                      <div className="text-[11px] text-slate-500 truncate">
                         {loc.region}
                       </div>
-                      <div className="text-[10px] text-sky-800 font-medium truncate mt-0.5">
+                      <div className="text-[11px] text-sky-800 font-medium truncate mt-0.5">
                         Станция: {loc.nearestStation.name} · WMO {loc.nearestStation.id}
                       </div>
                     </div>
-                    <span className="shrink-0 text-[10px] font-bold text-[#1e3799] bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
+                    <span className="shrink-0 text-[11px] font-bold text-[#1e3799] bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
                       {loc.distanceKm} км
                     </span>
                   </button>
@@ -877,7 +877,7 @@ export const FacilityWeatherTab: React.FC<FacilityWeatherTabProps> = ({
                       </div>
                       <div className="text-[11px] text-slate-500 truncate mt-0.5 flex items-center gap-1 flex-wrap">
                         {isCustom ? (
-                          <span className="font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded text-[10px]">
+                          <span className="font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded text-[11px]">
                             Поверка {st.verificationCertNumber} · {st.deviceModel || 'АМК'}
                           </span>
                         ) : (

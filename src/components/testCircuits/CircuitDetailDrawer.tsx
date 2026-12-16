@@ -175,11 +175,11 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
       aria-label={`Паспорт контура ${detail.name}`}
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/45"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-4xl bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
+      <div className="relative z-10 w-full max-w-4xl bg-white h-full shadow-lg border-l border-slate-200 flex flex-col overflow-hidden">
         {/* Top Navy Header */}
         <div className="px-5 py-4 bg-[#1e3799] text-white shrink-0 space-y-2.5">
           <div className="flex items-start justify-between gap-3">
@@ -299,7 +299,7 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
           {/* KPI Strip */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Сварка по стыкам
               </div>
               <ReadinessMiniBar
@@ -310,7 +310,7 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
             </div>
 
             <div className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Сварка в d-inch и EDI
               </div>
               <ReadinessMiniBar
@@ -321,7 +321,7 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
             </div>
 
             <div className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Готовность ВИК и НК
               </div>
               {ndtReadiness ? (
@@ -337,12 +337,12 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
                   }
                 />
               ) : (
-                <div className="text-xs text-slate-400 pt-1">Нет данных НК</div>
+                <div className="text-xs text-slate-500 pt-1">Нет данных НК</div>
               )}
             </div>
 
             <div className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Контроль дефектов
               </div>
               {detail.defectiveJointsCount === 0 ? (
@@ -356,7 +356,7 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
                   <span>Брак: {detail.defectiveJointsCount} стык.</span>
                 </div>
               )}
-              <div className="text-[10px] text-slate-500">
+              <div className="text-[11px] text-slate-500">
                 Линий в составе: {detail.linesSummary.length}
               </div>
             </div>
@@ -390,7 +390,7 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
                     }`}
                   >
                     <span className="font-mono font-bold">{ls.uniqueLineId}</span>
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/80 font-mono tabular-nums">
+                    <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-white/80 font-mono tabular-nums">
                       {ls.isFullLine
                         ? `Вся линия · ${ls.assignedJointsCount}`
                         : `Частично · ${ls.assignedJointsCount} из ${ls.lineTotalJointsCount}`}
@@ -459,7 +459,7 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
 
             <div className="border border-slate-200 rounded-xl overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                   <tr>
                     {canEdit && (
                       <th className="w-9 px-2.5 py-2 text-center">Выбор</th>
@@ -553,7 +553,7 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
                                 {formatDateDDMMYY(j.weldingDate)}
                               </span>
                             ) : (
-                              <span className="text-slate-400">Не сварен</span>
+                              <span className="text-slate-500">Не сварен</span>
                             )}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap text-[11px]">
@@ -583,7 +583,7 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
                                   {controlSummary.label}
                                 </span>
                               ) : (
-                                <span className="text-slate-400">
+                                <span className="text-slate-500">
                                   {controlSummary.label}
                                 </span>
                               )
@@ -616,7 +616,7 @@ export const CircuitDetailDrawer: React.FC<CircuitDetailDrawerProps> = ({
                                   disabled={busyUnassign}
                                   onClick={() => void handleUnassign([j.id])}
                                   title="Исключить стык из контура"
-                                  className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer disabled:opacity-40"
+                                  className="p-1.5 rounded-md text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer disabled:opacity-40"
                                 >
                                   <Unlink className="w-3.5 h-3.5" />
                                 </button>

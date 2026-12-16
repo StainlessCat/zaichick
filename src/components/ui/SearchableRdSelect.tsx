@@ -196,7 +196,7 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
         <span
           className={`min-w-0 truncate ${
             isPlaceholderShown
-              ? 'text-slate-400 font-normal'
+              ? 'text-slate-500 font-normal'
               : isAllSelected
                 ? 'font-medium text-slate-800'
                 : 'font-mono font-medium'
@@ -205,7 +205,7 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
           {displayText}
         </span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform ${
+          className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform ${
             isOpen ? 'rotate-180' : ''
           }`}
         />
@@ -222,7 +222,7 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
           }}
           aria-label="Очистить шифр РД"
           title="Очистить шифр РД"
-          className="absolute right-7 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+          className="absolute right-7 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -257,7 +257,7 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
                     searchInputRef.current?.focus();
                   }}
                   aria-label="Очистить строку поиска"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -267,7 +267,7 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
 
           <div className="max-h-60 overflow-y-auto py-1 divide-y divide-slate-100">
             {filteredItems.length === 0 ? (
-              <div className="px-3 py-4 text-center text-xs text-slate-400">
+              <div className="px-3 py-4 text-center text-xs text-slate-500">
                 {emptyText}
               </div>
             ) : (
@@ -303,7 +303,7 @@ export const SearchableRdSelect: React.FC<SearchableRdSelectProps> = ({
                           {item.label || item.value}
                         </span>
                         {item.badge && (
-                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-semibold text-slate-700">
+                          <span className="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px] font-semibold text-slate-700">
                             {item.badge}
                           </span>
                         )}

@@ -9,12 +9,14 @@ import {
   Layers,
   Plus,
   Radiation,
+  Rows3,
   Search,
   Trash2,
   X,
 } from 'lucide-react';
 import { RegistryToolbarProps } from './types';
 import { Button, FormField, Select } from '../ui';
+import { useUiPreferences } from '../../hooks/useUiPreferences';
 
 export const RegistryToolbar: React.FC<RegistryToolbarProps> = ({
   globalSearch,
@@ -63,6 +65,10 @@ export const RegistryToolbar: React.FC<RegistryToolbarProps> = ({
       userPermissions.canManageTestCircuits) &&
     selectedJointIds.length >= 1;
 
+  const { prefs: uiPrefs, toggleTableDensity } = useUiPreferences();
+  const isCompactDensity = uiPrefs.tableDensity === 'compact';
+
+  // Настройка столбцов
   return (
     <div className="bg-white rounded-md border border-slate-300 px-2.5 py-1.5 flex flex-wrap items-end justify-between gap-2">
       {/* Левая группа: Быстрый поиск и диапазон дат сварки */}
@@ -87,7 +93,7 @@ export const RegistryToolbar: React.FC<RegistryToolbarProps> = ({
                 }}
                 title="Очистить поиск"
                 aria-label="Очистить поиск"
-                className="absolute right-2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="absolute right-2 text-slate-500 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -275,6 +281,24 @@ export const RegistryToolbar: React.FC<RegistryToolbarProps> = ({
             ))}
           </Select>
         </FormField>
+
+        {/* Плотность строк */}
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={toggleTableDensity}
+          className="h-8 px-2.5 flex items-center gap-1.5 shrink-0"
+          aria-pressed={isCompactDensity}
+          aria-label={
+            isCompactDensity ? 'Переключить на комфортную плотность строк' : 'Включить плотный режим строк'
+          }
+          title={isCompactDensity ? 'Плотный режим строк' : 'Комфортный режим строк'}
+        >
+          <Rows3 className="w-4 h-4 text-[#1e3799]" />
+          <span className="hidden lg:inline text-xs font-semibold">
+            {isCompactDensity ? 'Плотный' : 'Комфорт'}
+          </span>
+        </Button>
 
         {/* Настройка столбцов */}
         <Button

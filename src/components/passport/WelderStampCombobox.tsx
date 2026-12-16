@@ -278,7 +278,7 @@ export const WelderStampCombobox: React.FC<WelderStampComboboxProps> = ({
               onClick={() => handleSelectOption('')}
               aria-label={`Очистить ${ariaLabel}`}
               title="Очистить клеймо"
-              className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              className="p-1 rounded text-slate-500 hover:text-slate-700 hover:bg-slate-100"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -338,7 +338,7 @@ export const WelderStampCombobox: React.FC<WelderStampComboboxProps> = ({
                   title={!isAllowed ? compliance.reason : undefined}
                   className={`w-full px-3 py-2 text-left text-xs transition-colors flex items-start justify-between gap-2 ${
                     !isAllowed
-                      ? 'opacity-55 cursor-not-allowed bg-slate-50 text-slate-400'
+                      ? 'opacity-55 cursor-not-allowed bg-slate-50 text-slate-500'
                       : isSelected
                       ? 'bg-[#e8f1fc] text-[#1e3799]'
                       : 'hover:bg-sky-50/70 text-slate-800'
@@ -361,12 +361,12 @@ export const WelderStampCombobox: React.FC<WelderStampComboboxProps> = ({
                           : item.fullName}
                       </span>
                       {!isAllowed && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-600 border border-slate-300">
+                        <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-200 text-slate-600 border border-slate-300">
                           {compliance.reason || `Нет аттестации на ${requiredWeldingMethod}`}
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-500 font-mono mt-0.5 truncate flex items-center gap-1.5 flex-wrap">
+                    <div className="text-[11px] text-slate-500 font-mono mt-0.5 truncate flex items-center gap-1.5 flex-wrap">
                       <span>НАКС: {item.certNumber || '—'}</span>
                       {item.certExpiryDate && (() => {
                         const status = checkNaksCertStatus(item.certExpiryDate, referenceDate);

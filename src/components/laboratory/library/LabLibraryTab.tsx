@@ -395,7 +395,7 @@ export const LabLibraryTab: React.FC<LabLibraryTabProps> = ({
                             );
                           }}
                           title="Удалить"
-                          className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          className="p-1.5 rounded text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>

@@ -54,7 +54,7 @@ export const RegistryFooter: React.FC<RegistryFooterProps> = ({
           </div>
         )}
       </div>
-      <div className="flex items-center gap-4 text-[11px] text-slate-400">
+      <div className="flex items-center gap-4 text-[11px] text-slate-500">
         <span>Клик по номеру — открыть паспорт стыка</span>
         <span>Двойной клик по разделителю — автоширина</span>
         <span className="hidden sm:inline-flex items-center gap-1 text-slate-500">

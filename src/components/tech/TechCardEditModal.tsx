@@ -192,10 +192,10 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
       aria-label="Технологическая карта на сварку"
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/45 zaychick-drawer-backdrop"
         onClick={closeTcModal}
       />
-      <div className="relative z-10 w-full max-w-3xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-3xl bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col zaychick-drawer-panel">
         <div className="flex items-center justify-between gap-2 px-6 py-3.5 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <FileCheck2 className="w-5 h-5 text-sky-300 shrink-0" />
@@ -459,7 +459,7 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                     <span className="text-[11px] font-bold text-[#1e3799]">
                       Элемент 1{isAngularJoint ? ' *' : ''}
                     </span>
-                    <span className="text-[10px] text-slate-500">
+                    <span className="text-[11px] text-slate-500">
                       Основной элемент / магистраль
                     </span>
                   </div>
@@ -535,7 +535,7 @@ export const TechCardEditModal: React.FC<TechCardEditModalProps> = ({
                     <button
                       type="button"
                       onClick={copyElement1ToElement2}
-                      className="text-[10px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
+                      className="text-[11px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
                     >
                       Скопировать из Эл. 1
                     </button>

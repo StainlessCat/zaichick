@@ -362,13 +362,13 @@ export const AdminUsersTab: React.FC<AdminUsersTabProps> = ({
         <tbody className="divide-y divide-slate-100">
           {loadingUsers ? (
             <tr>
-              <td colSpan={5} className="py-6 text-center text-slate-400">
+              <td colSpan={5} className="py-6 text-center text-slate-500">
                 Загрузка списка пользователей...
               </td>
             </tr>
           ) : displayedUsers.length === 0 ? (
             <tr>
-              <td colSpan={5} className="py-6 text-center text-slate-400">
+              <td colSpan={5} className="py-6 text-center text-slate-500">
                 Пользователи по заданному фильтру не найдены
               </td>
             </tr>

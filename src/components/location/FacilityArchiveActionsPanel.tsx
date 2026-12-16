@@ -69,10 +69,10 @@ export const FacilityArchiveActionsPanel: React.FC<FacilityArchiveActionsPanelPr
 }) => {
   return (
     <>
-<div className="p-4 rounded-xl bg-gradient-to-r from-sky-50 to-indigo-50 border border-sky-200 space-y-3">
+<div className="p-4 rounded-lg bg-slate-50 border border-slate-300 space-y-3">
   <div className="flex items-start justify-between gap-3">
     <div className="min-w-0">
-      <span className="text-[10px] font-bold uppercase tracking-wider text-sky-800">
+      <span className="text-[11px] font-bold uppercase tracking-wider text-sky-800">
         Подтверждённая метеостанция для объекта
       </span>
       <div className="font-bold text-sm text-[#1e3799] truncate">
@@ -165,7 +165,7 @@ export const FacilityArchiveActionsPanel: React.FC<FacilityArchiveActionsPanelPr
       aria-label="Начало периода"
       className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs"
     />
-    <span className="text-slate-400">—</span>
+    <span className="text-slate-500">—</span>
     <input
       type="date"
       value={periodEnd}

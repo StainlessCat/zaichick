@@ -208,7 +208,7 @@ export function SmartAutocompleteInput<T = unknown>({
                 }}
                 aria-label={`${clearTitle}: ${ariaLabel}`}
                 title={clearTitle}
-                className="p-0.5 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                className="p-0.5 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -221,7 +221,7 @@ export function SmartAutocompleteInput<T = unknown>({
                 onClick={() => setIsOpen((prev) => !prev)}
                 aria-label={`Показать варианты: ${ariaLabel}`}
                 title="Показать список"
-                className="p-0.5 rounded text-slate-400 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
+                className="p-0.5 rounded text-slate-500 hover:text-[#1e3799] hover:bg-sky-50 cursor-pointer"
               >
                 <ChevronDown
                   className={`w-3 h-3 transition-transform duration-150 ${
@@ -287,7 +287,7 @@ export function SmartAutocompleteInput<T = unknown>({
                       </span>
                       {opt.accentLabel && (
                         <span
-                          className={`text-[10px] font-medium shrink-0 ${
+                          className={`text-[11px] font-medium shrink-0 ${
                             opt.danger ? 'text-red-600' : 'text-[#1e3799]'
                           }`}
                         >
@@ -297,7 +297,7 @@ export function SmartAutocompleteInput<T = unknown>({
                     </div>
                     {opt.meta && (
                       <div
-                        className={`text-[10px] truncate mt-0.5 ${
+                        className={`text-[11px] truncate mt-0.5 ${
                           opt.danger ? 'text-red-500' : 'text-slate-500'
                         }`}
                       >

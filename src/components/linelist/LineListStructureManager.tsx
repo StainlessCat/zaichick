@@ -100,7 +100,7 @@ export const LineListStructureManager: React.FC<LineListStructureManagerProps> =
             Объекты строительства · {uniqueObjectNames.length}
           </div>
           {uniqueObjectNames.length === 0 ? (
-            <div className="p-3 rounded-lg bg-slate-50 text-slate-400">
+            <div className="p-3 rounded-lg bg-slate-50 text-slate-500">
               Объекты отсутствуют
             </div>
           ) : (
@@ -164,7 +164,7 @@ export const LineListStructureManager: React.FC<LineListStructureManagerProps> =
             Шифры рабочей документации РД · {uniqueRdCodes.length}
           </div>
           {uniqueRdCodes.length === 0 ? (
-            <div className="p-3 rounded-lg bg-slate-50 text-slate-400">
+            <div className="p-3 rounded-lg bg-slate-50 text-slate-500">
               Шифры РД отсутствуют
             </div>
           ) : (

@@ -298,7 +298,7 @@ export const DefectsResultsTable: React.FC<DefectsResultsTableProps> = ({
                       <button
                         type="button"
                         onClick={() => handleRemoveDefect(row.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        className="p-1 text-slate-500 hover:text-rose-600 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

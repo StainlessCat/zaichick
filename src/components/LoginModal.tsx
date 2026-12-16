@@ -236,7 +236,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !isForcedRotation) {
           handleRequestClose();
@@ -247,7 +247,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-modal-title"
-        className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden flex flex-col"
+        className="bg-white rounded-xl shadow-lg border border-slate-200 w-full max-w-md overflow-hidden flex flex-col"
       >
         {/* Заголовок */}
         <div className="px-5 py-4 bg-[#1e3799] text-white flex items-center justify-between gap-3">
@@ -420,7 +420,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Скрыть пароль' : 'Показать пароль'}
                     tabIndex={-1}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-slate-700 cursor-pointer"
                   >
                     {showPassword ? (
                       <EyeOff className="w-4 h-4" />
@@ -499,7 +499,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     onClick={() => setShowCurrentPwd((prev) => !prev)}
                     aria-label={showCurrentPwd ? 'Скрыть пароль' : 'Показать пароль'}
                     tabIndex={-1}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-slate-700 cursor-pointer"
                   >
                     {showCurrentPwd ? (
                       <EyeOff className="w-4 h-4" />
@@ -535,7 +535,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     onClick={() => setShowNewPwd((prev) => !prev)}
                     aria-label={showNewPwd ? 'Скрыть пароль' : 'Показать пароль'}
                     tabIndex={-1}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-400 hover:text-slate-700 cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-slate-500 hover:text-slate-700 cursor-pointer"
                   >
                     {showNewPwd ? (
                       <EyeOff className="w-4 h-4" />

@@ -187,7 +187,7 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
             >
               <span>{tab.label}</span>
               <span
-                className={`px-1.5 py-0.2 rounded font-mono tabular-nums text-[10px] ${
+                className={`px-1.5 py-0.2 rounded font-mono tabular-nums text-[11px] ${
                   requestStatusFilter === tab.id ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700'
                 }`}
               >
@@ -262,25 +262,25 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                       <span className="font-mono font-bold text-sm text-[#1e3799]">
                         {req.requestNumber}
                       </span>
-                      <span className="text-slate-400">·</span>
+                      <span className="text-slate-500">·</span>
                       <span className="font-semibold text-slate-800">
                         {req.status}
                       </span>
-                      <span className="text-slate-400">·</span>
+                      <span className="text-slate-500">·</span>
                       <span className="font-mono font-bold text-[#1e3799]">
                         {reqMethods.join(' + ')}
                       </span>
-                      <span className="text-slate-400">·</span>
+                      <span className="text-slate-500">·</span>
                       <span className="text-slate-600 text-[11px]">
                         {CONTROL_STAGE_LABELS[req.controlStage] || req.controlStage}
                       </span>
-                      <span className="text-slate-400">·</span>
+                      <span className="text-slate-500">·</span>
                       <span className="font-mono text-slate-700">
                         {req.rdCode} / {req.lineNumber}
                       </span>
                       {req.metadata?.qualityLevel && (
                         <>
-                          <span className="text-slate-400">·</span>
+                          <span className="text-slate-500">·</span>
                           <span className="font-mono text-slate-700">
                             Ур. {req.metadata.qualityLevel}
                           </span>
@@ -288,7 +288,7 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                       )}
                       {req.metadata?.otkCode && (
                         <>
-                          <span className="text-slate-400">·</span>
+                          <span className="text-slate-500">·</span>
                           <span className="font-mono text-slate-700">
                             {req.metadata.otkCode}
                           </span>
@@ -483,7 +483,7 @@ export const LabRequestsTab: React.FC<LabRequestsTabProps> = ({
                             <td className="py-2 px-3 font-mono text-slate-800">
                               <div>{j.welderStamp}</div>
                               {siteProfile.coldWeather.isColdWeather && (
-                                <div className="text-[10px] font-sans font-semibold text-amber-800">
+                                <div className="text-[11px] font-sans font-semibold text-amber-800">
                                   {siteProfile.coldWeather.ambientC} °C · выдержка{' '}
                                   {siteProfile.coldWeather.minHoldHours} ч
                                 </div>

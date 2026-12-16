@@ -78,14 +78,14 @@ export const JournalExportConfirmModal: React.FC<
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4 no-print"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 no-print"
       role="dialog"
       aria-modal="true"
       aria-labelledby="journal-export-modal-title"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[88vh]"
+        className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-xl overflow-hidden flex flex-col max-h-[88vh]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-3.5 bg-[#f8fafd] border-b border-slate-200 flex items-center justify-between gap-3">
@@ -109,7 +109,7 @@ export const JournalExportConfirmModal: React.FC<
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
             aria-label="Закрыть окно"
           >
             <X className="w-4 h-4" />
@@ -219,7 +219,7 @@ export const JournalExportConfirmModal: React.FC<
                               Стык №{item.jointNumber}
                             </span>
                             {item.lineNumber && (
-                              <span className="text-slate-500 ml-1.5 font-mono text-[10px]">
+                              <span className="text-slate-500 ml-1.5 font-mono text-[11px]">
                                 {item.lineNumber}
                               </span>
                             )}

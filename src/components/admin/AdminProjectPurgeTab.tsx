@@ -82,25 +82,25 @@ export const AdminProjectPurgeTab: React.FC<AdminProjectPurgeTabProps> = ({
     {selectedPurgeFacility && (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-          <div className="text-[10px] text-slate-500">Сварные стыки</div>
+          <div className="text-[11px] text-slate-500">Сварные стыки</div>
           <div className="font-mono font-bold text-sm text-red-700 tabular-nums">
             {purgePreviewCounts.joints}
           </div>
         </div>
         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-          <div className="text-[10px] text-slate-500">Линии лайнлиста</div>
+          <div className="text-[11px] text-slate-500">Линии лайнлиста</div>
           <div className="font-mono font-bold text-sm text-red-700 tabular-nums">
             {purgePreviewCounts.lines}
           </div>
         </div>
         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-          <div className="text-[10px] text-slate-500">Позиции ЛРВ</div>
+          <div className="text-[11px] text-slate-500">Позиции ЛРВ</div>
           <div className="font-mono font-bold text-sm text-red-700 tabular-nums">
             {purgePreviewCounts.lrv}
           </div>
         </div>
         <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-          <div className="text-[10px] text-slate-500">Заявки НК</div>
+          <div className="text-[11px] text-slate-500">Заявки НК</div>
           <div className="font-mono font-bold text-sm text-red-700 tabular-nums">
             {purgePreviewCounts.labRequests}
           </div>

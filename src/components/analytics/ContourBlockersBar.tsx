@@ -102,7 +102,7 @@ export const ContourBlockersBar: React.FC<ContourBlockersBarProps> = ({
               {item.icon}
               <span>{item.label}</span>
               <span
-                className={`px-1.5 py-0 rounded text-[10px] font-bold tabular-nums ${
+                className={`px-1.5 py-0 rounded text-[11px] font-bold tabular-nums ${
                   isActive ? 'bg-white/20 text-white' : 'bg-black/5 text-current'
                 }`}
               >

@@ -67,7 +67,7 @@ export const PassportTechCardSummary: React.FC<PassportTechCardSummaryProps> = (
               </span>
             )}
             <span
-              className={`px-1.5 py-0.25 rounded border text-[10px] font-semibold ${getStatusClasses(
+              className={`px-1.5 py-0.25 rounded border text-[11px] font-semibold ${getStatusClasses(
                 approvalStatus
               )}`}
             >
@@ -90,7 +90,7 @@ export const PassportTechCardSummary: React.FC<PassportTechCardSummaryProps> = (
               <Paperclip className="w-3.5 h-3.5" />
               <span>Скан ТК</span>
               {docsCount > 0 && (
-                <span className="font-mono tabular-nums text-[10px] text-slate-600">
+                <span className="font-mono tabular-nums text-[11px] text-slate-600">
                   · {docsCount}
                 </span>
               )}
@@ -102,7 +102,7 @@ export const PassportTechCardSummary: React.FC<PassportTechCardSummaryProps> = (
           <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1.5 text-[11px]">
             {compliance.reminders.map((rem) => (
               <div key={rem.id} className="min-w-0">
-                <dt className="text-[10px] text-slate-500">{rem.label}</dt>
+                <dt className="text-[11px] text-slate-500">{rem.label}</dt>
                 <dd
                   className={`font-medium ${
                     rem.emphasis === 'warning'

@@ -478,7 +478,7 @@ export const AdmissionSheetsDirectoryView: React.FC<
                           </span>
                         </div>
                         {sheet.naksCertNumber && (
-                          <div className="mt-0.5 text-[10px] font-mono text-slate-500">
+                          <div className="mt-0.5 text-[11px] font-mono text-slate-500">
                             НАКС: {sheet.naksCertNumber}
                           </div>
                         )}
@@ -492,7 +492,7 @@ export const AdmissionSheetsDirectoryView: React.FC<
 
                       <td className="py-2.5 px-3">
                         <div className="flex flex-wrap items-center gap-1">
-                          <span className="px-1.5 py-0.25 rounded bg-sky-50 text-[#1e3799] border border-sky-200 font-mono font-bold text-[10px]">
+                          <span className="px-1.5 py-0.25 rounded bg-sky-50 text-[#1e3799] border border-sky-200 font-mono font-bold text-[11px]">
                             {sheet.weldingType}
                           </span>
                           {sheet.kssDiameterMm != null && (
@@ -510,7 +510,7 @@ export const AdmissionSheetsDirectoryView: React.FC<
                           )}
                         </div>
                         {(sheet.kssStamps || sheet.kssPosition) && (
-                          <div className="mt-0.5 text-[10px] text-slate-500 font-mono">
+                          <div className="mt-0.5 text-[11px] text-slate-500 font-mono">
                             {[
                               sheet.kssStamps ? `КСС: ${sheet.kssStamps}` : '',
                               sheet.kssPosition ? `Пол.: ${sheet.kssPosition}` : '',
@@ -531,7 +531,7 @@ export const AdmissionSheetsDirectoryView: React.FC<
                               {sheet.scopeElementCombinations.map((comb) => (
                                 <span
                                   key={comb}
-                                  className="px-1 py-0.25 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono text-[10px]"
+                                  className="px-1 py-0.25 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono text-[11px]"
                                 >
                                   {comb}
                                 </span>
@@ -546,14 +546,14 @@ export const AdmissionSheetsDirectoryView: React.FC<
                             {sheet.controlResults.map((r, i) => (
                               <div
                                 key={`${r.kssStamp}-${i}`}
-                                className="text-[10px] font-mono text-emerald-700"
+                                className="text-[11px] font-mono text-emerald-700"
                               >
                                 {r.kssStamp}: ВИК / РК / УЗК
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-500">—</span>
                         )}
                       </td>
 
@@ -564,14 +564,14 @@ export const AdmissionSheetsDirectoryView: React.FC<
                               type="button"
                               disabled={isSaving}
                               onClick={() => handleDeleteSheet(welder, sheet.id)}
-                              className="px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold hover:bg-red-700 cursor-pointer"
+                              className="px-2 py-0.5 rounded bg-red-600 text-white text-[11px] font-bold hover:bg-red-700 cursor-pointer"
                             >
                               Удалить
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteKey(null)}
-                              className="px-1.5 py-0.5 rounded border border-slate-300 text-slate-600 text-[10px] cursor-pointer"
+                              className="px-1.5 py-0.5 rounded border border-slate-300 text-slate-600 text-[11px] cursor-pointer"
                             >
                               Отмена
                             </button>
@@ -605,7 +605,7 @@ export const AdmissionSheetsDirectoryView: React.FC<
                                 >
                                   <Paperclip className="w-4 h-4" />
                                   {sheetScans.length > 0 && (
-                                    <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-mono font-bold leading-[14px] text-center">
+                                    <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-mono font-bold leading-[14px] text-center">
                                       {sheetScans.length}
                                     </span>
                                   )}
@@ -643,7 +643,7 @@ export const AdmissionSheetsDirectoryView: React.FC<
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteKey(rowKey)}
-                                  className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                  className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
                                   title="Удалить допускной лист"
                                 >
                                   <Trash2 className="w-4 h-4" />

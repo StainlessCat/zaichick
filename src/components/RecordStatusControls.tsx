@@ -23,7 +23,7 @@ export const RecordStatusBadge: React.FC<RecordStatusBadgeProps> = ({
   }
 
   const label = RECORD_STATUS_LABELS_RU[status] || 'Закрыто';
-  const sizeClass = compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-0.5 text-[11px]';
+  const sizeClass = compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-[11px]';
 
   return (
     <span
@@ -83,12 +83,12 @@ export const UnlockRecordModal: React.FC<UnlockRecordModalProps> = ({
       aria-label="Снятие блокировки записи"
     >
       <div
-        className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-slate-900/50"
         onClick={onClose}
       />
       <form
         onSubmit={handleSubmit}
-        className="relative z-10 w-full max-w-md bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden"
+        className="relative z-10 w-full max-w-md bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden"
       >
         <div className="flex items-center justify-between px-5 py-3.5 bg-[#1e3799] text-white">
           <div className="flex items-center gap-2">

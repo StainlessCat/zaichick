@@ -84,7 +84,7 @@ export const WikiTableOfContents: React.FC<WikiTableOfContentsProps> = ({
                     {action.label}
                   </div>
                   {action.description && (
-                    <div className="text-2xs text-slate-400 truncate mt-0.5">
+                    <div className="text-2xs text-slate-500 truncate mt-0.5">
                       {action.description}
                     </div>
                   )}

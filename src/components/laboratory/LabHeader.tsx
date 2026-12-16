@@ -237,7 +237,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Очистить поиск"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -325,7 +325,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               <Layers className="w-3.5 h-3.5" />
               <span>Дефицит НК</span>
               <span
-                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] ${
+                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[11px] ${
                   activeTab === 'deficit'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-200/80 text-slate-700'
@@ -349,7 +349,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               <Radiation className="w-3.5 h-3.5" />
               <span>Заявки в ЛНК</span>
               <span
-                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] ${
+                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[11px] ${
                   activeTab === 'requests'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-200/80 text-slate-700'
@@ -373,7 +373,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               <FileCheck2 className="w-3.5 h-3.5" />
               <span>Заключения ЛНК</span>
               <span
-                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] ${
+                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[11px] ${
                   activeTab === 'conclusions'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-200/80 text-slate-700'
@@ -397,7 +397,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               <BookText className="w-3.5 h-3.5" />
               <span>Журнал Д.2</span>
               <span
-                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] ${
+                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[11px] ${
                   activeTab === 'journal'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-200/80 text-slate-700'
@@ -421,7 +421,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               <Archive className="w-3.5 h-3.5" />
               <span>Библиотека ЛНК</span>
               <span
-                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] ${
+                className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[11px] ${
                   activeTab === 'library'
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-200/80 text-slate-700'
@@ -447,7 +447,7 @@ export const LabHeader: React.FC<LabHeaderProps> = ({
               {resourcesAlertCount > 0 && (
                 <span
                   title="Имеются просроченные удостоверения, поверки или пропуски"
-                  className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[10px] font-bold ${
+                  className={`px-1.5 py-0.5 rounded font-mono tabular-nums text-[11px] font-bold ${
                     activeTab === 'resources'
                       ? 'bg-amber-300 text-slate-950'
                       : 'bg-amber-100 text-amber-800'

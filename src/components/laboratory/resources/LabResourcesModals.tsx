@@ -99,10 +99,10 @@ export const LabPersonnelModal: React.FC<PersonnelModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 zaychick-drawer-wrap" role="dialog" aria-modal="true">
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-xl overflow-hidden"
+        className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-xl flex flex-col overflow-hidden zaychick-drawer-panel"
       >
         <div className="px-5 py-3.5 bg-[#1e3799] text-white flex items-center justify-between">
           <h3 className="text-sm font-bold">
@@ -325,10 +325,10 @@ export const LabEquipmentModal: React.FC<EquipmentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 zaychick-drawer-wrap" role="dialog" aria-modal="true">
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-xl overflow-hidden"
+        className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-xl flex flex-col overflow-hidden zaychick-drawer-panel"
       >
         <div className="px-5 py-3.5 bg-[#1e3799] text-white flex items-center justify-between">
           <h3 className="text-sm font-bold">
@@ -565,10 +565,10 @@ export const LabOtkCardModal: React.FC<OtkCardModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 zaychick-drawer-wrap" role="dialog" aria-modal="true">
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden zaychick-drawer-panel"
       >
         <div className="px-5 py-3.5 bg-[#1e3799] text-white flex items-center justify-between">
           <h3 className="text-sm font-bold">

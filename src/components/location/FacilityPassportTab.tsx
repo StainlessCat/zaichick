@@ -510,7 +510,7 @@ export const FacilityPassportTab: React.FC<FacilityPassportTabProps> = ({
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200 text-[11px] text-slate-800"
                     >
                       <span className="font-mono font-bold text-[#1e3799]">{rc.code}</span>
-                      <span className="text-slate-400">→</span>
+                      <span className="text-slate-500">→</span>
                       <span>{rc.subObjectName}</span>
                     </span>
                   ))}

@@ -47,7 +47,7 @@ export const ExecutiveDocsDeficitModal: React.FC<ExecutiveDocsDeficitModalProps>
       }
     >
       <div
-        className="w-full max-w-2xl bg-white border border-slate-200 rounded-xl shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-start justify-between gap-3">
@@ -65,7 +65,7 @@ export const ExecutiveDocsDeficitModal: React.FC<ExecutiveDocsDeficitModalProps>
             type="button"
             onClick={onClose}
             aria-label="Закрыть"
-            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer shrink-0"
+            className="h-7 w-7 inline-flex items-center justify-center rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-200/70 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

@@ -94,11 +94,11 @@ export const LineLengthBreakdownModal: React.FC<LineLengthBreakdownModalProps> =
       aria-label={`Фактическая длина линии ${line.lineNumber}`}
     >
       <div
-        className="fixed inset-0 bg-slate-900/55 backdrop-blur-[1px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/55 zaychick-drawer-backdrop"
         onClick={onClose}
       />
 
-      <div className="relative z-10 w-full max-w-4xl max-h-[88vh] bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-4xl max-h-[88vh] bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden flex flex-col zaychick-drawer-panel">
         {/* Шапка */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -148,7 +148,7 @@ export const LineLengthBreakdownModal: React.FC<LineLengthBreakdownModalProps> =
               <div className="mt-1 font-mono text-lg font-bold text-[#1e3799] tabular-nums">
                 {formatMeters(summary.totalLengthM)} м
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-slate-500 mt-0.5">
                 Стыков в расчёте: {summary.activeJointsCount}
               </div>
             </div>
@@ -158,7 +158,7 @@ export const LineLengthBreakdownModal: React.FC<LineLengthBreakdownModalProps> =
               <div className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
                 {formatMeters(summary.pipesLengthM)} м
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-slate-500 mt-0.5">
                 Уникальных зав. №: {summary.numberedElementsCount}
               </div>
             </div>
@@ -168,7 +168,7 @@ export const LineLengthBreakdownModal: React.FC<LineLengthBreakdownModalProps> =
               <div className="mt-1 font-mono text-lg font-bold text-slate-900 tabular-nums">
                 {formatMeters(summary.fittingsValvesLengthM)} м
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-slate-500 mt-0.5">
                 Отводы, переходы, тройники, краны
               </div>
             </div>
@@ -183,7 +183,7 @@ export const LineLengthBreakdownModal: React.FC<LineLengthBreakdownModalProps> =
                   {formatMeters(summary.exactLengthM)} м
                 </span>
               </div>
-              <div className="text-[10px] text-slate-400 mt-0.5">
+              <div className="text-[11px] text-slate-500 mt-0.5">
                 По L/k: {formatMeters(summary.estimatedLengthM)} м
               </div>
             </div>
@@ -232,7 +232,7 @@ export const LineLengthBreakdownModal: React.FC<LineLengthBreakdownModalProps> =
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={`px-1.5 py-0.25 rounded font-mono text-[10px] ${
+                      className={`px-1.5 py-0.25 rounded font-mono text-[11px] ${
                         active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
                       }`}
                     >
@@ -341,13 +341,13 @@ export const LineLengthBreakdownModal: React.FC<LineLengthBreakdownModalProps> =
                           <td className="py-2 px-3 font-mono font-bold text-[#1e3799] whitespace-nowrap">
                             <span>{el.factoryNumber}</span>
                             {el.isSpool && (
-                              <span className="ml-1.5 px-1.5 py-0.25 rounded bg-sky-100 text-[#1e3799] text-[10px] font-sans font-semibold">
+                              <span className="ml-1.5 px-1.5 py-0.25 rounded bg-sky-100 text-[#1e3799] text-[11px] font-sans font-semibold">
                                 Катушка
                               </span>
                             )}
                           </td>
                           <td className="py-2 px-3 text-slate-800">
-                            <span className="mr-1.5 px-1.5 py-0.25 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                            <span className="mr-1.5 px-1.5 py-0.25 rounded bg-slate-100 text-slate-600 text-[11px] font-semibold">
                               {getGroupLabel(el.categoryGroup)}
                             </span>
                             <span>{el.elemName}</span>
@@ -407,7 +407,7 @@ export const LineLengthBreakdownModal: React.FC<LineLengthBreakdownModalProps> =
                       {summary.unnumberedGroups.map((g) => (
                         <tr key={g.key} className="hover:bg-sky-50/50">
                           <td className="py-2 px-3 text-slate-800">
-                            <span className="mr-1.5 px-1.5 py-0.25 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                            <span className="mr-1.5 px-1.5 py-0.25 rounded bg-slate-100 text-slate-600 text-[11px] font-semibold">
                               {getGroupLabel(g.categoryGroup)}
                             </span>
                             <span>{g.elemName}</span>

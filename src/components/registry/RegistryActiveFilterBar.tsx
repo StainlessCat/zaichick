@@ -60,7 +60,7 @@ export const RegistryActiveFilterBar: React.FC<RegistryActiveFilterBarProps> = (
                 type="button"
                 onClick={onResetGlobalSearch}
                 aria-label="Сбросить строку поиска"
-                className="text-slate-400 hover:text-red-600 font-bold cursor-pointer"
+                className="text-slate-500 hover:text-red-600 font-bold cursor-pointer"
               >
                 ✕
               </button>
@@ -115,7 +115,7 @@ export const RegistryActiveFilterBar: React.FC<RegistryActiveFilterBarProps> = (
               type="button"
               onClick={onResetDateRange}
               aria-label="Сбросить фильтр по дате сварки"
-              className="text-slate-400 hover:text-red-600 font-bold cursor-pointer"
+              className="text-slate-500 hover:text-red-600 font-bold cursor-pointer"
             >
               ✕
             </button>
@@ -134,7 +134,7 @@ export const RegistryActiveFilterBar: React.FC<RegistryActiveFilterBarProps> = (
               type="button"
               onClick={() => onSetColumnFilter(k as WeldJointFieldKey, undefined)}
               aria-label={`Сбросить фильтр по колонке ${FIELD_LABELS_MAP[k] || k}`}
-              className="text-slate-400 hover:text-red-600 font-bold cursor-pointer"
+              className="text-slate-500 hover:text-red-600 font-bold cursor-pointer"
             >
               ✕
             </button>

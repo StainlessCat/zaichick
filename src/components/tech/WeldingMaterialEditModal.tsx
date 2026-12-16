@@ -76,10 +76,10 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
       aria-label="Сертификат и входной контроль сварочных материалов"
     >
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] zaychick-drawer-backdrop"
+        className="fixed inset-0 bg-slate-900/45 zaychick-drawer-backdrop"
         onClick={closeMatModal}
       />
-      <div className="relative z-10 w-full max-w-xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col zaychick-drawer-panel">
+      <div className="relative z-10 w-full max-w-xl bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col zaychick-drawer-panel">
         <div className="flex items-center justify-between px-6 py-4 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5">
             <PackageCheck className="w-5 h-5 text-sky-300" />
@@ -450,7 +450,7 @@ export const WeldingMaterialEditModal: React.FC<WeldingMaterialEditModalProps> =
                 />
                 <ShieldCheck
                   className={`w-4 h-4 shrink-0 ${
-                    matForm.isGazpromApproved ? 'text-sky-700' : 'text-slate-400'
+                    matForm.isGazpromApproved ? 'text-sky-700' : 'text-slate-500'
                   }`}
                 />
                 <span className="font-semibold text-slate-800">

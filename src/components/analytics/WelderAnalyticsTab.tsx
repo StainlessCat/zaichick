@@ -222,7 +222,7 @@ export const WelderAnalyticsTab: React.FC<WelderAnalyticsTabProps> = ({
             >
               <span>{f.label}</span>
               <span
-                className={`px-1.5 py-0 rounded text-[10px] font-bold ${
+                className={`px-1.5 py-0 rounded text-[11px] font-bold ${
                   statusFilter === f.id
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-200/80 text-slate-700'
@@ -247,7 +247,7 @@ export const WelderAnalyticsTab: React.FC<WelderAnalyticsTabProps> = ({
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 cursor-pointer"
               aria-label="Очистить поиск"
             >
               <X className="w-3.5 h-3.5" />
@@ -340,7 +340,7 @@ export const WelderAnalyticsTab: React.FC<WelderAnalyticsTabProps> = ({
           <tbody className="divide-y divide-slate-100">
             {filteredRows.length === 0 ? (
               <tr>
-                <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
+                <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
                   Нет данных по сварщикам для выбранных фильтров.
                 </td>
               </tr>
@@ -363,14 +363,14 @@ export const WelderAnalyticsTab: React.FC<WelderAnalyticsTabProps> = ({
                   <td className="px-3 py-2 text-slate-800">
                     <div className="font-medium">{row.fullName || 'Не указано'}</div>
                     {row.lastWeldingDate && (
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[11px] text-slate-500">
                         Последняя сварка: {formatDateDDMMYY(row.lastWeldingDate)}
                       </div>
                     )}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     <div className="font-bold text-slate-900">{row.totalWelded}</div>
-                    <div className="text-[10px] text-emerald-700">
+                    <div className="text-[11px] text-emerald-700">
                       принято: {row.acceptedCount}
                     </div>
                   </td>
@@ -379,16 +379,16 @@ export const WelderAnalyticsTab: React.FC<WelderAnalyticsTabProps> = ({
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     <div className="font-semibold text-slate-800">{row.inspectedCount}</div>
-                    <div className="text-[10px] text-slate-500">годных: {row.passedCount}</div>
+                    <div className="text-[11px] text-slate-500">годных: {row.passedCount}</div>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     {row.defectCount > 0 ? (
                       <div>
                         <span className="font-bold text-rose-700">{row.defectCount}</span>
-                        <div className="text-[10px] text-rose-600">{row.defectRatePct}%</div>
+                        <div className="text-[11px] text-rose-600">{row.defectRatePct}%</div>
                       </div>
                     ) : (
-                      <span className="text-slate-400">0</span>
+                      <span className="text-slate-500">0</span>
                     )}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
@@ -401,7 +401,7 @@ export const WelderAnalyticsTab: React.FC<WelderAnalyticsTabProps> = ({
                     >
                       {row.actualNdtPct}%
                     </span>
-                    <span className="text-slate-400"> / {row.requiredNdtPct}%</span>
+                    <span className="text-slate-500"> / {row.requiredNdtPct}%</span>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     {row.penaltyRequiredJoints > 0 ? (
@@ -409,7 +409,7 @@ export const WelderAnalyticsTab: React.FC<WelderAnalyticsTabProps> = ({
                         +{row.penaltyRequiredJoints}
                       </span>
                     ) : (
-                      <span className="text-slate-400">—</span>
+                      <span className="text-slate-500">—</span>
                     )}
                   </td>
                   <td className="px-3 py-2 max-w-[260px]">
@@ -425,7 +425,7 @@ export const WelderAnalyticsTab: React.FC<WelderAnalyticsTabProps> = ({
                       <span>{STATUS_LABELS[row.status]}</span>
                     </span>
                     {!row.isCompliant && (
-                      <div className="text-[10px] text-slate-500 mt-0.5 line-clamp-2">
+                      <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
                         {row.details}
                       </div>
                     )}

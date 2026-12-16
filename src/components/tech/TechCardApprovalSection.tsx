@@ -339,7 +339,7 @@ export const TechCardApprovalSection: React.FC<TechCardApprovalSectionProps> = (
                 className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end p-2.5 rounded-lg bg-slate-50 border border-slate-200"
               >
                 <div className="sm:col-span-2">
-                  <label className="block text-[10px] text-slate-500 mb-0.5">
+                  <label className="block text-[11px] text-slate-500 mb-0.5">
                     Роль
                   </label>
                   <input
@@ -354,7 +354,7 @@ export const TechCardApprovalSection: React.FC<TechCardApprovalSectionProps> = (
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-[10px] text-slate-500 mb-0.5">
+                  <label className="block text-[11px] text-slate-500 mb-0.5">
                     Организация
                   </label>
                   <input
@@ -368,7 +368,7 @@ export const TechCardApprovalSection: React.FC<TechCardApprovalSectionProps> = (
                   />
                 </div>
                 <div className="sm:col-span-3">
-                  <label className="block text-[10px] text-slate-500 mb-0.5">
+                  <label className="block text-[11px] text-slate-500 mb-0.5">
                     Должность
                   </label>
                   <PositionAutocompleteInput
@@ -381,7 +381,7 @@ export const TechCardApprovalSection: React.FC<TechCardApprovalSectionProps> = (
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[10px] text-slate-500 mb-0.5">
+                  <label className="block text-[11px] text-slate-500 mb-0.5">
                     ФИО
                   </label>
                   <input
@@ -396,7 +396,7 @@ export const TechCardApprovalSection: React.FC<TechCardApprovalSectionProps> = (
                 </div>
                 <div className="sm:col-span-2 flex items-end gap-1">
                   <div className="flex-1 min-w-0">
-                    <label className="block text-[10px] text-slate-500 mb-0.5">
+                    <label className="block text-[11px] text-slate-500 mb-0.5">
                       Дата
                     </label>
                     <input
@@ -412,7 +412,7 @@ export const TechCardApprovalSection: React.FC<TechCardApprovalSectionProps> = (
                     type="button"
                     onClick={() => handleRemoveSignatory(idx)}
                     title="Удалить подписанта"
-                    className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                    className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

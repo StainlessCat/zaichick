@@ -39,14 +39,14 @@ export const JournalMetaModal: React.FC<JournalMetaModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[1px] p-4 no-print"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 no-print zaychick-drawer-wrap"
       role="dialog"
       aria-modal="true"
       aria-labelledby="journal-meta-modal-title"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden"
+        className="bg-white rounded-xl border border-slate-200 shadow-lg w-full max-w-lg overflow-hidden flex flex-col zaychick-drawer-panel"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-3.5 bg-[#f8fafd] border-b border-slate-200 flex items-center justify-between gap-3">
@@ -69,7 +69,7 @@ export const JournalMetaModal: React.FC<JournalMetaModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
             aria-label="Закрыть окно"
           >
             <X className="w-4 h-4" />

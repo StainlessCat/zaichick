@@ -121,9 +121,9 @@ export const LrvSupersedeModal: React.FC<LrvSupersedeModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Замена или аннулирование позиции материала"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 zaychick-drawer-wrap"
     >
-      <div className="w-full max-w-2xl bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="w-full max-w-2xl bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] zaychick-drawer-panel">
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 bg-[#1e3799] text-white shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-white/15 text-amber-200">
