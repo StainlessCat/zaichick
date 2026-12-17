@@ -17,8 +17,10 @@ import {
   collectUniqueNtdList,
   formatDateLongRu,
   formatDateShortRu,
+  formatFioNonBreaking,
   formatItemIdentParts,
   formatNoValue,
+  formatRdCodeWithSvokRevision,
   formatVsn012ExtraRoleTitle,
   mapCommissionToVsn012Slots,
   normalizeNoSignSpaces,
@@ -100,6 +102,10 @@ const FORM33_STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"
       <alignment horizontal="left" vertical="bottom" wrapText="1"/>
     </xf>
   </cellXfs>
+  <cellStyles count="1">
+    <cellStyle name="Normal" xfId="0" builtinId="0"/>
+  </cellStyles>
+  <dxfs count="0"/>
 </styleSheet>`;
 
 interface RowCellSpec {
@@ -140,12 +146,18 @@ export function buildForm33XlsxBinary(
 ): Uint8Array {
   const firstItem = act.items[0];
   const rdCode = normalizeRdCodeForPrint(act.rdCode || firstItem?.rdCode || '');
+  const rdCodeWithRevision = formatRdCodeWithSvokRevision(
+    rdCode,
+    act,
+    facilities,
+    svokEntries
+  );
   const productName = firstItem?.productName?.trim() || '';
   const constructionObjectText = (act.constructionObject || act.objectName || '').trim();
   const svokRdTitle = resolveSvokRdTitleForAct(rdCode, act, facilities, svokEntries);
   const siteSectionText =
-    cleanCommaFragments([act.orgSite, act.pipelineBinding]) ||
     svokRdTitle ||
+    cleanCommaFragments([act.orgSite, act.pipelineBinding]) ||
     constructionObjectText;
 
   const inspectionWord =
@@ -278,8 +290,8 @@ export function buildForm33XlsxBinary(
     ],
   });
 
-  // 2. Заголовок акта
-  rows.push({ height: 6, cells: [] });
+  // 2. Заголовок акта (вертикальный интервал в 1 строку после шапки)
+  rows.push({ height: 15, cells: [] });
   rows.push({
     height: 18,
     cells: [
@@ -342,16 +354,17 @@ export function buildForm33XlsxBinary(
     const leftText = [position, organization]
       .map((s) => (s || '').trim())
       .filter(Boolean)
-      .join(' ');
+      .join('\n');
+    const rightFio = formatFioNonBreaking(fullName);
     rows.push({
       height: 14,
       cells: [{ colStart: 0, colEnd: 11, text: roleTitle, style: 0 }],
     });
     rows.push({
-      height: estimateRowHeight(leftText, 9, 16),
+      height: estimateRowHeight(leftText, 8, 24),
       cells: [
-        { colStart: 0, colEnd: 8, text: leftText, style: 3 },
-        { colStart: 9, colEnd: 11, text: (fullName || '').trim(), style: 8 },
+        { colStart: 0, colEnd: 7, text: leftText, style: 3 },
+        { colStart: 8, colEnd: 11, text: rightFio, style: 8 },
       ],
     });
     rows.push({
@@ -407,10 +420,10 @@ export function buildForm33XlsxBinary(
     ],
   });
   rows.push({
-    height: estimateRowHeight(rdCode, 8, 16),
+    height: estimateRowHeight(rdCodeWithRevision, 8, 16),
     cells: [
       { colStart: 0, colEnd: 3, text: 'предназначенных проектом', style: 0 },
-      { colStart: 4, colEnd: 11, text: rdCode, style: 3 },
+      { colStart: 4, colEnd: 11, text: rdCodeWithRevision, style: 3 },
     ],
   });
   rows.push({
@@ -721,7 +734,7 @@ export function buildForm33XlsxBinary(
   const encoder = new TextEncoder();
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.relationships+xml"/>
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
@@ -762,7 +775,7 @@ export function exportForm33ToXlsx(
   svokEntries?: SvokRdEntry[]
 ): void {
   const bytes = buildForm33XlsxBinary(act, facilities, svokEntries);
-  const blob = new Blob([bytes.buffer as ArrayBuffer], {
+  const blob = new Blob([bytes.slice()], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
   triggerBlobDownload(blob, `${buildActExportBaseName(act)}.xlsx`);

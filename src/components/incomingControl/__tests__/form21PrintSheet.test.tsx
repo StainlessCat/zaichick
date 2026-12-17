@@ -24,6 +24,7 @@ function makeForm21Act(overrides: Partial<IncomingControlAct> = {}): IncomingCon
     pipelineBinding: 'ПК 12+00',
     supplierName: 'АО «Трубная база»',
     contractOrWaybill: 'ТТН № 441 от 12.08.2026',
+    rdSpecRef: 'Реестр № 1024-А',
     conclusionText: '',
     notes: 'Особых замечаний не выявлено',
     recordStatus: 'DRAFT',
@@ -133,10 +134,18 @@ describe('Form21Sp392Sheet (СП 392.1325800.2018)', () => {
     expect(html).toContain('3 МТР и\u00A0оборудование');
     expect(html).toContain('(находится/не находится)');
     expect(html).toContain('4 Техническая документация на\u00A0МТР и\u00A0оборудование');
+    expect(html).toContain('Реестр №\u00A01024-А');
     expect(html).toContain('(номер учетной записи в Реестре/отсутствует в Реестре)');
     expect(html).toContain('5 Дополнительно отмечено следующее');
     expect(html).toContain('(заполняется при необходимости)');
     expect(html).toContain('Особых замечаний не\u00A0выявлено');
+
+    // 6b. 3-step preamble representative layout: role -> position (w-2/3) -> org left + FIO\u00A0right
+    expect(html).toContain('w-2/3 max-w-[66.666%]');
+    expect(html).toContain('Петров\u00A0П.П.');
+    expect(html).toContain('Сидоров\u00A0С.С.');
+    expect(html).toContain('Иванов\u00A0И.И.');
+    expect(html).toContain('Кузнецов\u00A0К.К.');
 
     // 7. Signatories in strict order with unified grid (организация, ФИО | подпись | дата | М.П.)
     const r1 = html.indexOf('Представитель субподрядной строительной организации');
@@ -180,16 +189,21 @@ describe('Form21Sp392Sheet (СП 392.1325800.2018)', () => {
     expect(html).toContain('0092.45.14-ТЗ-001');
     expect(html).toContain('0092.45.18-ТЗ-005');
 
-    // Excel export produces valid ZIP with SP 392 Form 2.1 structure and page-2 header
+    // Excel export produces valid OOXML ZIP with package.relationships+xml, cellStyles, Point 4, and page-2 header
     const bytes = buildForm21XlsxBinary(act);
     expect(bytes[0]).toBe(0x50);
     expect(bytes[1]).toBe(0x4b);
     const decoded = new TextDecoder().decode(bytes);
+    expect(decoded).toContain('application/vnd.openxmlformats-package.relationships+xml');
+    expect(decoded).not.toContain('spreadsheetml.relationships+xml');
+    expect(decoded).toContain('<cellStyles count="1">');
     expect(decoded).toContain('Times New Roman');
     expect(decoded).toContain('СП 392.1325800.2018');
     expect(decoded).toContain('Форма № 2.1');
     expect(decoded).toContain('ООО «СМУ-4»');
     expect(decoded).not.toContain('ООО «Трест-Не-Должен-Попасть»');
+    expect(decoded).toContain('Реестр № 1024-А');
+    expect(decoded).toContain('ООО «СМУ-4»\nПетров\u00A0П.П.');
     expect(decoded).toContain('5 Дополнительно отмечено следующее');
     expect(decoded).toContain('differentFirst="1"');
   });

@@ -11,8 +11,10 @@ import {
   collectUniqueNtdList,
   formatDateLongRu,
   formatDateShortRu,
+  formatFioNonBreaking,
   formatItemIdentParts,
   formatNoValue,
+  formatRdCodeWithSvokRevision,
   formatVsn012ExtraRoleTitle,
   mapCommissionToVsn012Slots,
   normalizeNoSignSpaces,
@@ -54,12 +56,18 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
 }) => {
   const firstItem = act.items[0];
   const rdCode = normalizeRdCodeForPrint(act.rdCode || firstItem?.rdCode || '');
+  const rdCodeWithRevision = formatRdCodeWithSvokRevision(
+    rdCode,
+    act,
+    facilities,
+    svokEntries
+  );
   const productName = firstItem?.productName?.trim() || '';
   const constructionObjectText = (act.constructionObject || act.objectName || '').trim();
   const svokRdTitle = resolveSvokRdTitleForAct(rdCode, act, facilities, svokEntries);
   const siteSectionText =
-    cleanCommaFragments([act.orgSite, act.pipelineBinding]) ||
     svokRdTitle ||
+    cleanCommaFragments([act.orgSite, act.pipelineBinding]) ||
     constructionObjectText;
 
   const inspectionWord =
@@ -159,22 +167,22 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
     organization?: string,
     fullName?: string
   ) => {
-    const leftText = [position, organization]
-      .map((s) => (s || '').trim())
-      .filter(Boolean)
-      .join(' ');
-    const rightText = (fullName || '').trim();
+    const posText = (position || '').trim();
+    const orgText = (organization || '').trim();
+    const rightText = formatFioNonBreaking(fullName);
 
     return (
       <div key={key} className="pt-[1pt] text-black">
         <div className="text-[9.5pt] leading-[1.1]">{roleHeading}</div>
-        <div className="border-b border-black w-full min-h-[12.5pt] pb-[1px] text-[9pt] leading-[1.12] italic flex items-end justify-between gap-3 px-1">
-          <span className="min-w-0 text-left">
-            {leftText ? renderTextWithBoundNo(leftText) : '\u00A0'}
+        <div className="border-b border-black w-full min-h-[12.5pt] pb-[1px] text-[9pt] leading-[1.15] italic flex items-end justify-between gap-2 px-1">
+          <div className="w-2/3 max-w-[66.666%] text-left">
+            {posText ? <div>{renderTextWithBoundNo(posText)}</div> : null}
+            {orgText ? <div>{renderTextWithBoundNo(orgText)}</div> : null}
+            {!posText && !orgText ? <div>{'\u00A0'}</div> : null}
+          </div>
+          <span className="shrink-0 text-right whitespace-nowrap">
+            {rightText || '\u00A0'}
           </span>
-          {rightText ? (
-            <span className="shrink-0 text-right whitespace-nowrap">{rightText}</span>
-          ) : null}
         </div>
         <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
           (должность, организация, фамилия, инициалы)
@@ -311,8 +319,8 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
         </tbody>
       </table>
 
-      {/* Заголовок и дата в строгой последовательности */}
-      <div className="mt-[4pt] text-center">
+      {/* Заголовок и дата в строгой последовательности (вертикальный интервал в 1 строку после шапки) */}
+      <div className="mt-[16pt] text-center">
         <div className="text-[10.5pt] leading-[1.15]">
           <span className="inline-flex items-baseline whitespace-nowrap">
             <span className="font-bold">АКТ №{'\u00A0'}</span>
@@ -397,7 +405,7 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
           <span className="shrink-0 leading-[13pt]">предназначенных проектом</span>
           <span className="inline-flex flex-col flex-1 min-w-[45mm] align-baseline">
             <span className="ntd-ruled-lines w-full px-1.5 min-h-[13pt] italic">
-              {rdCode ? renderTextWithBoundNo(rdCode) : '\u00A0'}
+              {rdCodeWithRevision ? renderTextWithBoundNo(rdCodeWithRevision) : '\u00A0'}
             </span>
             <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
               (номер проекта, чертежа, дата)

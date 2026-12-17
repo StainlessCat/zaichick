@@ -58,6 +58,8 @@ interface ActHeaderProductSectionProps {
   onChangeSupplierName: (val: string) => void;
   contractOrWaybill: string;
   onChangeContractOrWaybill: (val: string) => void;
+  rdSpecRef?: string;
+  onChangeRdSpecRef?: (val: string) => void;
   rememberAsDefaults: boolean;
   onChangeRememberAsDefaults: (val: boolean) => void;
   facilityLrvItems: LRVItem[];
@@ -111,6 +113,8 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
   onChangeSupplierName,
   contractOrWaybill,
   onChangeContractOrWaybill,
+  rdSpecRef = '',
+  onChangeRdSpecRef,
   rememberAsDefaults,
   onChangeRememberAsDefaults,
   facilityLrvItems,
@@ -353,7 +357,7 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
 
         {formType !== 'FORM_3_3' && (
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <div className="md:col-span-6">
+            <div className="md:col-span-4">
               <div className={LABEL_ROW_CLS}>
                 <label className={LABEL_TEXT_CLS}>Поставщик</label>
                 <span className="text-[11px] text-slate-500 shrink-0">Опционально</span>
@@ -366,7 +370,7 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
                 className={INPUT_CLS}
               />
             </div>
-            <div className="md:col-span-6">
+            <div className="md:col-span-4">
               <div className={LABEL_ROW_CLS}>
                 <label className={LABEL_TEXT_CLS}>ТТН / накладная</label>
                 <span className="text-[11px] text-slate-500 shrink-0">Опционально</span>
@@ -376,6 +380,19 @@ export const ActHeaderProductSection: React.FC<ActHeaderProductSectionProps> = (
                 value={contractOrWaybill}
                 onChange={(e) => onChangeContractOrWaybill(e.target.value)}
                 placeholder="№ и дата ТТН или товарной накладной"
+                className={INPUT_CLS}
+              />
+            </div>
+            <div className="md:col-span-4">
+              <div className={LABEL_ROW_CLS}>
+                <label className={LABEL_TEXT_CLS}>Запись в Реестре МТР</label>
+                <span className="text-[11px] text-slate-500 shrink-0">Пункт 4</span>
+              </div>
+              <input
+                type="text"
+                value={rdSpecRef}
+                onChange={(e) => onChangeRdSpecRef?.(e.target.value)}
+                placeholder="Номер записи или «отсутствует в Реестре»"
                 className={INPUT_CLS}
               />
             </div>

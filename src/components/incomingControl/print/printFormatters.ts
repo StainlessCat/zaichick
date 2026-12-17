@@ -200,6 +200,13 @@ export interface Sp392SignatorySlot {
   member: CommissionMember | null;
 }
 
+export function formatFioNonBreaking(fullName?: string | null): string {
+  const clean = cleanPunctuationEdges(fullName);
+  if (!clean) return '';
+  // Replace spaces between surname and initials (e.g. "Данилов И.С." -> "Данилов\u00A0И.С.")
+  return clean.replace(/[ \t]+/g, '\u00A0');
+}
+
 export function formatSp392PreambleMember(member: CommissionMember | null): string {
   if (!member) return '';
   return applyForm21Typography(
@@ -209,9 +216,9 @@ export function formatSp392PreambleMember(member: CommissionMember | null): stri
 
 export function formatSp392SignatureMember(member: CommissionMember | null): string {
   if (!member) return '';
-  return applyForm21Typography(
-    cleanCommaFragments([member.organization, member.fullName])
-  );
+  const org = cleanPunctuationEdges(member.organization);
+  const fio = formatFioNonBreaking(member.fullName);
+  return [org, fio].filter(Boolean).join('\n');
 }
 
 export const SP_392_STANDARD_ROLES: ReadonlyArray<{
@@ -608,6 +615,72 @@ export function resolveSvokRdTitleForAct(
     }
   }
   return foundTitles.join(', ');
+}
+
+function parseSvokRevisionNumber(raw?: string | null): number | null {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const m = s.match(/\d+/);
+  if (!m) return null;
+  const n = parseInt(m[0], 10);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Ищет номер ревизии комплекта РД в СВОК (svokEntries или facilities.rdCodes)
+ * и при ревизии > 0 добавляет «, изм. N» по стандарту РФ (например: «изм. 1», «изм. 4»).
+ */
+export function formatRdCodeWithSvokRevision(
+  rdCode: string | undefined | null,
+  act: Pick<import('../../../types/incomingControl').IncomingControlAct, 'facilityId' | 'objectName'>,
+  facilities: import('../../../types/welding').FacilityObject[] = [],
+  svokEntries?: import('../../../utils/svokValidation').SvokRdEntry[]
+): string {
+  const rawCodes = String(rdCode || '')
+    .split(/[,;\n]+/)
+    .map((c) => c.trim())
+    .filter(Boolean);
+  if (rawCodes.length === 0) return '';
+
+  const targetFacId = String(act.facilityId || '').trim().toLowerCase();
+  const targetObjName = String(act.objectName || '').trim().toLowerCase();
+  const prioritized = facilities.filter((f) => {
+    const fId = String(f.id || '').trim().toLowerCase();
+    const fName = String(f.name || '').trim().toLowerCase();
+    return (targetFacId && fId === targetFacId) || (targetObjName && fName === targetObjName);
+  });
+  const searchPool = prioritized.length > 0 ? [...prioritized, ...facilities] : facilities;
+
+  const findRevisionForCode = (code: string): number | null => {
+    const normCode = code.toLowerCase();
+    if (Array.isArray(svokEntries) && svokEntries.length > 0) {
+      const entry = svokEntries.find(
+        (e) => String(e.code || '').trim().toLowerCase() === normCode
+      );
+      if (entry?.actualRevision) {
+        return parseSvokRevisionNumber(entry.actualRevision);
+      }
+    }
+    for (const fac of searchPool) {
+      for (const rc of fac.rdCodes || []) {
+        if (String(rc.code || '').trim().toLowerCase() === normCode && rc.actualRevision) {
+          return parseSvokRevisionNumber(rc.actualRevision);
+        }
+      }
+    }
+    return null;
+  };
+
+  return rawCodes
+    .map((code) => {
+      if (/\bизм\.?\s*\d+/iu.test(code)) return code;
+      const rev = findRevisionForCode(code);
+      if (rev !== null && rev > 0) {
+        return `${code}, изм.\u00A0${rev}`;
+      }
+      return code;
+    })
+    .join(', ');
 }
 
 export function collectForm21Block2Documents(

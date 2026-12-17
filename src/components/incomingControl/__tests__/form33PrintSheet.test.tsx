@@ -247,10 +247,11 @@ describe('Form33Vsn012Sheet', () => {
 
     const html = renderToStaticMarkup(<Form33Vsn012Sheet act={act} />);
 
+    expect(html).toContain('mt-[16pt] text-center');
     expect(html).toContain('строительной организации');
-    expect(html).toContain('Инженер ГСК ПИЛ ППС-21 АО &quot;Ленгазспецстрой&quot;');
-    expect(html).toContain('text-left');
-    expect(html).toContain('text-right whitespace-nowrap">Данилов И.С.');
+    expect(html).toContain('w-2/3 max-w-[66.666%] text-left');
+    expect(html).toContain('<div>Инженер ГСК ПИЛ ППС-21</div><div>АО &quot;Ленгазспецстрой&quot;</div>');
+    expect(html).toContain('text-right whitespace-nowrap">Данилов\u00A0И.С.');
 
     // Commission member block uses container border-b rather than repeating ntd-ruled-lines
     const membersStart = html.indexOf('Составлен представителями:');
@@ -266,6 +267,52 @@ describe('Form33Vsn012Sheet', () => {
     const sigSlice = html.slice(sigStart);
     expect(sigSlice).toContain('Представитель генподрядчика');
     expect((sigSlice.match(/min-h-\[21pt\]/g) || []).length).toBe(4);
+  });
+
+  it('appends SVOK revision "изм. N" when > 0, omits when 0, and puts SVOK RD title into site binding', () => {
+    const act = makeBaseAct({
+      rdCode: 'АГР221-Р-2233-ТХ',
+      orgSite: 'Участок № 1',
+      pipelineBinding: 'ПК 10+00',
+    });
+
+    const htmlRev4 = renderToStaticMarkup(
+      <Form33Vsn012Sheet
+        act={act}
+        svokEntries={[
+          {
+            code: 'АГР221-Р-2233-ТХ',
+            title: 'Обвязка узла подключения КС',
+            actualRevision: '4',
+            objectName: 'УКПГ-1С',
+            subObjectName: '',
+            contours: [],
+          },
+        ]}
+      />
+    );
+    expect(htmlRev4).toContain('АГР221-Р-2233-ТХ, изм.\u00A04');
+    const siteStart = htmlRev4.indexOf('для строительства на участке трубопровода');
+    const siteEnd = htmlRev4.indexOf('(привязка, км/ПК)');
+    expect(htmlRev4.slice(siteStart, siteEnd)).toContain('Обвязка узла подключения КС');
+
+    const htmlRev0 = renderToStaticMarkup(
+      <Form33Vsn012Sheet
+        act={act}
+        svokEntries={[
+          {
+            code: 'АГР221-Р-2233-ТХ',
+            title: 'Обвязка узла подключения КС',
+            actualRevision: '0',
+            objectName: 'УКПГ-1С',
+            subObjectName: '',
+            contours: [],
+          },
+        ]}
+      />
+    );
+    expect(htmlRev0).toContain('АГР221-Р-2233-ТХ');
+    expect(htmlRev0).not.toContain('изм.');
   });
 });
 

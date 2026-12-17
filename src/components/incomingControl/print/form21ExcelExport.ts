@@ -1,5 +1,6 @@
 import {
   IC_DOC_TYPE_LABELS,
+  type CommissionMember,
   type IncomingControlAct,
 } from '../../../types/incomingControl';
 import type { FacilityObject } from '../../../types/welding';
@@ -22,8 +23,8 @@ import {
   collectUniqueNtdList,
   formatDatePartsSp392,
   formatDateShortRu,
+  formatFioNonBreaking,
   formatItemIdentParts,
-  formatSp392PreambleMember,
   formatSp392SignatureMember,
   mapCommissionToSp392Slots,
   resolveSvokRdTitleForAct,
@@ -34,18 +35,20 @@ const DEFAULT_LEGACY_CONCLUSION =
   'Предъявленные материально-технические ресурсы и оборудование соответствуют требованиям проектной и нормативной документации, допускаются к применению.';
 
 /**
- * Стили для печатной Формы № 2.1 (СП 392.1325800.2018), Times New Roman, А4 портрет.
- * Ни одной верхней границы (border-top отсутствует), заливки нет (patternType="none").
+ * Валидные OOXML-стили для Формы № 2.1 (СП 392.1325800.2018), Times New Roman, А4 портрет.
+ * Ни одной верхней границы, заливки нет (patternType="none").
  * Индексы cellXfs:
- * 0 — обычный прямой текст (9.5pt, лево, низ, перенос)
- * 1 — заголовок акта (11pt жирный, центр)
- * 2 — подзаголовок акта / «Форма № 2.1» (10.5pt жирный, центр)
- * 3 — заполняемое поле слева с нижней границей (9.5pt курсив, низ)
- * 4 — заполняемое поле по центру с нижней границей (9.5pt курсив, низ)
- * 5 — подстрочное пояснение (7pt курсив, центр, верх)
- * 6 — верхний правый колонтитул «СП 392.1325800.2018» (9.5pt прямой, право)
- * 7 — прямой текст по центру без границы (9.5pt, центр, низ)
- * 8 — прямой текст справа без границы («М.П.») (9.5pt, право, низ)
+ * 0  — обычный прямой текст (9.5pt, лево, низ, перенос)
+ * 1  — заголовок акта (11pt жирный, центр)
+ * 2  — подзаголовок акта / «Форма № 2.1» (10.5pt жирный, центр)
+ * 3  — заполняемое поле слева с нижней границей (9.5pt курсив, низ)
+ * 4  — заполняемое поле по центру с нижней границей (9.5pt курсив, низ)
+ * 5  — подстрочное пояснение (7pt курсив, центр, верх)
+ * 6  — верхний правый колонтитул «СП 392.1325800.2018» (9.5pt прямой, право)
+ * 7  — прямой текст по центру без границы (9.5pt, центр, низ)
+ * 8  — прямой текст справа без границы («М.П.», «АКТ №») (9.5pt, право, низ)
+ * 9  — должность в преамбуле без границы (9.5pt курсив, лево, низ, перенос)
+ * 10 — ФИО справа с нижней границей в преамбуле (9.5pt курсив, право, низ)
  */
 const FORM21_STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -71,7 +74,7 @@ const FORM21_STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"
   <cellStyleXfs count="1">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
   </cellStyleXfs>
-  <cellXfs count="9">
+  <cellXfs count="11">
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">
       <alignment horizontal="left" vertical="bottom" wrapText="1"/>
     </xf>
@@ -99,7 +102,17 @@ const FORM21_STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"
     <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">
       <alignment horizontal="right" vertical="bottom"/>
     </xf>
+    <xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1">
+      <alignment horizontal="left" vertical="bottom" wrapText="1"/>
+    </xf>
+    <xf numFmtId="0" fontId="3" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1">
+      <alignment horizontal="right" vertical="bottom" wrapText="0"/>
+    </xf>
   </cellXfs>
+  <cellStyles count="1">
+    <cellStyle name="Normal" xfId="0" builtinId="0"/>
+  </cellStyles>
+  <dxfs count="0"/>
 </styleSheet>`;
 
 interface RowCellSpec {
@@ -122,7 +135,7 @@ function estimateRowHeight(
 ): number {
   const clean = String(text || '');
   if (!clean) return minHeight;
-  const charsPerLine = Math.max(10, Math.round(spanCols * 7.6));
+  const charsPerLine = Math.max(12, Math.round(spanCols * 8.4));
   const lines = clean
     .split('\n')
     .reduce((acc, part) => acc + Math.max(1, Math.ceil(part.length / charsPerLine)), 0);
@@ -130,8 +143,8 @@ function estimateRowHeight(
 }
 
 /**
- * Генерирует .xlsx-файл печатной Формы № 2.1 (СП 392.1325800.2018),
- * полностью соответствующий эталонному бланку нормативного документа.
+ * Генерирует валидный OOXML .xlsx-файл Формы № 2.1 (СП 392.1325800.2018),
+ * гарантированно открывающийся в Excel 2021 без предупреждений о восстановлении.
  */
 export function buildForm21XlsxBinary(
   act: IncomingControlAct,
@@ -195,6 +208,7 @@ export function buildForm21XlsxBinary(
   ).join('; ');
 
   const techCharacteristics = docsDisplay ? 'по данным сопроводительной документации' : '';
+  const registryRecordDisplay = cleanPunctuationEdges(act.rdSpecRef);
 
   const cleanedConclusion = cleanPunctuationEdges(act.conclusionText);
   const customConclusion =
@@ -206,7 +220,7 @@ export function buildForm21XlsxBinary(
   const rows: FormRowSpec[] = [];
 
   const pushFullWidthField = (value: string, caption: string, centered = true) => {
-    const lines = splitTextToRuledLines(value, 88, 88);
+    const lines = splitTextToRuledLines(value, 96, 96);
     for (const line of lines) {
       rows.push({
         height: 16,
@@ -230,8 +244,8 @@ export function buildForm21XlsxBinary(
     const firstValCols = Math.max(2, 12 - labelCols - (trailingText ? trailingCols : 0));
     const lines = splitTextToRuledLines(
       value,
-      Math.round(firstValCols * 7.2),
-      88
+      Math.round(firstValCols * 8.4),
+      96
     );
     const hasExtra = lines.length > 1;
     const firstEnd = hasExtra ? 11 : 11 - (trailingText ? trailingCols : 0);
@@ -283,6 +297,39 @@ export function buildForm21XlsxBinary(
         });
       }
     }
+  };
+
+  /**
+   * 3-шаговый блок представителя в преамбуле:
+   * 1) Роль (без подчёркивания)
+   * 2) Должность (курсив, без подчёркивания, слева, max 2/3 ширины = cols 0..7)
+   * 3) Полная подчёркнутая строка: слева организация (cols 0..8), справа ФИО (cols 9..11)
+   * 4) Подстрочник (должность, организация, ФИО)
+   */
+  const pushPreambleRepresentative = (roleLabel: string, member: CommissionMember | null) => {
+    const position = cleanPunctuationEdges(member?.position);
+    const organization = cleanPunctuationEdges(member?.organization);
+    const fioNbsp = formatFioNonBreaking(member?.fullName);
+
+    rows.push({
+      height: 15,
+      cells: [{ colStart: 0, colEnd: 11, text: roleLabel, style: 0 }],
+    });
+    rows.push({
+      height: Math.max(15, estimateRowHeight(position, 8, 15)),
+      cells: [{ colStart: 0, colEnd: 7, text: position, style: 9 }],
+    });
+    rows.push({
+      height: 16,
+      cells: [
+        { colStart: 0, colEnd: 8, text: organization, style: 3 },
+        { colStart: 9, colEnd: 11, text: fioNbsp, style: 10 },
+      ],
+    });
+    rows.push({
+      height: 11,
+      cells: [{ colStart: 0, colEnd: 11, text: '(должность, организация, ФИО)', style: 5 }],
+    });
   };
 
   // 1. Правый верхний угол: только СП 392.1325800.2018
@@ -338,35 +385,27 @@ export function buildForm21XlsxBinary(
     ],
   });
 
-  // 7. Преамбула
+  // 7. Преамбула (новый 3-шаговый алгоритм для 4 представителей)
   rows.push({
     height: 16,
     cells: [{ colStart: 0, colEnd: 11, text: 'Составлен представителями:', style: 0 }],
   });
 
-  pushLabeledField(
+  pushPreambleRepresentative(
     'субподрядной организации',
-    4,
-    formatSp392PreambleMember(slotByKey.get('subcontractor')?.member ?? null),
-    '(должность, организация, ФИО)'
+    slotByKey.get('subcontractor')?.member ?? null
   );
-  pushLabeledField(
+  pushPreambleRepresentative(
     'строительного контроля подрядчика',
-    5,
-    formatSp392PreambleMember(slotByKey.get('contractor_sk')?.member ?? null),
-    '(должность, организация, ФИО)'
+    slotByKey.get('contractor_sk')?.member ?? null
   );
-  pushLabeledField(
+  pushPreambleRepresentative(
     'строительного контроля застройщика или технического заказчика',
-    7,
-    formatSp392PreambleMember(slotByKey.get('developer_sk')?.member ?? null),
-    '(должность, организация, ФИО)'
+    slotByKey.get('developer_sk')?.member ?? null
   );
-  pushLabeledField(
+  pushPreambleRepresentative(
     'застройщика или технического заказчика',
-    5,
-    formatSp392PreambleMember(slotByKey.get('developer')?.member ?? null),
-    '(должность, организация, ФИО)'
+    slotByKey.get('developer')?.member ?? null
   );
 
   // в том, что произведен ___ осмотр МТР и оборудования ___
@@ -387,7 +426,7 @@ export function buildForm21XlsxBinary(
     ],
   });
 
-  // предназначенных проектной документацией ___ (множественные шифры РД)
+  // предназначенных проектной документацией ___
   pushLabeledField(
     'предназначенных проектной документацией',
     5,
@@ -480,11 +519,11 @@ export function buildForm21XlsxBinary(
     cells: [{ colStart: 3, colEnd: 6, text: '(находится/не находится)', style: 5 }],
   });
 
-  // Пункт 4
+  // Пункт 4 (подстановка значения из поля rdSpecRef)
   pushLabeledField(
     '4 Техническая документация на МТР и оборудование',
     6,
-    '',
+    registryRecordDisplay,
     '(номер учетной записи в Реестре/отсутствует в Реестре)'
   );
 
@@ -496,19 +535,23 @@ export function buildForm21XlsxBinary(
     '(заполняется при необходимости)'
   );
 
-  // Пустая отбивка перед подписями
+  // Отбивка перед подписями
   rows.push({ height: 8, cells: [] });
 
-  // 9. Блок подписей (4 роли, единая сетка, М.П. справа в конце строки)
+  // 9. Блок подписей (4 роли, принудительный перенос после организации + неразрывное ФИО)
   for (const slot of orderedSlots) {
     const m = slot.member;
-    const orgFio = formatSp392SignatureMember(m);
+    const orgFioMultiline = formatSp392SignatureMember(m);
     const sigDate = m ? formatDateShortRu(act.actDate) : '';
     rows.push({
-      height: Math.max(24, estimateRowHeight(slot.roleTitle, 4, 24)),
+      height: Math.max(
+        28,
+        estimateRowHeight(slot.roleTitle, 4, 28),
+        estimateRowHeight(orgFioMultiline, 4, 28)
+      ),
       cells: [
         { colStart: 0, colEnd: 3, text: slot.roleTitle, style: 0 },
-        { colStart: 4, colEnd: 7, text: orgFio, style: 3 },
+        { colStart: 4, colEnd: 7, text: orgFioMultiline, style: 3 },
         { colStart: 8, colEnd: 9, text: '', style: 4 },
         { colStart: 10, colEnd: 10, text: sigDate, style: 4 },
         { colStart: 11, colEnd: 11, text: 'М.П.', style: 8 },
@@ -524,7 +567,7 @@ export function buildForm21XlsxBinary(
     });
   }
 
-  // Сборка XML листа
+  // Сборка валидного XML листа
   const merges: string[] = [];
   const rowXmlParts: string[] = [];
   rows.forEach((row, rIdx) => {
@@ -573,7 +616,7 @@ export function buildForm21XlsxBinary(
   <pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>
   <headerFooter differentFirst="1">
     <oddHeader>&amp;L&amp;&quot;Times New Roman,Regular&quot;&amp;9СП 392.1325800.2018</oddHeader>
-    <firstHeader></firstHeader>
+    <firstHeader/>
   </headerFooter>
 </worksheet>`;
 
@@ -586,7 +629,7 @@ export function buildForm21XlsxBinary(
   const encoder = new TextEncoder();
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-  <Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.relationships+xml"/>
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
   <Default Extension="xml" ContentType="application/xml"/>
   <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
   <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
@@ -627,7 +670,7 @@ export function exportForm21ToXlsx(
   svokEntries?: SvokRdEntry[]
 ): void {
   const bytes = buildForm21XlsxBinary(act, facilities, svokEntries);
-  const blob = new Blob([bytes.buffer as ArrayBuffer], {
+  const blob = new Blob([bytes.slice()], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
   triggerBlobDownload(blob, `${buildActExportBaseName(act)}.xlsx`);

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   IC_DOC_TYPE_LABELS,
+  type CommissionMember,
   type IncomingControlAct,
 } from '../../../types/incomingControl';
 import type { FacilityObject } from '../../../types/welding';
@@ -17,12 +18,10 @@ import {
   collectUniqueNtdList,
   formatDatePartsSp392,
   formatDateShortRu,
+  formatFioNonBreaking,
   formatItemIdentParts,
-  formatSp392PreambleMember,
-  formatSp392SignatureMember,
   mapCommissionToSp392Slots,
   resolveSvokRdTitleForAct,
-  splitTextToRuledLines,
 } from './printFormatters';
 
 interface Form21Sp392SheetProps {
@@ -35,8 +34,8 @@ const DEFAULT_LEGACY_CONCLUSION =
   'Предъявленные материально-технические ресурсы и оборудование соответствуют требованиям проектной и нормативной документации, допускаются к применению.';
 
 /**
- * Полноширинное подчеркнутое поле (без верхней границы, ровное нижнее подчеркивание каждой строки,
- * курсив для значения и мелкий курсив для подстрочника строго под последней строкой).
+ * Полноширинное подчёркнутое поле без верхней линии: ровное нижнее подчёркивание каждой строки,
+ * курсив для значения и мелкий курсив для подстрочника строго под последней строкой.
  */
 const FullWidthRuledField: React.FC<{
   value: string;
@@ -59,64 +58,69 @@ const FullWidthRuledField: React.FC<{
 );
 
 /**
- * Строка вида «Статический текст [подчеркнутое значение с автопереносом на доп. полные строки]»
- * и центрированным мелким курсивным подстрочником строго под последней подчеркнутой строкой.
+ * Естественный строчный поток с общим базовым выравниванием:
+ * статическая подпись слева лежит на одной базовой линии с курсивным значением,
+ * значение занимает всю доступную ширину строки и переносится только при реальной нехватке места,
+ * а мелкий курсивный подстрочник центрируется строго под последней подчёркнутой строкой.
  */
-const LabeledRuledField: React.FC<{
+const FlowRuledField: React.FC<{
   label: string;
   value: string;
   caption: string;
-  firstLineChars?: number;
-  fullLineChars?: number;
   trailingText?: string;
-}> = ({
-  label,
-  value,
-  caption,
-  firstLineChars = 54,
-  fullLineChars = 92,
-  trailingText,
-}) => {
-  const lines = splitTextToRuledLines(value, firstLineChars, fullLineChars);
-  const firstLine = lines[0] ?? '';
-  const extraLines = lines.slice(1);
-  const hasExtra = extraLines.length > 0;
+}> = ({ label, value, caption, trailingText }) => (
+  <div className="w-full break-inside-avoid">
+    <div className="sp392-ruled-block w-full">
+      <span className="sp392-static-label">{label}</span>{' '}
+      <span className="italic">{value || '\u00A0'}</span>
+      {trailingText ? (
+        <>
+          {' '}
+          <span className="sp392-static-label-trailing">{trailingText}</span>
+        </>
+      ) : null}
+    </div>
+    <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
+      {caption}
+    </div>
+  </div>
+);
+
+/**
+ * 3-шаговый блок представителя в преамбуле СП 392.1325800.2018:
+ * 1) Роль представителя без подчёркивания + перенос строки
+ * 2) Должность (курсив, без подчёркивания, слева, max-width 2/3) + перенос строки
+ * 3) Сплошная подчёркнутая строка на всю ширину: слева — организация, справа — Фамилия\u00A0И.О.,
+ *    под строкой по центру — (должность, организация, ФИО)
+ */
+const PreambleRepresentativeBlock: React.FC<{
+  roleLabel: string;
+  member: CommissionMember | null;
+}> = ({ roleLabel, member }) => {
+  const position = cleanPunctuationEdges(member?.position);
+  const organization = cleanPunctuationEdges(member?.organization);
+  const fioNbsp = formatFioNonBreaking(member?.fullName);
 
   return (
     <div className="w-full break-inside-avoid">
-      <div className="flex items-end gap-1.5 w-full">
-        <span className="shrink-0 leading-[14pt]">{label}</span>
-        <div className="flex-1 min-w-0">
-          <div className="sp392-single-line w-full px-1 italic">{firstLine || '\u00A0'}</div>
-          {!hasExtra && (
-            <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
-              {caption}
-            </div>
-          )}
-        </div>
-        {!hasExtra && trailingText && (
-          <span className="shrink-0 leading-[14pt] pb-[9.5pt]">{trailingText}</span>
-        )}
+      {/* Шаг 1: роль представителя без подчёркивания */}
+      <div className="leading-[13pt]">{roleLabel}</div>
+      {/* Шаг 2: должность без подчёркивания, выравнивание слева, ширина не более 2/3 */}
+      <div className="w-2/3 max-w-[66.666%] text-left italic leading-[13pt] min-h-[13pt]">
+        {position ? applyForm21Typography(position) : '\u00A0'}
       </div>
-      {hasExtra &&
-        extraLines.map((line, idx) => {
-          const isLast = idx === extraLines.length - 1;
-          return (
-            <div key={idx} className="w-full mt-[1pt] flex items-end gap-1.5">
-              <div className="flex-1 min-w-0">
-                <div className="sp392-single-line w-full px-1 italic">{line || '\u00A0'}</div>
-                {isLast && (
-                  <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
-                    {caption}
-                  </div>
-                )}
-              </div>
-              {isLast && trailingText && (
-                <span className="shrink-0 leading-[14pt] pb-[9.5pt]">{trailingText}</span>
-              )}
-            </div>
-          );
-        })}
+      {/* Шаг 3: одна сплошная подчёркнутая строка на всю ширину (слева организация, справа ФИО) */}
+      <div className="sp392-single-line w-full flex items-baseline justify-between gap-2 px-0.5">
+        <span className="italic text-left min-w-0">
+          {organization ? applyForm21Typography(organization) : '\u00A0'}
+        </span>
+        <span className="italic text-right whitespace-nowrap shrink-0">
+          {fioNbsp || '\u00A0'}
+        </span>
+      </div>
+      <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
+        (должность, организация, ФИО)
+      </div>
     </div>
   );
 };
@@ -161,10 +165,6 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
   );
 
   // Роли в строгом порядке СП 392.1325800.2018:
-  // 1) субподрядная строительная организация
-  // 2) служба СК подрядчика
-  // 3) служба СК застройщика или технического заказчика
-  // 4) застройщик или технический заказчик
   const rawSlots = mapCommissionToSp392Slots(act.commissionMembers || []);
   const slotByKey = new Map(rawSlots.map((s) => [s.roleKey, s]));
   const orderedSlots = [
@@ -179,7 +179,6 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
   const block2Docs = collectForm21Block2Documents(act, IC_DOC_TYPE_LABELS);
   const docsDisplay = applyForm21Typography(block2Docs.join(', '));
 
-  // Пункт 1: наименование и заводской номер
   const itemsWithSerials = applyForm21Typography(
     (act.items || [])
       .map((item) => {
@@ -190,7 +189,6 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
       .join('; ')
   );
 
-  // Пункт 1: контролируемые параметры (геометрия)
   const controlledParams = applyForm21Typography(
     Array.from(
       new Set(
@@ -201,12 +199,16 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
     ).join('; ')
   );
 
-  // Пункт 1: технические характеристики
   const techCharacteristics = docsDisplay
     ? 'по данным сопроводительной документации'
     : '';
 
-  // Пункт 5: дополнительно отмечено следующее (только нестандартный текст / примечания)
+  // Пункт 4: номер учётной записи в Реестре (из поля rdSpecRef)
+  const registryRecordDisplay = applyForm21Typography(
+    cleanPunctuationEdges(act.rdSpecRef)
+  );
+
+  // Пункт 5: дополнительно отмечено следующее
   const cleanedConclusion = cleanPunctuationEdges(act.conclusionText);
   const customConclusion =
     cleanedConclusion && cleanedConclusion !== DEFAULT_LEGACY_CONCLUSION
@@ -231,7 +233,7 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
         {'Форма №\u00A02.1'}
       </div>
 
-      {/* 3. Строительная организация (ТОЛЬКО из поля «СУ, СМУ, ПМК, КТП») и объект строительства */}
+      {/* 3. Строительная организация (ТОЛЬКО из поля «СУ, СМУ, ПМК, КТП») и объект */}
       <FullWidthRuledField
         value={constructionOrgLine}
         caption="(наименование строительной организации)"
@@ -286,35 +288,27 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
       <div className="mt-[6pt] space-y-[3pt] text-[10pt]">
         <div className="leading-[13pt]">Составлен представителями:</div>
 
-        <LabeledRuledField
-          label="субподрядной организации"
-          value={formatSp392PreambleMember(slotByKey.get('subcontractor')?.member ?? null)}
-          caption="(должность, организация, ФИО)"
-          firstLineChars={58}
+        <PreambleRepresentativeBlock
+          roleLabel="субподрядной организации"
+          member={slotByKey.get('subcontractor')?.member ?? null}
         />
-        <LabeledRuledField
-          label="строительного контроля подрядчика"
-          value={formatSp392PreambleMember(slotByKey.get('contractor_sk')?.member ?? null)}
-          caption="(должность, организация, ФИО)"
-          firstLineChars={50}
+        <PreambleRepresentativeBlock
+          roleLabel="строительного контроля подрядчика"
+          member={slotByKey.get('contractor_sk')?.member ?? null}
         />
-        <LabeledRuledField
-          label={'строительного контроля застройщика или\u00A0технического заказчика'}
-          value={formatSp392PreambleMember(slotByKey.get('developer_sk')?.member ?? null)}
-          caption="(должность, организация, ФИО)"
-          firstLineChars={28}
+        <PreambleRepresentativeBlock
+          roleLabel={'строительного контроля застройщика или\u00A0технического заказчика'}
+          member={slotByKey.get('developer_sk')?.member ?? null}
         />
-        <LabeledRuledField
-          label={'застройщика или\u00A0технического заказчика'}
-          value={formatSp392PreambleMember(slotByKey.get('developer')?.member ?? null)}
-          caption="(должность, организация, ФИО)"
-          firstLineChars={46}
+        <PreambleRepresentativeBlock
+          roleLabel={'застройщика или\u00A0технического заказчика'}
+          member={slotByKey.get('developer')?.member ?? null}
         />
 
-        {/* в том, что произведен ___ осмотр МТР и оборудования ___ */}
+        {/* в том, что произведен ___ осмотр МТР и оборудования ___ (выравнивание по базовой линии) */}
         <div className="w-full break-inside-avoid pt-[1pt]">
-          <div className="flex items-end gap-1.5 w-full">
-            <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+          <div className="flex items-start gap-1.5 w-full">
+            <span className="shrink-0 leading-[14pt]">
               {'в\u00A0том, что произведен'}
             </span>
             <div className="w-[30mm] shrink-0">
@@ -325,11 +319,11 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
                 (сплошной, выборочный)
               </div>
             </div>
-            <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+            <span className="shrink-0 leading-[14pt]">
               {'осмотр МТР и\u00A0оборудования'}
             </span>
             <div className="flex-1 min-w-0">
-              <div className="sp392-single-line w-full px-1 italic">
+              <div className="sp392-ruled-block w-full px-1 italic">
                 {productDisplay || '\u00A0'}
               </div>
               <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
@@ -339,22 +333,18 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
           </div>
         </div>
 
-        {/* предназначенных проектной документацией ___ (множественные шифры РД с автопереносом) */}
-        <LabeledRuledField
+        {/* предназначенных проектной документацией ___ (естественный перенос на всю ширину) */}
+        <FlowRuledField
           label="предназначенных проектной документацией"
           value={rdCodesJoined}
           caption="(шифр проектной, рабочей документации)"
-          firstLineChars={46}
-          fullLineChars={90}
         />
 
         {/* для строительства на участке ___ */}
-        <LabeledRuledField
+        <FlowRuledField
           label={'для\u00A0строительства на\u00A0участке'}
           value={siteSectionText}
           caption="(участок линейной части (км/ПК), подобъект НПС/ЛПДС)"
-          firstLineChars={56}
-          fullLineChars={90}
         />
       </div>
 
@@ -362,42 +352,32 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
       <div className="mt-[6pt] space-y-[3.5pt] text-[10pt]">
         {/* Пункт 1 */}
         <div className="space-y-[2.5pt]">
-          <LabeledRuledField
+          <FlowRuledField
             label={'1 Осмотром геометрических размеров, маркировки МТР и\u00A0оборудования'}
             value={itemsWithSerials}
             caption="(наименование, заводской номер)"
-            firstLineChars={24}
-            fullLineChars={90}
           />
-          <LabeledRuledField
+          <FlowRuledField
             label="сопроводительной документации"
             value={docsDisplay}
             caption="(паспорта, сертификаты)"
-            firstLineChars={56}
-            fullLineChars={90}
           />
-          <LabeledRuledField
+          <FlowRuledField
             label={'установлено, что данный МТР и\u00A0оборудование по\u00A0своим техническим параметрам'}
             value={controlledParams}
             caption="(контролируемые параметры)"
-            firstLineChars={20}
-            fullLineChars={90}
           />
-          <LabeledRuledField
+          <FlowRuledField
             label="номеру технических условий"
             value={ntdSummary}
             caption="(номер технических условий)"
-            firstLineChars={60}
-            fullLineChars={90}
           />
-          <LabeledRuledField
+          <FlowRuledField
             label="техническим характеристикам"
             value={techCharacteristics}
             caption="(по данным сопроводительной документации, результатам испытаний)"
-            firstLineChars={58}
-            fullLineChars={90}
           />
-          <div className="flex items-end gap-1.5 w-full break-inside-avoid">
+          <div className="flex items-start gap-1.5 w-full break-inside-avoid">
             <div className="flex-1 min-w-0">
               <div className="sp392-single-line w-full px-1 text-center italic">
                 {hasRejected ? 'не\u00A0соответствует' : 'соответствует'}
@@ -406,25 +386,23 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
                 (соответствует/не соответствует)
               </div>
             </div>
-            <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+            <span className="shrink-0 leading-[14pt]">
               проектной документации.
             </span>
           </div>
         </div>
 
         {/* Пункт 2 */}
-        <LabeledRuledField
+        <FlowRuledField
           label={'2 Сопроводительная документация на\u00A0МТР и\u00A0оборудование'}
           value={docsDisplay}
           caption="(паспорта, сертификаты)"
-          firstLineChars={28}
-          fullLineChars={72}
           trailingText={'имеются в\u00A0полном комплекте.'}
         />
 
         {/* Пункт 3 */}
-        <div className="flex items-end gap-1.5 w-full break-inside-avoid">
-          <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+        <div className="flex items-start gap-1.5 w-full break-inside-avoid">
+          <span className="shrink-0 leading-[14pt]">
             {'3 МТР и\u00A0оборудование'}
           </span>
           <div className="flex-1 min-w-0">
@@ -435,31 +413,27 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
               (находится/не находится)
             </div>
           </div>
-          <span className="shrink-0 leading-[14pt] pb-[9.5pt]">
+          <span className="shrink-0 leading-[14pt]">
             {'в\u00A0Перечне основных видов МТР и\u00A0оборудования.'}
           </span>
         </div>
 
         {/* Пункт 4 */}
-        <LabeledRuledField
+        <FlowRuledField
           label={'4 Техническая документация на\u00A0МТР и\u00A0оборудование'}
-          value=""
+          value={registryRecordDisplay}
           caption="(номер учетной записи в Реестре/отсутствует в Реестре)"
-          firstLineChars={40}
-          fullLineChars={90}
         />
 
         {/* Пункт 5 */}
-        <LabeledRuledField
+        <FlowRuledField
           label="5 Дополнительно отмечено следующее"
           value={extraNotesDisplay}
           caption="(заполняется при необходимости)"
-          firstLineChars={52}
-          fullLineChars={90}
         />
       </div>
 
-      {/* 9. Блок подписей: единая сетка из 4 строк строго по СП 392.1325800.2018 */}
+      {/* 9. Блок подписей: единая сетка из 4 строк, перенос после организации и неразрывное ФИО */}
       <table className="w-full table-fixed border-collapse mt-[8pt] text-[9.5pt]">
         <colgroup>
           <col className="w-[33%]" />
@@ -470,7 +444,8 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
         </colgroup>
         {orderedSlots.map((slot) => {
           const m = slot.member;
-          const orgFio = formatSp392SignatureMember(m);
+          const orgText = cleanPunctuationEdges(m?.organization);
+          const fioNbsp = formatFioNonBreaking(m?.fullName);
           return (
             <tbody key={slot.roleKey} className="ic-sig-row">
               <tr>
@@ -478,8 +453,19 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
                   {applyForm21Typography(slot.roleTitle)}
                 </td>
                 <td className="align-bottom p-0 px-[1.5mm] pb-[3pt]">
-                  <div className="sp392-single-line px-1 italic">
-                    {orgFio || '\u00A0'}
+                  <div className="sp392-single-line px-1 italic leading-[12.5pt]">
+                    {orgText ? (
+                      <>
+                        <div>{applyForm21Typography(orgText)}</div>
+                        {fioNbsp ? (
+                          <div className="whitespace-nowrap">{fioNbsp}</div>
+                        ) : null}
+                      </>
+                    ) : fioNbsp ? (
+                      <div className="whitespace-nowrap">{fioNbsp}</div>
+                    ) : (
+                      '\u00A0'
+                    )}
                   </div>
                   <div className="text-center text-[7.5pt] italic leading-[1.05] pt-[1.5px]">
                     (организация, ФИО)

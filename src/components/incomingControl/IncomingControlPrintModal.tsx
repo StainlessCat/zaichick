@@ -183,6 +183,20 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
+        .sp392-static-label {
+          background-color: #ffffff !important;
+          padding-right: 4px;
+          padding-bottom: 1.5px;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        .sp392-static-label-trailing {
+          background-color: #ffffff !important;
+          padding-left: 4px;
+          padding-bottom: 1.5px;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         .ntd-inline-underline {
           border-bottom: 1px solid #000000;
           padding-bottom: 0.5px;

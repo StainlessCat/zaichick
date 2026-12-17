@@ -135,6 +135,7 @@ export function useIncomingControlActForm({
   const [pipelineBinding, setPipelineBinding] = useState('');
   const [supplierName, setSupplierName] = useState('');
   const [contractOrWaybill, setContractOrWaybill] = useState('');
+  const [rdSpecRef, setRdSpecRef] = useState('');
   const [rememberAsDefaults, setRememberAsDefaults] = useState(true);
 
   const [lrvItemId, setLrvItemId] = useState<string | null>(null);
@@ -229,6 +230,7 @@ export function useIncomingControlActForm({
         pipelineBinding,
         supplierName,
         contractOrWaybill,
+        rdSpecRef,
         lrvCode,
         productName,
         geometry,
@@ -259,6 +261,7 @@ export function useIncomingControlActForm({
       pipelineBinding,
       productName,
       rdCode,
+      rdSpecRef,
       supplierName,
       supportingDocs,
     ]
@@ -286,6 +289,7 @@ export function useIncomingControlActForm({
       const initBinding = source.pipelineBinding ?? (headerDefaults.pipelineBinding || '');
       const initSupplier = source.supplierName || '';
       const initWaybill = source.contractOrWaybill || '';
+      const initRdSpecRef = source.rdSpecRef || '';
       const initLrvCode = firstItem?.lrvCode || '';
       const initProdName = firstItem?.productName || '';
       const initGeom = firstItem?.geometry || '';
@@ -313,6 +317,7 @@ export function useIncomingControlActForm({
       setPipelineBinding(initBinding);
       setSupplierName(initSupplier);
       setContractOrWaybill(initWaybill);
+      setRdSpecRef(initRdSpecRef);
       setShowHeaderRequisites(false);
       setRememberAsDefaults(!isEdit);
       setLrvItemId(firstItem?.lrvItemId || null);
@@ -340,6 +345,7 @@ export function useIncomingControlActForm({
         pipelineBinding: initBinding,
         supplierName: initSupplier,
         contractOrWaybill: initWaybill,
+        rdSpecRef: initRdSpecRef,
         lrvCode: initLrvCode,
         productName: initProdName,
         geometry: initGeom,
@@ -389,6 +395,7 @@ export function useIncomingControlActForm({
       setPipelineBinding(initBinding);
       setSupplierName('');
       setContractOrWaybill('');
+      setRdSpecRef('');
       setShowHeaderRequisites(
         !initTrust && !headerDefaults.orgSmu && !initProject
       );
@@ -418,6 +425,7 @@ export function useIncomingControlActForm({
         pipelineBinding: initBinding,
         supplierName: '',
         contractOrWaybill: '',
+        rdSpecRef: '',
         lrvCode: '',
         productName: '',
         geometry: '',
@@ -711,6 +719,8 @@ export function useIncomingControlActForm({
           formType === 'FORM_3_3' ? undefined : supplierName.trim() || undefined,
         contractOrWaybill:
           formType === 'FORM_3_3' ? undefined : contractOrWaybill.trim() || undefined,
+        rdSpecRef:
+          formType === 'FORM_3_3' ? undefined : rdSpecRef.trim() || undefined,
         supportingDocs: supportingDocs
           .map((d) => ({
             ...d,
@@ -782,6 +792,8 @@ export function useIncomingControlActForm({
     setSupplierName,
     contractOrWaybill,
     setContractOrWaybill,
+    rdSpecRef,
+    setRdSpecRef,
     rememberAsDefaults,
     setRememberAsDefaults,
     lrvCode,
