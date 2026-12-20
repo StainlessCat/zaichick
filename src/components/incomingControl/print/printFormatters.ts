@@ -129,6 +129,48 @@ export function cleanCommaFragments(parts: Array<string | null | undefined>): st
   return cleaned.join(', ');
 }
 
+function normalizeForContainment(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[«»"„“”']/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Склеивает наименование проекта и объекта без дублирования, если объект уже
+ * содержит наименование проекта (или наоборот).
+ */
+export function buildDeduplicatedConstructionLine(
+  project?: string | null,
+  objectName?: string | null
+): string {
+  const proj = cleanPunctuationEdges(project);
+  const obj = cleanPunctuationEdges(objectName);
+  if (!proj) return obj;
+  if (!obj) return proj;
+  const normProj = normalizeForContainment(proj);
+  const normObj = normalizeForContainment(obj);
+  if (normObj.includes(normProj)) return obj;
+  if (normProj.includes(normObj)) return proj;
+  return cleanCommaFragments([proj, obj]);
+}
+
+const DEFAULT_LEGACY_CONCLUSIONS = new Set([
+  'предъявленные материально-технические ресурсы и оборудование соответствуют требованиям проектной и нормативной документации, допускаются к применению',
+  'предъявленные материалы и изделия соответствуют требованиям проектной и нормативной документации, допускаются в монтаж',
+]);
+
+export function isDefaultLegacyConclusion(text?: string | null): boolean {
+  const clean = cleanPunctuationEdges(text)
+    .replace(/[.!?]+$/u, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  if (!clean) return false;
+  return DEFAULT_LEGACY_CONCLUSIONS.has(clean);
+}
+
 export function preventSingleWordAfterSentence(text?: string | null): string {
   if (!text) return '';
   const normalized = normalizeNoSignSpaces(text);
@@ -223,25 +265,78 @@ export function formatSp392SignatureMember(member: CommissionMember | null): str
 
 export const SP_392_STANDARD_ROLES: ReadonlyArray<{
   roleKey: Sp392SignatorySlot['roleKey'];
+  preambleLabel: string;
   roleTitle: string;
 }> = [
   {
     roleKey: 'subcontractor',
+    preambleLabel: 'субподрядной организации',
     roleTitle: 'Представитель субподрядной строительной организации',
   },
   {
     roleKey: 'contractor_sk',
+    preambleLabel: 'строительного контроля подрядчика',
     roleTitle: 'Представитель службы строительного контроля подрядчика',
   },
   {
     roleKey: 'developer_sk',
+    preambleLabel: 'строительного контроля застройщика или технического заказчика',
     roleTitle: 'Представитель службы строительного контроля застройщика или технического заказчика',
   },
   {
     roleKey: 'developer',
+    preambleLabel: 'застройщика или технического заказчика',
     roleTitle: 'Представитель застройщика или технического заказчика',
   },
 ];
+
+export interface Sp392CommissionEntry {
+  key: string;
+  preambleRoleLabel: string;
+  signatureRoleTitle: string;
+  member: CommissionMember | null;
+}
+
+const SP_392_PRESET_ROLE_LABELS = new Set([
+  'представитель субподрядчика',
+  'субподрядной организации',
+  'представитель субподрядной строительной организации',
+  'ск подрядчика',
+  'строительного контроля подрядчика',
+  'представитель службы строительного контроля подрядчика',
+  'ск застройщика / тех. заказчика',
+  'ск застройщика / тех. заказчик',
+  'строительного контроля застройщика или технического заказчика',
+  'представитель службы строительного контроля застройщика или технического заказчика',
+  'застройщик / тех. заказчик',
+  'застройщика или технического заказчика',
+  'представитель застройщика или технического заказчика',
+]);
+
+function formatCustomSp392Roles(rawLabel: string): {
+  preambleRoleLabel: string;
+  signatureRoleTitle: string;
+} {
+  const clean = cleanPunctuationEdges(rawLabel);
+  if (!clean) {
+    return {
+      preambleRoleLabel: 'представителя комиссии',
+      signatureRoleTitle: 'Представитель комиссии',
+    };
+  }
+  const lower = clean.toLowerCase();
+  if (lower.startsWith('представитель ')) {
+    const stripped = clean.slice('представитель '.length).trim();
+    return {
+      preambleRoleLabel: stripped || clean,
+      signatureRoleTitle: clean,
+    };
+  }
+  return {
+    preambleRoleLabel: clean,
+    signatureRoleTitle: `Представитель ${clean.charAt(0).toLowerCase()}${clean.slice(1)}`,
+  };
+}
 
 export function formatDatePartsSp392(iso?: string): {
   day: string;
@@ -451,6 +546,84 @@ export function mapCommissionToSp392Slots(
   }));
 }
 
+/**
+ * Формирует список участников комиссии для Формы № 2.1 (преамбула + блок подписей)
+ * с поддержкой 4 регламентных ролей СП 392, ручного переименования ролей и добавления
+ * дополнительных участников (5-й и далее).
+ */
+export function buildSp392CommissionEntries(
+  members: CommissionMember[] = []
+): Sp392CommissionEntry[] {
+  const entries: Sp392CommissionEntry[] = SP_392_STANDARD_ROLES.map((r) => ({
+    key: r.roleKey,
+    preambleRoleLabel: r.preambleLabel,
+    signatureRoleTitle: r.roleTitle,
+    member: null,
+  }));
+
+  if (members.length === 0) return entries;
+
+  const entryByKey = new Map(entries.map((e) => [e.key, e]));
+  const customOrExtra: Array<{ member: CommissionMember; isCustomLabel: boolean }> = [];
+
+  // Шаг 1: участники со стандартными пресетными ролями
+  for (const m of members) {
+    const rawLabel = cleanPunctuationEdges(m.roleLabel);
+    const normLabel = rawLabel.toLowerCase();
+    const isPreset = !rawLabel || SP_392_PRESET_ROLE_LABELS.has(normLabel);
+    if (rawLabel && isPreset) {
+      const explicitKey = resolveRoleKeyByLabel(rawLabel);
+      const slot = explicitKey ? entryByKey.get(explicitKey) : undefined;
+      if (slot && !slot.member) {
+        slot.member = m;
+        continue;
+      }
+    }
+    customOrExtra.push({ member: m, isCustomLabel: Boolean(rawLabel) && !isPreset });
+  }
+
+  // Шаг 2: участники без подписи роли (автоопределение по должности/организации)
+  const stillLeft: Array<{ member: CommissionMember; isCustomLabel: boolean }> = [];
+  for (const item of customOrExtra) {
+    if (!item.isCustomLabel) {
+      const inferred = inferRoleKeyFromMember(item.member);
+      const slot = entryByKey.get(inferred);
+      if (slot && !slot.member) {
+        slot.member = item.member;
+        continue;
+      }
+    }
+    stillLeft.push(item);
+  }
+
+  // Шаг 3: переименованные роли (замещают первый пустой стандартный слот) и 5+ дополнительные участники
+  let extraIdx = 0;
+  for (const item of stillLeft) {
+    const rawLabel = cleanPunctuationEdges(item.member.roleLabel);
+    const customRoles = item.isCustomLabel ? formatCustomSp392Roles(rawLabel) : null;
+    const emptySlot = entries.find((e) => !e.member);
+
+    if (emptySlot) {
+      emptySlot.member = item.member;
+      if (customRoles) {
+        emptySlot.preambleRoleLabel = customRoles.preambleRoleLabel;
+        emptySlot.signatureRoleTitle = customRoles.signatureRoleTitle;
+      }
+    } else {
+      extraIdx += 1;
+      const roles = customRoles || formatCustomSp392Roles(rawLabel || formatVsn012ExtraRoleTitle(item.member));
+      entries.push({
+        key: `extra-${extraIdx}`,
+        preambleRoleLabel: roles.preambleRoleLabel,
+        signatureRoleTitle: roles.signatureRoleTitle,
+        member: item.member,
+      });
+    }
+  }
+
+  return entries;
+}
+
 export function summarizeActQuantities(items: IncomingControlActItem[]): string {
   if (!items || items.length === 0) return '—';
   const totalsByUnit = new Map<string, number>();
@@ -492,6 +665,41 @@ export function formatItemIdentParts(item: IncomingControlActItem): string {
   if (batchLabel) parts.push(`партия/пакет ${batchLabel}`);
   if (item.heatNumber?.trim()) parts.push(`плавка ${item.heatNumber.trim()}`);
   return parts.join('; ');
+}
+
+/**
+ * Форматирует позиции для п. 1 («наименование, заводской номер»), группируя
+ * одинаковые наименования так, чтобы наименование выводилось только один раз в начале группы.
+ */
+export function formatForm21ItemsWithSerials(items: IncomingControlActItem[] = []): string {
+  const groups = new Map<string, { displayName: string; idents: string[] }>();
+
+  for (const item of items) {
+    const name = cleanPunctuationEdges(item.productName);
+    const ident = formatItemIdentParts(item);
+    if (!name && !ident) continue;
+
+    const groupKey = name.toLowerCase();
+    const existing = groups.get(groupKey);
+    if (existing) {
+      if (ident) existing.idents.push(ident);
+    } else {
+      groups.set(groupKey, {
+        displayName: name,
+        idents: ident ? [ident] : [],
+      });
+    }
+  }
+
+  return Array.from(groups.values())
+    .map(({ displayName, idents }) => {
+      if (displayName && idents.length > 0) {
+        return `${displayName}, ${idents.join('; ')}`;
+      }
+      return displayName || idents.join('; ');
+    })
+    .filter(Boolean)
+    .join('; ');
 }
 
 export interface Vsn012CommissionMapping {
@@ -683,12 +891,14 @@ export function formatRdCodeWithSvokRevision(
     .join(', ');
 }
 
+const ATTACHED_SCAN_FILENAME_RE = /\.(pdf|jpe?g|png|tiff?|bmp|webp|docx?|xlsx?)$/iu;
+
 export function collectForm21Block2Documents(
   act: Pick<
     import('../../../types/incomingControl').IncomingControlAct,
     'items' | 'supportingDocs' | 'documents'
   >,
-  docTypeLabels: Record<string, string>
+  _docTypeLabels?: Record<string, string>
 ): string[] {
   const result: string[] = [];
   const seen = new Set<string>();
@@ -698,6 +908,8 @@ export function collectForm21Block2Documents(
     const cleanNum = String(rawNumber || '').trim().replace(/^№[ \t\u00A0]*/u, '');
     const cleanDate = String(rawDate || '').trim();
     if (!cleanTitle && !cleanNum && !cleanDate) return;
+    // Исключаем имена загруженных файлов-сканов (.pdf, .jpg и т.п.)
+    if (ATTACHED_SCAN_FILENAME_RE.test(cleanTitle)) return;
 
     const dedupKey = `${cleanTitle.toLowerCase()}::${cleanNum.toLowerCase()}::${cleanDate}`;
     if (seen.has(dedupKey)) return;
@@ -730,15 +942,6 @@ export function collectForm21Block2Documents(
       sd.title?.trim() || 'Сопроводительный документ',
       sd.number,
       sd.date
-    );
-  }
-
-  for (const doc of act.documents || []) {
-    const fallbackType = docTypeLabels[doc.docType] || doc.docType || 'Прилагаемый документ';
-    pushUnique(
-      doc.title?.trim() || fallbackType,
-      doc.docNumber,
-      doc.docDate
     );
   }
 

@@ -14,6 +14,7 @@ import { normalizeInspectionMode } from '../incomingControlHelpers';
 import {
   buildActExportBaseName,
   cleanCommaFragments,
+  cleanPunctuationEdges,
   collectUniqueNtdList,
   formatDateLongRu,
   formatDateShortRu,
@@ -26,6 +27,7 @@ import {
   normalizeNoSignSpaces,
   normalizeRdCodeForPrint,
   resolveSvokRdTitleForAct,
+  splitTextToRuledLines,
   summarizeActQuantities,
 } from './printFormatters';
 
@@ -142,8 +144,10 @@ function estimateRowHeight(
 export function buildForm33XlsxBinary(
   act: IncomingControlAct,
   facilities: FacilityObject[] = [],
-  svokEntries?: SvokRdEntry[]
+  svokEntries?: SvokRdEntry[],
+  options?: { fitToOnePage?: boolean }
 ): Uint8Array {
+  const fitToOnePage = options?.fitToOnePage ?? true;
   const firstItem = act.items[0];
   const rdCode = normalizeRdCodeForPrint(act.rdCode || firstItem?.rdCode || '');
   const rdCodeWithRevision = formatRdCodeWithSvokRevision(
@@ -273,7 +277,7 @@ export function buildForm33XlsxBinary(
       { colStart: 0, colEnd: 2, text: 'СМУ, СУ, ПМК, КТП', style: 0 },
       { colStart: 3, colEnd: 4, text: (act.orgSmu || '').trim(), style: 3 },
       { colStart: 5, colEnd: 6, text: 'Строительство:', style: 0 },
-      { colStart: 7, colEnd: 11, text: (act.constructionProject || '').trim(), style: 3 },
+      { colStart: 7, colEnd: 11, text: cleanPunctuationEdges(act.constructionProject), style: 3 },
     ],
   });
   rows.push({
@@ -380,9 +384,21 @@ export function buildForm33XlsxBinary(
     });
   };
 
+  const STANDARD_PRESET_LABELS = new Set([
+    'представитель субподрядчика',
+    'ск подрядчика',
+    'ск застройщика / тех. заказчика',
+    'застройщик / тех. заказчик',
+  ]);
+  const resolvePreambleRole = (defaultRole: string, rawRoleLabel?: string | null) => {
+    const custom = (rawRoleLabel || '').trim();
+    if (custom && !STANDARD_PRESET_LABELS.has(custom.toLowerCase())) return custom;
+    return defaultRole;
+  };
+
   for (const slot of vsnSlots) {
     pushRepresentativeRows(
-      slot.roleTitleInline,
+      resolvePreambleRole(slot.roleTitleInline, slot.member?.roleLabel),
       slot.member?.position,
       slot.member?.organization,
       slot.member?.fullName
@@ -390,7 +406,10 @@ export function buildForm33XlsxBinary(
   }
   for (const extra of extraMembers) {
     pushRepresentativeRows(
-      formatVsn012ExtraRoleTitle(extra, { inlineCase: true }),
+      resolvePreambleRole(
+        formatVsn012ExtraRoleTitle(extra, { inlineCase: true }),
+        extra.roleLabel
+      ),
       extra.position,
       extra.organization,
       extra.fullName
@@ -460,22 +479,48 @@ export function buildForm33XlsxBinary(
     height: 11,
     cells: [{ colStart: 0, colEnd: 11, text: '(труб, деталей, силовых поясов и т.д.)', style: 5 }],
   });
-  rows.push({
-    height: estimateRowHeight(allDocsText, 6, 16),
-    cells: [
-      {
-        colStart: 0,
-        colEnd: 5,
-        text: 'совместно с проектом и сопроводительной документацией',
-        style: 0,
-      },
-      { colStart: 6, colEnd: 11, text: allDocsText, style: 3 },
-    ],
-  });
-  rows.push({
-    height: 11,
-    cells: [{ colStart: 2, colEnd: 5, text: '(сертификатами, паспортами)', style: 5 }],
-  });
+  const pushFlowDocsBlock = (
+    label: string,
+    labelCols: number,
+    text: string,
+    caption: string
+  ) => {
+    const firstCols = Math.max(3, 12 - labelCols);
+    const lines = splitTextToRuledLines(text, Math.round(firstCols * 8.2), 92);
+    rows.push({
+      height: 16,
+      cells: [
+        { colStart: 0, colEnd: labelCols - 1, text: label, style: 0 },
+        { colStart: labelCols, colEnd: 11, text: lines[0] || '', style: 3 },
+      ],
+    });
+    if (lines.length === 1) {
+      rows.push({
+        height: 11,
+        cells: [{ colStart: labelCols, colEnd: 11, text: caption, style: 5 }],
+      });
+      return;
+    }
+    for (let i = 1; i < lines.length; i++) {
+      rows.push({
+        height: 16,
+        cells: [{ colStart: 0, colEnd: 11, text: lines[i] || '', style: 3 }],
+      });
+      if (i === lines.length - 1) {
+        rows.push({
+          height: 11,
+          cells: [{ colStart: 0, colEnd: 11, text: caption, style: 5 }],
+        });
+      }
+    }
+  };
+
+  pushFlowDocsBlock(
+    'совместно с проектом и сопроводительной документацией',
+    6,
+    allDocsText,
+    '(сертификатами, паспортами)'
+  );
   rows.push({
     height: estimateRowHeight(productName, 8, 16),
     cells: [
@@ -506,7 +551,7 @@ export function buildForm33XlsxBinary(
     ],
   });
   rows.push({
-    height: Math.max(16, estimateRowHeight(`проекту, рабочим чертежам №\u00A0${rdCode || '—'}`, 4, 16)),
+    height: 16,
     cells: [
       {
         colStart: 0,
@@ -516,21 +561,25 @@ export function buildForm33XlsxBinary(
       },
       {
         colStart: 6,
-        colEnd: 7,
+        colEnd: 8,
         text: hasRejected ? 'не соответствует' : 'соответствует',
         style: 4,
       },
       {
-        colStart: 8,
+        colStart: 9,
         colEnd: 11,
-        text: `проекту, рабочим чертежам №\u00A0${rdCode || '—'}`,
+        text: 'проекту, рабочим чертежам №',
         style: 0,
       },
     ],
   });
   rows.push({
     height: 11,
-    cells: [{ colStart: 6, colEnd: 7, text: '(соответствует, не соответствует)', style: 5 }],
+    cells: [{ colStart: 6, colEnd: 8, text: '(соответствует, не соответствует)', style: 5 }],
+  });
+  rows.push({
+    height: estimateRowHeight(rdCodeWithRevision, 12, 16),
+    cells: [{ colStart: 0, colEnd: 11, text: rdCodeWithRevision || '—', style: 3 }],
   });
   rows.push({
     height: estimateRowHeight(ntdSummary, 8, 16),
@@ -541,24 +590,12 @@ export function buildForm33XlsxBinary(
   });
 
   // Пункт 2
-  rows.push({
-    height: estimateRowHeight(allDocsText, 8, 16),
-    cells: [
-      { colStart: 0, colEnd: 3, text: '2. Сопроводительная документация', style: 0 },
-      { colStart: 4, colEnd: 11, text: allDocsText, style: 3 },
-    ],
-  });
-  rows.push({
-    height: 11,
-    cells: [
-      {
-        colStart: 4,
-        colEnd: 11,
-        text: '(перечислить паспорта, сертификаты, накладные и др.)',
-        style: 5,
-      },
-    ],
-  });
+  pushFlowDocsBlock(
+    '2. Сопроводительная документация',
+    4,
+    allDocsText,
+    '(перечислить паспорта, сертификаты, накладные и др.)'
+  );
   rows.push({
     height: 14,
     cells: [
@@ -580,7 +617,7 @@ export function buildForm33XlsxBinary(
         colStart: 5,
         colEnd: 11,
         text: 'по данным сопроводительной документации',
-        style: 4,
+        style: 3,
       },
     ],
   });
@@ -596,16 +633,10 @@ export function buildForm33XlsxBinary(
     ],
   });
   rows.push({
-    height: 15,
+    height: estimateRowHeight(rdCodeWithRevision, 7, 16),
     cells: [
-      {
-        colStart: 0,
-        colEnd: 11,
-        text: rdCode
-          ? `соответствуют требованиям проекта ${rdCode}`
-          : 'соответствуют требованиям проекта',
-        style: 0,
-      },
+      { colStart: 0, colEnd: 4, text: 'соответствуют требованиям проекта', style: 0 },
+      { colStart: 5, colEnd: 11, text: rdCodeWithRevision, style: 3 },
     ],
   });
   rows.push({
@@ -723,7 +754,7 @@ export function buildForm33XlsxBinary(
   <sheetData>${rowXmlParts.join('')}</sheetData>
   ${mergeCellsXml}
   <pageMargins left="0.55" right="0.4" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
-  <pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/>
+  <pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="${fitToOnePage ? '1' : '0'}"/>
 </worksheet>`;
 
   const sheetTitle = `Акт ${actNoClean || 'ВК'}`
@@ -772,9 +803,10 @@ export function buildForm33XlsxBinary(
 export function exportForm33ToXlsx(
   act: IncomingControlAct,
   facilities: FacilityObject[] = [],
-  svokEntries?: SvokRdEntry[]
+  svokEntries?: SvokRdEntry[],
+  options?: { fitToOnePage?: boolean }
 ): void {
-  const bytes = buildForm33XlsxBinary(act, facilities, svokEntries);
+  const bytes = buildForm33XlsxBinary(act, facilities, svokEntries, options);
   const blob = new Blob([bytes.slice()], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });

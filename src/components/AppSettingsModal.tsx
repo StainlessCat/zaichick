@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Check, LayoutGrid, Moon, Palette, RotateCcw, Settings, Sun, Type, X } from 'lucide-react';
+import { Check, LayoutGrid, Palette, RotateCcw, Settings, Type, X } from 'lucide-react';
 import { useModalDismiss } from '../hooks/useModalDismiss';
 import {
   applyUiPreferences,
-  COLOR_MODE_OPTIONS,
   DEFAULT_UI_PREFERENCES,
   FONT_FAMILY_OPTIONS,
   FONT_SCALE_OPTIONS,
@@ -57,7 +56,6 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
     prefs.fontScale === DEFAULT_UI_PREFERENCES.fontScale &&
     prefs.themePreset === DEFAULT_UI_PREFERENCES.themePreset &&
     prefs.surfaceTone === DEFAULT_UI_PREFERENCES.surfaceTone &&
-    prefs.colorMode === DEFAULT_UI_PREFERENCES.colorMode &&
     prefs.tableDensity === DEFAULT_UI_PREFERENCES.tableDensity &&
     prefs.showKpiCards === DEFAULT_UI_PREFERENCES.showKpiCards;
 
@@ -295,44 +293,6 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-slate-700">Режим освещения</div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {COLOR_MODE_OPTIONS.map((opt) => {
-                  const selected = prefs.colorMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => updatePref('colorMode', opt.id)}
-                      className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer flex items-start justify-between gap-2 ${
-                        selected
-                          ? 'border-[var(--brand-navy,#1e3799)] bg-slate-50'
-                          : 'border-slate-200 hover:border-slate-300 bg-white'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0">
-                        {opt.id === 'dark' ? (
-                          <Moon className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
-                        ) : (
-                          <Sun className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                        )}
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="text-xs font-semibold text-slate-900">{opt.label}</div>
-                          <div className="text-[11px] text-slate-500 leading-snug">
-                            {opt.description}
-                          </div>
-                        </div>
-                      </div>
-                      {selected && (
-                        <Check className="w-4 h-4 text-[var(--brand-navy,#1e3799)] shrink-0 mt-0.5" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-2">
               <div className="text-xs font-semibold text-slate-700">
                 Акцентный цвет шапки и таблиц
               </div>
@@ -376,7 +336,7 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
 
             <div className="space-y-2">
               <div className="text-xs font-semibold text-slate-700">Оттенок рабочего фона</div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {SURFACE_TONE_OPTIONS.map((opt) => {
                   const selected = prefs.surfaceTone === opt.id;
                   return (
@@ -384,23 +344,28 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({ isOpen, onCl
                       key={opt.id}
                       type="button"
                       onClick={() => updatePref('surfaceTone', opt.id)}
-                      className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                      className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer flex items-start justify-between gap-2 ${
                         selected
                           ? 'border-[var(--brand-navy,#1e3799)] bg-slate-50'
                           : 'border-slate-200 hover:border-slate-300 bg-white'
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-start gap-2.5 min-w-0">
                         <span
-                          className="w-5 h-5 rounded border border-slate-300 shrink-0"
+                          className="w-5 h-5 rounded border border-slate-300 shrink-0 mt-0.5"
                           style={{ backgroundColor: opt.bgColor }}
                         />
-                        <span className="text-xs font-semibold text-slate-900 truncate">
-                          {opt.label}
-                        </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="text-xs font-semibold text-slate-900 truncate">
+                            {opt.label}
+                          </div>
+                          <div className="text-[11px] text-slate-500 leading-snug">
+                            {opt.description}
+                          </div>
+                        </div>
                       </div>
                       {selected && (
-                        <Check className="w-4 h-4 text-[var(--brand-navy,#1e3799)] shrink-0" />
+                        <Check className="w-4 h-4 text-[var(--brand-navy,#1e3799)] shrink-0 mt-0.5" />
                       )}
                     </button>
                   );

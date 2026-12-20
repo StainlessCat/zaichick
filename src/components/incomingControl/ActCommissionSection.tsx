@@ -13,12 +13,15 @@ const LABEL_TEXT_CLS = 'text-xs font-semibold text-slate-700 truncate select-non
 const INPUT_CLS =
   'w-full h-9 px-3 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#1e3799] focus:ring-2 focus:ring-[#1e3799]/20 focus:outline-none';
 
-const SP_392_ROLE_OPTIONS = [
-  { value: '', label: 'Автоопределение роли' },
-  { value: 'Представитель субподрядчика', label: 'Представитель субподрядчика' },
-  { value: 'СК подрядчика', label: 'СК подрядчика' },
-  { value: 'СК застройщика / тех. заказчика', label: 'СК застройщика / тех. заказчика' },
-  { value: 'Застройщик / тех. заказчик', label: 'Застройщик / тех. заказчик' },
+const COMMISSION_ROLE_PRESETS = [
+  'Представитель субподрядчика',
+  'СК подрядчика',
+  'СК застройщика / тех. заказчика',
+  'Застройщик / тех. заказчик',
+  'строительной организации',
+  'службы контроля качества',
+  'заказчика',
+  'технического заказчика',
 ] as const;
 
 interface ActCommissionSectionProps {
@@ -136,23 +139,25 @@ export const ActCommissionSection: React.FC<ActCommissionSectionProps> = ({
             <div className="md:col-span-2">ФИО</div>
             <div className="md:col-span-1" />
           </div>
+          <datalist id="ic-commission-role-presets">
+            {COMMISSION_ROLE_PRESETS.map((preset) => (
+              <option key={preset} value={preset} />
+            ))}
+          </datalist>
           {commissionMembers.map((member, idx) => (
             <div
               key={idx}
               className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center rounded-lg border border-slate-200 bg-slate-50/70 p-2.5"
             >
-              <select
+              <input
+                type="text"
+                list="ic-commission-role-presets"
                 value={member.roleLabel || ''}
                 onChange={(e) => handleUpdateMember(idx, { roleLabel: e.target.value })}
+                placeholder="Авто или своя роль в бланке"
                 aria-label={`Роль участника ${idx + 1}`}
-                className={`md:col-span-3 ${INPUT_CLS} px-2 cursor-pointer`}
-              >
-                {SP_392_ROLE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                className={`md:col-span-3 ${INPUT_CLS} px-2.5`}
+              />
               <ResponsibleAutocompleteInput
                 field="organization"
                 value={member.organization}

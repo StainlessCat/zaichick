@@ -8,6 +8,7 @@ import type { SvokRdEntry } from '../../../utils/svokValidation';
 import { normalizeInspectionMode } from '../incomingControlHelpers';
 import {
   cleanCommaFragments,
+  cleanPunctuationEdges,
   collectUniqueNtdList,
   formatDateLongRu,
   formatDateShortRu,
@@ -82,7 +83,9 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
   const trustText = preventSingleWordAfterSentence(act.orgTrust?.trim() || '');
   const smuText = preventSingleWordAfterSentence(act.orgSmu?.trim() || '');
   const siteText = preventSingleWordAfterSentence(act.orgSite?.trim() || '');
-  const projectText = preventSingleWordAfterSentence(act.constructionProject?.trim() || '');
+  const projectText = preventSingleWordAfterSentence(
+    cleanPunctuationEdges(act.constructionProject)
+  );
   const objectText = preventSingleWordAfterSentence(constructionObjectText);
 
   const baseProductTitle = productName;
@@ -153,6 +156,21 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
     act.conclusionText.trim() !== DEFAULT_CONCLUSION_TEXT
       ? act.conclusionText.trim()
       : '';
+
+  const STANDARD_PRESET_LABELS = new Set([
+    'представитель субподрядчика',
+    'ск подрядчика',
+    'ск застройщика / тех. заказчика',
+    'застройщик / тех. заказчик',
+  ]);
+
+  const resolvePreambleRole = (defaultRole: string, rawRoleLabel?: string | null) => {
+    const custom = (rawRoleLabel || '').trim();
+    if (custom && !STANDARD_PRESET_LABELS.has(custom.toLowerCase())) {
+      return custom;
+    }
+    return defaultRole;
+  };
 
   const { slots: vsnSlots, extraMembers } = mapCommissionToVsn012Slots(
     act.commissionMembers || []
@@ -359,7 +377,7 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
         {vsnSlots.map((slot) =>
           renderRepresentativeRow(
             slot.roleKey,
-            slot.roleTitleInline,
+            resolvePreambleRole(slot.roleTitleInline, slot.member?.roleLabel),
             slot.member?.position,
             slot.member?.organization,
             slot.member?.fullName
@@ -368,7 +386,10 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
         {extraMembers.map((m, idx) =>
           renderRepresentativeRow(
             `extra-top-${idx}`,
-            formatVsn012ExtraRoleTitle(m, { inlineCase: true }),
+            resolvePreambleRole(
+              formatVsn012ExtraRoleTitle(m, { inlineCase: true }),
+              m.roleLabel
+            ),
             m.position,
             m.organization,
             m.fullName
@@ -444,17 +465,18 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
           </div>
         </div>
 
-        <div className="flex items-start gap-1.5">
-          <span className="shrink-0 leading-[13pt]">совместно с проектом и</span>
-          <span className="inline-flex flex-col shrink-0 align-baseline">
-            <span className="leading-[13pt]">сопроводительной документацией</span>
-            <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
-              (сертификатами, паспортами)
+        <div>
+          <div className="ntd-ruled-lines min-h-[13pt]">
+            <span className="ntd-ruled-label pb-[1px]">
+              совместно с проектом и сопроводительной документацией
             </span>
-          </span>
-          <span className="flex-1 min-w-[42mm] ntd-ruled-lines px-1.5 min-h-[13pt] italic">
-            {allDocsText ? renderTextWithBoundNo(allDocsText) : '\u00A0'}
-          </span>
+            <span className="italic">
+              {allDocsText ? renderTextWithBoundNo(allDocsText) : '\u00A0'}
+            </span>
+          </div>
+          <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
+            (сертификатами, паспортами)
+          </div>
         </div>
 
         <div>
@@ -494,10 +516,9 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
             </span>
             <span>
               {' '}
-              проекту,{' '}
-              <span className="whitespace-nowrap">
-                рабочим чертежам №{'\u00A0'}
-                <span className="italic">{rdCode || '—'}</span>
+              проекту, рабочим чертежам №{'\u00A0'}
+              <span className="border-b border-black px-1.5 pb-[0.5px] italic">
+                {rdCodeWithRevision ? renderTextWithBoundNo(rdCodeWithRevision) : '—'}
               </span>
             </span>
           </div>
@@ -511,16 +532,18 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
 
         {/* Пункт 2 */}
         <div className="pt-[1pt]">
-          <div className="flex items-start gap-2">
-            <span className="shrink-0 leading-[13pt]">2. Сопроводительная документация</span>
-            <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
-              <span className="ntd-ruled-lines w-full px-1.5 min-h-[13pt] italic">
+          <div>
+            <div className="ntd-ruled-lines min-h-[13pt]">
+              <span className="ntd-ruled-label pb-[1px]">
+                2. Сопроводительная документация
+              </span>
+              <span className="italic">
                 {allDocsText ? renderTextWithBoundNo(allDocsText) : '\u00A0'}
               </span>
-              <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
-                (перечислить паспорта, сертификаты, накладные и др.)
-              </span>
-            </span>
+            </div>
+            <div className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
+              (перечислить паспорта, сертификаты, накладные и др.)
+            </div>
           </div>
           <div className="leading-[1.15] pt-[0.5pt]">
             {hasRejected ? 'имеется с замечаниями.' : 'имеется в полном комплекте.'}
@@ -534,7 +557,7 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
               3. Характеристики механических свойств
             </span>
             <span className="inline-flex flex-col flex-1 min-w-[55mm] align-baseline">
-              <span className="border-b border-black w-full px-1.5 min-h-[13pt] leading-[13pt] text-center italic">
+              <span className="border-b border-black w-full px-1.5 min-h-[13pt] leading-[13pt] text-left italic">
                 по данным сопроводительной документации
               </span>
               <span className="text-center text-[7pt] leading-[1.05] pt-[0.5pt]">
@@ -544,11 +567,11 @@ export const Form33Vsn012Sheet: React.FC<Form33Vsn012SheetProps> = ({
           </div>
 
           <div className="mt-[1.5pt] space-y-[1pt]">
-            <div className="leading-[13pt]">
-              <span>соответствуют требованиям проекта</span>
-              {rdCode ? (
-                <span className="italic ml-2.5">{renderTextWithBoundNo(rdCode)}</span>
-              ) : null}
+            <div className="flex items-start gap-2">
+              <span className="shrink-0 leading-[13pt]">соответствуют требованиям проекта</span>
+              <span className="flex-1 min-w-0 ntd-ruled-lines px-1.5 min-h-[13pt] italic">
+                {rdCodeWithRevision ? renderTextWithBoundNo(rdCodeWithRevision) : '\u00A0'}
+              </span>
             </div>
             <div className="flex items-start gap-2">
               <span className="shrink-0 leading-[13pt]">и технических условий</span>

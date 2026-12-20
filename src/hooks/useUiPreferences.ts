@@ -29,14 +29,6 @@ export function useUiPreferences() {
     []
   );
 
-  const toggleColorMode = useCallback(() => {
-    const current = loadUiPreferences();
-    const next = patchUiPreferences({
-      colorMode: current.colorMode === 'dark' ? 'light' : 'dark',
-    });
-    setPrefs(next);
-  }, []);
-
   const toggleTableDensity = useCallback(() => {
     const current = loadUiPreferences();
     const next = patchUiPreferences({
@@ -48,7 +40,6 @@ export function useUiPreferences() {
   return {
     prefs,
     updatePref,
-    toggleColorMode,
     toggleTableDensity,
   };
 }

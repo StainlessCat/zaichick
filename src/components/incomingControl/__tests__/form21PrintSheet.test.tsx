@@ -205,6 +205,166 @@ describe('Form21Sp392Sheet (СП 392.1325800.2018)', () => {
     expect(decoded).toContain('Реестр № 1024-А');
     expect(decoded).toContain('ООО «СМУ-4»\nПетров\u00A0П.П.');
     expect(decoded).toContain('5 Дополнительно отмечено следующее');
-    expect(decoded).toContain('differentFirst="1"');
+    expect(decoded).not.toContain('differentFirst="1"');
+  });
+
+  it('deduplicates object/project, excludes .pdf scans, adds SVOK revision, groups repeated product names, defaults Point 5 to н/п, collapses empty position, and supports custom/extra roles', () => {
+    const act = makeForm21Act({
+      constructionProject: 'Магистральный Газопровод "Сахалин-Хабаровск-Владивосток"',
+      constructionObject:
+        'Магистральный Газопровод "Сахалин-Хабаровск-Владивосток", Этап 12.1. КС-9',
+      rdCode: '0471.042.Р.12/1.0003.КС.009.31617.000-ТХ',
+      conclusionText:
+        'Предъявленные материалы и изделия соответствуют требованиям проектной и нормативной документации, допускаются в монтаж.',
+      notes: '',
+      items: [
+        {
+          id: 'i-1',
+          lrvCode: 'Т-1',
+          rdCode: '0471.042.Р.12/1.0003.КС.009.31617.000-ТХ',
+          productName: 'Труба',
+          geometry: 'Ø1420×32',
+          quantity: 1,
+          unit: 'шт',
+          certificateTitle: 'Паспорт',
+          certificateNumber: '20-216-10722-25',
+          certificateDate: '2025-11-01',
+          manufacturingNtd: 'ТУ 1381-012-05757848-2015',
+          serialNumbers: ['235412'],
+          batchNumber: '26081',
+          heatNumber: '2554457',
+          verdict: 'accepted',
+          sortOrder: 0,
+        },
+        {
+          id: 'i-2',
+          lrvCode: 'Т-2',
+          rdCode: '0471.042.Р.12/1.0003.КС.009.31617.000-ТХ',
+          productName: 'Труба',
+          geometry: 'Ø1420×32',
+          quantity: 2,
+          unit: 'шт',
+          certificateTitle: 'Паспорт качества',
+          certificateNumber: '65656565',
+          certificateDate: '2021-08-09',
+          manufacturingNtd: 'ТУ 1381-012-05757848-2015',
+          serialNumbers: ['154', '155'],
+          verdict: 'accepted',
+          sortOrder: 1,
+        },
+      ],
+      documents: [
+        {
+          id: 'doc-1',
+          facilityId: 'fac-1',
+          scope: 'ACT_LOCAL',
+          docType: 'SIGNED_ACT',
+          title: 'АВК № 20-ТХ от 30.07.2026.pdf',
+          originalFilename: 'АВК № 20-ТХ от 30.07.2026.pdf',
+          mimeType: 'application/pdf',
+          fileSizeBytes: 1024,
+          sha256Hash: 'abc',
+          linkedActsCount: 1,
+        },
+        {
+          id: 'doc-2',
+          facilityId: 'fac-1',
+          scope: 'LIBRARY',
+          docType: 'FACTORY_CERT',
+          title: 'сертификат.pdf',
+          originalFilename: 'сертификат.pdf',
+          mimeType: 'application/pdf',
+          fileSizeBytes: 2048,
+          sha256Hash: 'def',
+          linkedActsCount: 1,
+        },
+      ],
+      commissionMembers: [
+        {
+          roleLabel: 'Представитель субподрядчика',
+          organization: 'АО "Ленгазспецстрой"',
+          position: 'Инженер ГСК',
+          fullName: 'Данилов И.С.',
+        },
+        {
+          roleLabel: 'СК подрядчика',
+          organization: 'АО "Газстройпром" филиал "Томск"',
+          position: '',
+          fullName: 'Татуйко К.С.',
+        },
+        {
+          roleLabel: 'СК застройщика / тех. заказчика',
+          organization: 'ООО "Газпром трансгаз Томск"',
+          position: '',
+          fullName: 'Романов К.М.',
+        },
+        {
+          roleLabel: 'Застройщик / тех. заказчик',
+          organization: 'ООО "Газпром инвест" филиал "Томск"',
+          position: '',
+          fullName: 'Кокорин П.Н.',
+        },
+        {
+          roleLabel: 'Представитель авторского надзора',
+          organization: 'АО "Гипрогазцентр"',
+          position: 'ГИП',
+          fullName: 'Смирнов А.В.',
+        },
+      ],
+    });
+
+    const svokEntries = [
+      {
+        code: '0471.042.Р.12/1.0003.КС.009.31617.000-ТХ',
+        title: 'Внутриплощадочные сети технологического газа',
+        actualRevision: '2',
+        objectName: 'КС-9',
+        subObjectName: 'Этап 12.1',
+        contours: [],
+      },
+    ];
+
+    const html = renderToStaticMarkup(
+      <Form21Sp392Sheet act={act} svokEntries={svokEntries} />
+    );
+
+    // 1. Project name NOT duplicated
+    const projectMatches = html.split('Сахалин-Хабаровск-Владивосток').length - 1;
+    expect(projectMatches).toBe(1);
+
+    // 2. Uploaded .pdf scans excluded from Point 1 / Point 2 docs
+    expect(html).not.toContain('АВК № 20-ТХ от 30.07.2026.pdf');
+    expect(html).not.toContain('сертификат.pdf');
+    expect(html).toContain('Паспорт №\u00A020-216-10722-25');
+
+    // 3. SVOK revision izм. 2 added
+    expect(html).toContain('0471.042.Р.12/1.0003.КС.009.31617.000-ТХ, изм.\u00A02');
+
+    // 4. Product name in Point 1 not repeated for same product
+    expect(html).not.toContain('Труба, Зав.\u00A0№\u00A0154');
+    expect(html).toContain('Зав.\u00A0№\u00A0154, 155');
+
+    // 5. Point 5 defaults to "н/п" when legacy conclusion is filtered out and notes empty
+    expect(html).not.toContain('допускаются в\u00A0монтаж');
+    expect(html).toContain('>н/п<');
+
+    // 6. Custom 5th role rendered in both preamble and signature table
+    expect(html).toContain('авторского надзора');
+    expect(html).toContain('Представитель авторского надзора');
+    expect(html).toContain('Смирнов\u00A0А.В.');
+
+    // 7. No repeating-linear-gradient ruled-block class used
+    expect(html).not.toContain('sp392-ruled-block');
+
+    // 8. Excel export matches
+    const decoded = new TextDecoder().decode(
+      buildForm21XlsxBinary(act, [], svokEntries, { fitToOnePage: true })
+    );
+    expect(decoded.split('Сахалин-Хабаровск-Владивосток').length - 1).toBe(1);
+    expect(decoded).not.toContain('сертификат.pdf');
+    expect(decoded).toContain('изм.\u00A02');
+    expect(decoded).toContain('>н/п<');
+    expect(decoded).toContain('Представитель авторского надзора');
+    expect(decoded).toContain('fitToHeight="1"');
   });
 });

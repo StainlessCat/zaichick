@@ -278,7 +278,17 @@ describe('Form33Vsn012Sheet', () => {
 
     const htmlRev4 = renderToStaticMarkup(
       <Form33Vsn012Sheet
-        act={act}
+        act={{
+          ...act,
+          commissionMembers: [
+            {
+              roleLabel: 'технического заказчика',
+              organization: 'ООО «Газпром инвест»',
+              position: 'Начальник отдела',
+              fullName: 'Заярный А.В.',
+            },
+          ],
+        }}
         svokEntries={[
           {
             code: 'АГР221-Р-2233-ТХ',
@@ -291,7 +301,15 @@ describe('Form33Vsn012Sheet', () => {
         ]}
       />
     );
-    expect(htmlRev4).toContain('АГР221-Р-2233-ТХ, изм.\u00A04');
+    // Revision appears in preamble, Point 1, and Point 3 (3 occurrences)
+    const revMatches = htmlRev4.match(/АГР221-Р-2233-ТХ, изм\.\u00A04/g) || [];
+    expect(revMatches).toHaveLength(3);
+    // Custom manually entered role is preserved in preamble
+    expect(htmlRev4).toContain('технического заказчика');
+    // Subcaption (сертификатами, паспортами) is centered under full-width ruled block
+    expect(htmlRev4).toContain(
+      '<span class="ntd-ruled-label pb-[1px]">совместно с проектом и сопроводительной документацией</span>'
+    );
     const siteStart = htmlRev4.indexOf('для строительства на участке трубопровода');
     const siteEnd = htmlRev4.indexOf('(привязка, км/ПК)');
     expect(htmlRev4.slice(siteStart, siteEnd)).toContain('Обвязка узла подключения КС');

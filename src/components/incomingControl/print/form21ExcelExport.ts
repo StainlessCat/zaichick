@@ -17,6 +17,8 @@ import {
 } from '../incomingControlHelpers';
 import {
   buildActExportBaseName,
+  buildDeduplicatedConstructionLine,
+  buildSp392CommissionEntries,
   cleanCommaFragments,
   cleanPunctuationEdges,
   collectForm21Block2Documents,
@@ -24,15 +26,13 @@ import {
   formatDatePartsSp392,
   formatDateShortRu,
   formatFioNonBreaking,
-  formatItemIdentParts,
+  formatForm21ItemsWithSerials,
+  formatRdCodeWithSvokRevision,
   formatSp392SignatureMember,
-  mapCommissionToSp392Slots,
+  isDefaultLegacyConclusion,
   resolveSvokRdTitleForAct,
   splitTextToRuledLines,
 } from './printFormatters';
-
-const DEFAULT_LEGACY_CONCLUSION =
-  'Предъявленные материально-технические ресурсы и оборудование соответствуют требованиям проектной и нормативной документации, допускаются к применению.';
 
 /**
  * Валидные OOXML-стили для Формы № 2.1 (СП 392.1325800.2018), Times New Roman, А4 портрет.
@@ -149,10 +149,18 @@ function estimateRowHeight(
 export function buildForm21XlsxBinary(
   act: IncomingControlAct,
   facilities: FacilityObject[] = [],
-  svokEntries?: SvokRdEntry[]
+  svokEntries?: SvokRdEntry[],
+  options?: { fitToOnePage?: boolean }
 ): Uint8Array {
+  const fitToOnePage = options?.fitToOnePage ?? false;
   const firstItem = act.items[0];
   const rdCodesJoined = parseActRdCodes(act.rdCode || firstItem?.rdCode || '').join(', ');
+  const rdCodesWithRevision = formatRdCodeWithSvokRevision(
+    rdCodesJoined,
+    act,
+    facilities,
+    svokEntries
+  );
   const svokRdTitle = resolveSvokRdTitleForAct(rdCodesJoined, act, facilities, svokEntries);
   const siteSectionText = cleanPunctuationEdges(svokRdTitle || act.pipelineBinding || '');
 
@@ -176,28 +184,18 @@ export function buildForm21XlsxBinary(
   const constructionObjectText = cleanPunctuationEdges(
     act.constructionObject || act.objectName || ''
   );
-  const constructionLine = cleanCommaFragments([act.constructionProject, constructionObjectText]);
+  const constructionLine = buildDeduplicatedConstructionLine(
+    act.constructionProject,
+    constructionObjectText
+  );
 
-  const rawSlots = mapCommissionToSp392Slots(act.commissionMembers || []);
-  const slotByKey = new Map(rawSlots.map((s) => [s.roleKey, s]));
-  const orderedSlots = [
-    slotByKey.get('subcontractor'),
-    slotByKey.get('contractor_sk'),
-    slotByKey.get('developer_sk'),
-    slotByKey.get('developer'),
-  ].filter((s): s is NonNullable<typeof s> => Boolean(s));
+  const commissionEntries = buildSp392CommissionEntries(act.commissionMembers || []);
 
   const actNoClean = (act.actNumber || '').trim().replace(/^№[ \t\u00A0]*/u, '');
   const dateParts = formatDatePartsSp392(act.actDate);
   const docsDisplay = collectForm21Block2Documents(act, IC_DOC_TYPE_LABELS).join(', ');
 
-  const itemsWithSerials = (act.items || [])
-    .map((item) => {
-      const ident = formatItemIdentParts(item);
-      return [cleanPunctuationEdges(item.productName), ident].filter(Boolean).join(', ');
-    })
-    .filter(Boolean)
-    .join('; ');
+  const itemsWithSerials = formatForm21ItemsWithSerials(act.items || []);
 
   const controlledParams = Array.from(
     new Set(
@@ -212,10 +210,10 @@ export function buildForm21XlsxBinary(
 
   const cleanedConclusion = cleanPunctuationEdges(act.conclusionText);
   const customConclusion =
-    cleanedConclusion && cleanedConclusion !== DEFAULT_LEGACY_CONCLUSION
+    cleanedConclusion && !isDefaultLegacyConclusion(cleanedConclusion)
       ? cleanedConclusion
       : '';
-  const extraNotesDisplay = cleanCommaFragments([customConclusion, act.notes]);
+  const extraNotesDisplay = cleanCommaFragments([customConclusion, act.notes]) || 'н/п';
 
   const rows: FormRowSpec[] = [];
 
@@ -315,10 +313,12 @@ export function buildForm21XlsxBinary(
       height: 15,
       cells: [{ colStart: 0, colEnd: 11, text: roleLabel, style: 0 }],
     });
-    rows.push({
-      height: Math.max(15, estimateRowHeight(position, 8, 15)),
-      cells: [{ colStart: 0, colEnd: 7, text: position, style: 9 }],
-    });
+    if (position) {
+      rows.push({
+        height: Math.max(15, estimateRowHeight(position, 8, 15)),
+        cells: [{ colStart: 0, colEnd: 7, text: position, style: 9 }],
+      });
+    }
     rows.push({
       height: 16,
       cells: [
@@ -385,28 +385,15 @@ export function buildForm21XlsxBinary(
     ],
   });
 
-  // 7. Преамбула (новый 3-шаговый алгоритм для 4 представителей)
+  // 7. Преамбула (регламентные + ручные/дополнительные роли)
   rows.push({
     height: 16,
     cells: [{ colStart: 0, colEnd: 11, text: 'Составлен представителями:', style: 0 }],
   });
 
-  pushPreambleRepresentative(
-    'субподрядной организации',
-    slotByKey.get('subcontractor')?.member ?? null
-  );
-  pushPreambleRepresentative(
-    'строительного контроля подрядчика',
-    slotByKey.get('contractor_sk')?.member ?? null
-  );
-  pushPreambleRepresentative(
-    'строительного контроля застройщика или технического заказчика',
-    slotByKey.get('developer_sk')?.member ?? null
-  );
-  pushPreambleRepresentative(
-    'застройщика или технического заказчика',
-    slotByKey.get('developer')?.member ?? null
-  );
+  for (const entry of commissionEntries) {
+    pushPreambleRepresentative(entry.preambleRoleLabel, entry.member);
+  }
 
   // в том, что произведен ___ осмотр МТР и оборудования ___
   rows.push({
@@ -426,11 +413,11 @@ export function buildForm21XlsxBinary(
     ],
   });
 
-  // предназначенных проектной документацией ___
+  // предназначенных проектной документацией ___ (с ревизией изм. из СВОК)
   pushLabeledField(
     'предназначенных проектной документацией',
     5,
-    rdCodesJoined,
+    rdCodesWithRevision,
     '(шифр проектной, рабочей документации)'
   );
 
@@ -538,20 +525,20 @@ export function buildForm21XlsxBinary(
   // Отбивка перед подписями
   rows.push({ height: 8, cells: [] });
 
-  // 9. Блок подписей (4 роли, принудительный перенос после организации + неразрывное ФИО)
-  for (const slot of orderedSlots) {
-    const m = slot.member;
+  // 9. Блок подписей (расширенная колонка организации cols 3..7, перенос после организации + неразрывное ФИО)
+  for (const entry of commissionEntries) {
+    const m = entry.member;
     const orgFioMultiline = formatSp392SignatureMember(m);
     const sigDate = m ? formatDateShortRu(act.actDate) : '';
     rows.push({
       height: Math.max(
         28,
-        estimateRowHeight(slot.roleTitle, 4, 28),
-        estimateRowHeight(orgFioMultiline, 4, 28)
+        estimateRowHeight(entry.signatureRoleTitle, 3, 28),
+        estimateRowHeight(orgFioMultiline, 5, 28)
       ),
       cells: [
-        { colStart: 0, colEnd: 3, text: slot.roleTitle, style: 0 },
-        { colStart: 4, colEnd: 7, text: orgFioMultiline, style: 3 },
+        { colStart: 0, colEnd: 2, text: entry.signatureRoleTitle, style: 0 },
+        { colStart: 3, colEnd: 7, text: orgFioMultiline, style: 3 },
         { colStart: 8, colEnd: 9, text: '', style: 4 },
         { colStart: 10, colEnd: 10, text: sigDate, style: 4 },
         { colStart: 11, colEnd: 11, text: 'М.П.', style: 8 },
@@ -560,7 +547,7 @@ export function buildForm21XlsxBinary(
     rows.push({
       height: 11,
       cells: [
-        { colStart: 4, colEnd: 7, text: '(организация, ФИО)', style: 5 },
+        { colStart: 3, colEnd: 7, text: '(организация, ФИО)', style: 5 },
         { colStart: 8, colEnd: 9, text: '(подпись)', style: 5 },
         { colStart: 10, colEnd: 10, text: '(дата)', style: 5 },
       ],
@@ -613,11 +600,7 @@ export function buildForm21XlsxBinary(
   <sheetData>${rowXmlParts.join('')}</sheetData>
   ${mergeCellsXml}
   <pageMargins left="0.78" right="0.39" top="0.51" bottom="0.47" header="0.25" footer="0.2"/>
-  <pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>
-  <headerFooter differentFirst="1">
-    <oddHeader>&amp;L&amp;&quot;Times New Roman,Regular&quot;&amp;9СП 392.1325800.2018</oddHeader>
-    <firstHeader/>
-  </headerFooter>
+  <pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="${fitToOnePage ? '1' : '0'}"/>
 </worksheet>`;
 
   const sheetTitle =
@@ -667,9 +650,10 @@ export function buildForm21XlsxBinary(
 export function exportForm21ToXlsx(
   act: IncomingControlAct,
   facilities: FacilityObject[] = [],
-  svokEntries?: SvokRdEntry[]
+  svokEntries?: SvokRdEntry[],
+  options?: { fitToOnePage?: boolean }
 ): void {
-  const bytes = buildForm21XlsxBinary(act, facilities, svokEntries);
+  const bytes = buildForm21XlsxBinary(act, facilities, svokEntries, options);
   const blob = new Blob([bytes.slice()], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });

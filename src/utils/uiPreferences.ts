@@ -2,8 +2,7 @@ export type UiFontFamily = 'inter' | 'system' | 'ibm-plex' | 'manrope';
 export type UiFontSmoothing = 'subpixel' | 'antialiased';
 export type UiFontScale = 'compact' | 'normal' | 'large';
 export type UiThemePreset = 'navy' | 'graphite' | 'petrol' | 'emerald';
-export type UiSurfaceTone = 'cool' | 'neutral' | 'warm';
-export type UiColorMode = 'light' | 'dark';
+export type UiSurfaceTone = 'cool' | 'neutral' | 'warm' | 'soft-gray';
 export type TableDensityMode = 'comfortable' | 'compact';
 
 export interface UiPreferences {
@@ -12,7 +11,6 @@ export interface UiPreferences {
   fontScale: UiFontScale;
   themePreset: UiThemePreset;
   surfaceTone: UiSurfaceTone;
-  colorMode: UiColorMode;
   tableDensity: TableDensityMode;
   showKpiCards: boolean;
 }
@@ -25,7 +23,6 @@ export const DEFAULT_UI_PREFERENCES: UiPreferences = {
   fontScale: 'normal',
   themePreset: 'navy',
   surfaceTone: 'cool',
-  colorMode: 'light',
   tableDensity: 'comfortable',
   showKpiCards: true,
 };
@@ -143,27 +140,32 @@ export const THEME_PRESET_OPTIONS: UiThemePresetOption[] = [
 export const SURFACE_TONE_OPTIONS: {
   id: UiSurfaceTone;
   label: string;
+  description: string;
   bgColor: string;
 }[] = [
-  { id: 'cool', label: 'Холодный светлый', bgColor: '#f4f7fb' },
-  { id: 'neutral', label: 'Нейтральный белый', bgColor: '#f8fafc' },
-  { id: 'warm', label: 'Тёплый спокойный', bgColor: '#f6f5f0' },
-];
-
-export const COLOR_MODE_OPTIONS: {
-  id: UiColorMode;
-  label: string;
-  description: string;
-}[] = [
   {
-    id: 'light',
-    label: 'Светлый',
-    description: 'Дневной режим для офиса и хорошо освещённых помещений',
+    id: 'cool',
+    label: 'Холодный светлый',
+    description: 'Стандартный дневной фон',
+    bgColor: '#f4f7fb',
   },
   {
-    id: 'dark',
-    label: 'Тёмный ЛНК',
-    description: 'Низкобликовый графитовый режим для лабораторий и ночных смен',
+    id: 'neutral',
+    label: 'Нейтральный белый',
+    description: 'Максимальная яркость для офиса',
+    bgColor: '#f8fafc',
+  },
+  {
+    id: 'warm',
+    label: 'Тёплый спокойный',
+    description: 'Мягкий оттенок для длительного чтения',
+    bgColor: '#f6f5f0',
+  },
+  {
+    id: 'soft-gray',
+    label: 'Приглушённый ЛНК',
+    description: 'Низкобликовый серый фон без яркого белого',
+    bgColor: '#e2e8f0',
   },
 ];
 
@@ -180,8 +182,7 @@ const VALID_FONTS = new Set<UiFontFamily>(['inter', 'system', 'ibm-plex', 'manro
 const VALID_SMOOTHING = new Set<UiFontSmoothing>(['subpixel', 'antialiased']);
 const VALID_SCALES = new Set<UiFontScale>(['compact', 'normal', 'large']);
 const VALID_THEMES = new Set<UiThemePreset>(['navy', 'graphite', 'petrol', 'emerald']);
-const VALID_SURFACES = new Set<UiSurfaceTone>(['cool', 'neutral', 'warm']);
-const VALID_COLOR_MODES = new Set<UiColorMode>(['light', 'dark']);
+const VALID_SURFACES = new Set<UiSurfaceTone>(['cool', 'neutral', 'warm', 'soft-gray']);
 const VALID_DENSITIES = new Set<TableDensityMode>(['comfortable', 'compact']);
 
 export function loadUiPreferences(): UiPreferences {
@@ -211,10 +212,6 @@ export function loadUiPreferences(): UiPreferences {
         parsed.surfaceTone && VALID_SURFACES.has(parsed.surfaceTone)
           ? parsed.surfaceTone
           : DEFAULT_UI_PREFERENCES.surfaceTone,
-      colorMode:
-        parsed.colorMode && VALID_COLOR_MODES.has(parsed.colorMode)
-          ? parsed.colorMode
-          : DEFAULT_UI_PREFERENCES.colorMode,
       tableDensity:
         parsed.tableDensity && VALID_DENSITIES.has(parsed.tableDensity)
           ? parsed.tableDensity
@@ -251,24 +248,25 @@ export function applyUiPreferences(prefs: UiPreferences): void {
   const surfaceOpt =
     SURFACE_TONE_OPTIONS.find((s) => s.id === prefs.surfaceTone) || SURFACE_TONE_OPTIONS[0];
 
-  const isDark = prefs.colorMode === 'dark';
   root.style.setProperty('--font-sans', fontOpt.cssValue);
   root.style.setProperty('--font-display', fontOpt.cssValue);
   root.style.setProperty('--font-feature-settings', fontOpt.featureSettings);
   root.style.setProperty('--brand-navy', themeOpt.primary);
   root.style.setProperty('--brand-navy-dark', themeOpt.primaryHover);
   root.style.setProperty('--brand-nav-bg', themeOpt.navBg);
-  root.style.setProperty('--brand-sky', isDark ? '#1e293b' : themeOpt.skyTint);
-  root.style.setProperty('--app-bg', isDark ? '#0f172a' : surfaceOpt.bgColor);
+  root.style.setProperty('--brand-sky', themeOpt.skyTint);
+  root.style.setProperty('--app-bg', surfaceOpt.bgColor);
   root.style.fontSize = scaleOpt.pxValue;
 
   root.dataset.fontSmoothing = prefs.fontSmoothing;
   root.dataset.themePreset = prefs.themePreset;
   root.dataset.fontFamily = prefs.fontFamily;
-  root.dataset.colorMode = prefs.colorMode;
+  root.dataset.surfaceTone = prefs.surfaceTone;
   root.dataset.tableDensity = prefs.tableDensity;
   root.dataset.showKpi = prefs.showKpiCards ? 'true' : 'false';
-  root.classList.toggle('dark', isDark);
+  // Гарантированная очистка устаревшего флага тёмной темы
+  root.classList.remove('dark');
+  delete root.dataset.colorMode;
 
   if (typeof window !== 'undefined') {
     try {

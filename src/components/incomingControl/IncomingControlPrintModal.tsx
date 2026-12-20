@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FileSpreadsheet, Printer, X } from 'lucide-react';
 import type { IncomingControlAct } from '../../types/incomingControl';
@@ -22,6 +22,8 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
   facilities = [],
   onClose,
 }) => {
+  const [fitToOnePage, setFitToOnePage] = useState(false);
+
   const restoreDefaultTitle = useCallback(() => {
     if (typeof document !== 'undefined') {
       document.title = DEFAULT_APP_PAGE_TITLE;
@@ -76,12 +78,21 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <label className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 cursor-pointer select-none hover:bg-slate-100">
+            <input
+              type="checkbox"
+              checked={fitToOnePage}
+              onChange={(e) => setFitToOnePage(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300 text-[#1e3799] focus:ring-[#1e3799] cursor-pointer"
+            />
+            <span>Уместить на 1 страницу</span>
+          </label>
           <button
             type="button"
             onClick={() =>
               isForm33
-                ? exportForm33ToXlsx(act, facilities)
-                : exportForm21ToXlsx(act, facilities)
+                ? exportForm33ToXlsx(act, facilities, undefined, { fitToOnePage })
+                : exportForm21ToXlsx(act, facilities, undefined, { fitToOnePage })
             }
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#1e3799] cursor-pointer"
           >
@@ -107,7 +118,7 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
         </div>
       </div>
 
-      <div className="ic-print-scroll min-h-0 flex-1 overflow-y-auto p-6">
+      <div className={`ic-print-scroll min-h-0 flex-1 overflow-y-auto p-6 ${fitToOnePage ? 'ic-fit-one-page' : ''}`}>
         {isForm33 ? (
           <Form33Vsn012Sheet act={act} facilities={facilities} />
         ) : (
@@ -134,14 +145,15 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
         }
         .ntd-ruled-lines {
           line-height: 13.5pt;
-          background-image: linear-gradient(
+          border-top: none !important;
+          background-color: transparent !important;
+          background-image: repeating-linear-gradient(
             to bottom,
+            transparent 0,
             transparent calc(13.5pt - 1px),
             #000000 calc(13.5pt - 1px),
             #000000 13.5pt
           );
-          background-size: 100% 13.5pt;
-          background-repeat: repeat-y;
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
@@ -242,24 +254,6 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             size: A4 portrait;
             margin: 0;
           }
-          @page sp392 {
-            size: A4 portrait;
-            margin: 13mm 10mm 12mm 20mm;
-            @top-left {
-              content: "СП 392.1325800.2018";
-              font-family: 'Times New Roman', 'Liberation Serif', Times, serif;
-              font-size: 9.5pt;
-              color: #000000;
-              vertical-align: bottom;
-              padding-bottom: 2mm;
-            }
-          }
-          @page sp392:first {
-            margin: 0;
-            @top-left {
-              content: none;
-            }
-          }
           html,
           body.ic-printing-act {
             margin: 0 !important;
@@ -304,10 +298,19 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             page-break-inside: avoid;
             break-inside: avoid;
           }
+          .ic-fit-one-page .ic-print-sheet {
+            padding: 7mm 9mm 6mm 18mm !important;
+            zoom: 0.91;
+          }
           .ic-print-sheet.ic-print-sheet-21 {
-            page: sp392;
             page-break-inside: auto !important;
             break-inside: auto !important;
+          }
+          .ic-fit-one-page .ic-print-sheet.ic-print-sheet-21 {
+            padding: 7mm 9mm 6mm 18mm !important;
+            zoom: 0.86;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
           }
           .ic-print-sheet.ic-print-sheet-33 {
             padding: 9mm 10mm 8mm 20mm !important;
