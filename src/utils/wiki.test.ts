@@ -13,6 +13,9 @@ describe('Wiki Knowledge Base & Articles Integrity', () => {
     'journals',
     'readiness',
     'lrv_catalog',
+    'incoming_control',
+    'executive_docs',
+    'svok',
     'audit_log',
     'user_guide',
   ];
@@ -21,7 +24,8 @@ describe('Wiki Knowledge Base & Articles Integrity', () => {
     const categoryIds = WIKI_CATEGORIES.map((c) => c.id);
     const uniqueIds = new Set(categoryIds);
     expect(uniqueIds.size).toBe(categoryIds.length);
-    expect(WIKI_CATEGORIES.length).toBeGreaterThanOrEqual(9);
+    expect(WIKI_CATEGORIES.length).toBe(7);
+    expect(WIKI_CATEGORIES[WIKI_CATEGORIES.length - 1].id).toBe('it_admin');
 
     WIKI_CATEGORIES.forEach((cat) => {
       expect(cat.title.trim().length).toBeGreaterThan(0);
@@ -76,6 +80,15 @@ describe('Wiki Knowledge Base & Articles Integrity', () => {
     const adminArticles = filterByRole('ADMIN');
     expect(adminArticles.length).toBeGreaterThan(0);
     expect(adminArticles.some((a) => a.id === 'deployment-and-admin')).toBe(true);
+
+    // Download archive button must appear ONLY in the IT & Admin article
+    const archiveArticles = WIKI_ARTICLES.filter((a) => a.showDownloadArchive);
+    expect(archiveArticles.map((a) => a.id)).toEqual(['deployment-and-admin']);
+
+    // VK role filter includes incoming control and SVOK
+    const vkArticles = filterByRole('VK');
+    expect(vkArticles.some((a) => a.id === 'incoming-control')).toBe(true);
+    expect(vkArticles.some((a) => a.id === 'svok-rd')).toBe(true);
   });
 
   it('search finds articles by normative doc and technical terms', () => {
@@ -87,7 +100,12 @@ describe('Wiki Knowledge Base & Articles Integrity', () => {
         const inTags = article.tags.some((t) => t.toLowerCase().includes(q));
         const inDocs = article.normativeDocs?.some((d) => d.toLowerCase().includes(q));
         const inSubsections = article.subsections.some(
-          (s) => s.title.toLowerCase().includes(q) || s.content.toLowerCase().includes(q)
+          (s) =>
+            s.title.toLowerCase().includes(q) ||
+            s.content.toLowerCase().includes(q) ||
+            s.callouts?.some(
+              (c) => c.title.toLowerCase().includes(q) || c.content.toLowerCase().includes(q)
+            )
         );
         return inTitle || inDesc || inTags || inDocs || inSubsections;
       });
@@ -101,5 +119,8 @@ describe('Wiki Knowledge Base & Articles Integrity', () => {
 
     const weatherSearch = searchArticles('метеостанц');
     expect(weatherSearch.length).toBeGreaterThan(0);
+
+    const icSearch = searchArticles('Форма № 2.1');
+    expect(icSearch.length).toBeGreaterThan(0);
   });
 });

@@ -3,15 +3,12 @@ import {
   BookOpen,
   Search,
   X,
-  Layers,
-  FileCheck2,
+  Compass,
+  BarChart3,
+  Wrench,
   Activity,
-  FolderGit2,
   FileSpreadsheet,
-  Package,
-  CloudSun,
-  ShieldAlert,
-  GraduationCap,
+  HelpCircle,
   Settings,
   ChevronRight,
 } from 'lucide-react';
@@ -29,24 +26,22 @@ interface WikiSidebarProps {
 }
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
-  quickstart: Layers,
-  linelist_joints: FileCheck2,
-  laboratory_ndt: Activity,
-  circuits_hydro: FolderGit2,
-  welding_journals: FileSpreadsheet,
-  lrv_materials: Package,
-  weather_thermal: CloudSun,
-  wps_naks: ShieldAlert,
-  qa_cheat_sheet: GraduationCap,
-  deployment_admin: Settings,
+  start: Compass,
+  analytics: BarChart3,
+  production: Wrench,
+  tech_control: Activity,
+  documentation: FileSpreadsheet,
+  faq_tips: HelpCircle,
+  it_admin: Settings,
 };
 
 const ROLE_OPTIONS: { id: WikiRoleFilter; label: string }[] = [
-  { id: 'ALL', label: 'Все роли' },
+  { id: 'ALL', label: 'Все' },
   { id: 'PTO', label: 'ПТО' },
   { id: 'LNK', label: 'ЛНК' },
   { id: 'OGS', label: 'ОГС' },
-  { id: 'ADMIN', label: 'Администратор' },
+  { id: 'VK', label: 'ВК / ОМТО' },
+  { id: 'ADMIN', label: 'ИТ / Админ' },
 ];
 
 export const WikiSidebar: React.FC<WikiSidebarProps> = ({
@@ -80,7 +75,7 @@ export const WikiSidebar: React.FC<WikiSidebarProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Поиск по разделам, ГОСТ, формулам..."
+            placeholder="Поиск по разделам, кнопкам, вопросам..."
             className="w-full pl-9 pr-8 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-[#1e3799]/20 focus:border-[#1e3799] transition-all placeholder:text-slate-400"
           />
           {searchQuery && (

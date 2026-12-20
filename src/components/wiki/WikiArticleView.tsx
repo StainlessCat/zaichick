@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import {
-  BookOpen,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
   Download,
   AlertCircle,
   HelpCircle,
@@ -12,6 +10,8 @@ import {
   ArrowRight,
   ShieldCheck,
   FileText,
+  Lightbulb,
+  Printer,
 } from 'lucide-react';
 import { WikiArticle, WikiCallout, WikiCategory } from '../../data/wiki/types';
 import { AppSection } from '../../types/welding';
@@ -20,6 +20,31 @@ interface WikiArticleViewProps {
   article: WikiArticle;
   category?: WikiCategory;
   onNavigateSection?: (section: AppSection) => void;
+}
+
+/** Безопасный рендеринг **жирного** текста и `кода` внутри абзацев справки. */
+function renderInlineFormatting(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[11px] text-[#1e3799]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
 }
 
 export const WikiArticleView: React.FC<WikiArticleViewProps> = ({
@@ -76,6 +101,21 @@ export const WikiArticleView: React.FC<WikiArticleViewProps> = ({
             </div>
           </div>
         );
+      case 'tip':
+        return (
+          <div
+            key={idx}
+            className="my-3.5 p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-950 text-xs space-y-1 shadow-2xs"
+          >
+            <div className="flex items-center gap-2 font-bold text-emerald-900">
+              <Lightbulb className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{callout.title}</span>
+            </div>
+            <p className="text-emerald-900/90 leading-relaxed pl-6">
+              {renderInlineFormatting(callout.content)}
+            </p>
+          </div>
+        );
       default:
         return (
           <div
@@ -83,14 +123,22 @@ export const WikiArticleView: React.FC<WikiArticleViewProps> = ({
             className="my-3.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-xs space-y-1"
           >
             <div className="font-bold text-slate-900">{callout.title}</div>
-            <p className="text-slate-600 leading-relaxed">{callout.content}</p>
+            <p className="text-slate-600 leading-relaxed">
+              {renderInlineFormatting(callout.content)}
+            </p>
           </div>
         );
     }
   };
 
-  const handleOpenHtmlGuide = () => {
-    window.open('/user_guide.html', '_blank', 'noopener,noreferrer');
+  const primaryAction = article.actionLinks?.[0];
+
+  const handlePrintArticle = () => {
+    try {
+      window.print();
+    } catch {
+      // ignore sandbox print restrictions
+    }
   };
 
   return (
@@ -99,30 +147,29 @@ export const WikiArticleView: React.FC<WikiArticleViewProps> = ({
       <div className="border-b border-slate-100 pb-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-2xs font-semibold text-slate-500 uppercase tracking-wider">
-            <span>База знаний</span>
+            <span>Справка</span>
             <span>/</span>
             <span className="text-[#1e3799] font-bold">{category?.title || 'Раздел'}</span>
           </div>
 
-          {/* Быстрые действия со справочником (без скобок в названиях) */}
-          <div className="flex items-center gap-2">
-            <a
-              href="/ZAYCHICK_Install_Package.zip"
-              download="ZAYCHICK_Install_Package.zip"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-2xs font-semibold transition-colors"
-              title="Скачать дистрибутив программы"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Скачать архив программы</span>
-            </a>
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {primaryAction && onNavigateSection && (
+              <button
+                type="button"
+                onClick={() => onNavigateSection(primaryAction.targetSection)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1e3799] hover:bg-[#15276e] text-white text-2xs font-semibold transition-colors cursor-pointer"
+              >
+                <span>{primaryAction.label}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={handleOpenHtmlGuide}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1e3799] hover:bg-[#15276e] text-white text-2xs font-semibold transition-colors"
-              title="Открыть руководство в отдельной вкладке браузера"
+              onClick={handlePrintArticle}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-2xs font-semibold transition-colors cursor-pointer"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Открыть руководство</span>
+              <Printer className="w-3.5 h-3.5 text-slate-500" />
+              <span>Печать руководства</span>
             </button>
           </div>
         </div>
@@ -168,7 +215,7 @@ export const WikiArticleView: React.FC<WikiArticleViewProps> = ({
             </h2>
 
             <div className="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line space-y-3">
-              {sub.content}
+              {renderInlineFormatting(sub.content)}
             </div>
 
             {sub.callouts && sub.callouts.length > 0 && (
@@ -179,6 +226,28 @@ export const WikiArticleView: React.FC<WikiArticleViewProps> = ({
           </section>
         ))}
       </div>
+
+      {/* Кнопка скачивания дистрибутива — только в разделе для ИТ и администраторов */}
+      {article.showDownloadArchive && (
+        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <div>
+            <div className="text-xs font-bold text-slate-900">
+              Установочный пакет для локального запуска и развёртывания
+            </div>
+            <div className="text-2xs text-slate-500 mt-0.5">
+              Содержит файлы конфигурации для запуска на Windows и корпоративном сервере.
+            </div>
+          </div>
+          <a
+            href="/ZAYCHICK_Install_Package.zip"
+            download="ZAYCHICK_Install_Package.zip"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            <span>Скачать архив программы</span>
+          </a>
+        </div>
+      )}
 
       {/* Интерактивные ссылки действий внутри программы */}
       {article.actionLinks && article.actionLinks.length > 0 && onNavigateSection && (

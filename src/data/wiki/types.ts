@@ -1,8 +1,8 @@
 import { AppSection } from '../../types/welding';
 
-export type WikiRoleFilter = 'ALL' | 'PTO' | 'LNK' | 'OGS' | 'ADMIN';
+export type WikiRoleFilter = 'ALL' | 'PTO' | 'LNK' | 'OGS' | 'VK' | 'ADMIN';
 
-export type WikiCalloutType = 'standard' | 'important' | 'formula' | 'example';
+export type WikiCalloutType = 'standard' | 'important' | 'formula' | 'example' | 'tip';
 
 export interface WikiCallout {
   type: WikiCalloutType;
@@ -40,6 +40,7 @@ export interface WikiArticle {
   subsections: WikiSubSection[];
   actionLinks?: WikiActionLink[];
   faqs?: WikiFaq[];
+  showDownloadArchive?: boolean;
   lastUpdated?: string;
 }
 

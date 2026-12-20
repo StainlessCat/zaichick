@@ -11,7 +11,7 @@ interface WikiViewProps {
 }
 
 export const WikiView: React.FC<WikiViewProps> = ({ onNavigateSection }) => {
-  const [selectedArticleId, setSelectedArticleId] = useState<string>('quickstart-architecture');
+  const [selectedArticleId, setSelectedArticleId] = useState<string>('quickstart-first-steps');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeRoleFilter, setActiveRoleFilter] = useState<WikiRoleFilter>('ALL');
   const [activeSubSectionId, setActiveSubSectionId] = useState<string>('');
