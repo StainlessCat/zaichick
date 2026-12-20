@@ -182,7 +182,7 @@ export const AppHeader: React.FC<AppHeaderProps> = (props) => {
   const dbRevision = serverDbMeta?.globalRevision ?? 1;
 
   return (
-    <header className="sticky top-0 z-30 bg-[#1e3799] text-white border-b border-white/15 shadow-md no-print">
+    <header className="sticky top-0 z-40 bg-[#1e3799] text-white border-b border-white/15 shadow-md no-print">
       {/* Верхняя строка: бренд, объект строительства, статус СУБД и аккаунт */}
       <div className="max-w-[1920px] mx-auto px-4 h-12 flex items-center justify-between gap-3">
         {/* Левая зона: логотип + контекстное меню объекта */}

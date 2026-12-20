@@ -412,7 +412,7 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
         {/* Пункт 1 */}
         <div className="space-y-[2.5pt]">
           <FlowRuledField
-            label={'1 Осмотром геометрических размеров, маркировки МТР и\u00A0оборудования'}
+            label={'1.\u00A0Осмотром геометрических размеров, маркировки МТР и\u00A0оборудования'}
             value={itemsWithSerials}
             caption="(наименование, заводской номер)"
           />
@@ -453,7 +453,7 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
 
         {/* Пункт 2 */}
         <FlowRuledField
-          label={'2 Сопроводительная документация на\u00A0МТР и\u00A0оборудование'}
+          label={'2.\u00A0Сопроводительная документация на\u00A0МТР и\u00A0оборудование'}
           value={docsDisplay}
           caption="(паспорта, сертификаты)"
           trailingText={'имеются в\u00A0полном комплекте.'}
@@ -462,7 +462,7 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
         {/* Пункт 3 */}
         <div className="flex items-start gap-1.5 w-full break-inside-avoid">
           <span className="shrink-0 leading-[14pt]">
-            {'3 МТР и\u00A0оборудование'}
+            {'3.\u00A0МТР и\u00A0оборудование'}
           </span>
           <div className="flex-1 min-w-0">
             <div className="sp392-single-line w-full px-1 text-center italic">
@@ -479,14 +479,14 @@ export const Form21Sp392Sheet: React.FC<Form21Sp392SheetProps> = ({
 
         {/* Пункт 4 */}
         <FlowRuledField
-          label={'4 Техническая документация на\u00A0МТР и\u00A0оборудование'}
+          label={'4.\u00A0Техническая документация на\u00A0МТР и\u00A0оборудование'}
           value={registryRecordDisplay}
           caption="(номер учетной записи в Реестре/отсутствует в Реестре)"
         />
 
         {/* Пункт 5 */}
         <FlowRuledField
-          label="5 Дополнительно отмечено следующее"
+          label={'5.\u00A0Дополнительно отмечено следующее'}
           value={extraNotesDisplay}
           caption="(заполняется при необходимости)"
         />

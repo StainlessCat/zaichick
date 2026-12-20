@@ -105,11 +105,11 @@ export interface UiThemePresetOption {
 export const THEME_PRESET_OPTIONS: UiThemePresetOption[] = [
   {
     id: 'navy',
-    label: 'Корпоративный синий',
-    primary: '#1e3799',
-    primaryHover: '#15276e',
-    navBg: '#162a75',
-    skyTint: '#e8f1fc',
+    label: 'Фирменный синий ligatura',
+    primary: '#005fb8',
+    primaryHover: '#004c94',
+    navBg: '#00478a',
+    skyTint: '#e6f1fc',
   },
   {
     id: 'graphite',

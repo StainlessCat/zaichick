@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { ApiError, zaychickApi } from '../api';
+import { LigaturaLogo } from './LigaturaLogo';
 import { markGuestModeDismissed } from '../hooks/useServerSync';
 import { UserAccount } from '../types/welding';
 import { useModalDismiss } from '../hooks/useModalDismiss';
@@ -254,7 +255,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
               {mode === 'login' ? (
-                <KeyRound className="w-4 h-4 text-sky-200" />
+                <LigaturaLogo variant="icon-only" size={24} inverted />
               ) : (
                 <Lock className="w-4 h-4 text-sky-200" />
               )}

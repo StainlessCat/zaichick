@@ -4,23 +4,27 @@ export interface LigaturaLogoProps {
   className?: string;
   size?: number;
   variant?: 'header' | 'card' | 'badge' | 'icon-only';
+  showSubtitle?: boolean;
+  inverted?: boolean;
 }
 
 /**
- * Фирменный логотип системы «ligatura»:
- * Строгий геометрический знак сварного стыка / соединения труб (лигатуры) и имя «ligatura».
+ * Фирменный логотип системы «ligatura» (Вариант 03 — «Кольцевой шов»):
+ * Геометрическое сечение трубы с разрывами и встроенной монограммой «L».
  */
 export const LigaturaLogo: React.FC<LigaturaLogoProps> = ({
   className = '',
-  size = 38,
+  size = 36,
   variant = 'header',
+  showSubtitle = false,
+  inverted = false,
 }) => {
   const isHeader = variant === 'header';
   const isIconOnly = variant === 'icon-only';
 
-  const iconColor = isHeader ? '#ffffff' : '#1e3799';
-  const accentColor = isHeader ? '#93c5fd' : '#3b82f6';
-  const textColor = isHeader ? 'text-white' : 'text-[#1e3799]';
+  const iconColor = isHeader || inverted ? '#ffffff' : '#005fb8';
+  const textColor = isHeader ? 'text-white' : 'text-[#0f294a]';
+  const subtitleColor = isHeader ? 'text-white/80' : 'text-slate-600';
 
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
@@ -37,54 +41,53 @@ export const LigaturaLogo: React.FC<LigaturaLogoProps> = ({
           xmlns="http://www.w3.org/2000/svg"
           style={{ color: iconColor }}
         >
-          {/* Строгий технический контур */}
-          <rect
-            x="4"
-            y="4"
-            width="56"
-            height="56"
-            rx="10"
-            stroke="currentColor"
-            strokeWidth="3.5"
-            strokeOpacity="0.28"
-          />
-          {/* Левый и правый торцы труб (свариваемые элементы) */}
+          {/* Внешний кольцевой контур трубы с чистыми технологическими разрывами под «L» */}
           <path
-            d="M14 21H25.5C27.4 21 29 22.6 29 24.5V39.5C29 41.4 27.4 43 25.5 43H14"
+            d="M38.77 16.02 A20 20 0 0 1 48.27 25.87"
             stroke="currentColor"
-            strokeWidth="4.2"
-            strokeLinecap="square"
-            strokeLinejoin="miter"
+            strokeWidth="4.6"
+            strokeLinecap="butt"
           />
           <path
-            d="M50 21H38.5C36.6 21 35 22.6 35 24.5V39.5C35 41.4 36.6 43 38.5 43H50"
+            d="M48.27 42.13 A20 20 0 1 1 21.23 16.02"
             stroke="currentColor"
-            strokeWidth="4.2"
-            strokeLinecap="square"
-            strokeLinejoin="miter"
+            strokeWidth="4.6"
+            strokeLinecap="butt"
           />
-          {/* Ось сварного шва / лигатура соединения */}
-          <line
-            x1="32"
-            y1="14"
-            x2="32"
-            y2="50"
-            stroke={accentColor}
-            strokeWidth="4.5"
-            strokeLinecap="round"
+          {/* Внутренний проходной контур (ось сварного стыка) */}
+          <circle
+            cx="30"
+            cy="34"
+            r="5.5"
+            stroke="currentColor"
+            strokeWidth="4.6"
           />
-          {/* Усиление шва (точка сплавления) */}
-          <circle cx="32" cy="32" r="4.5" fill="currentColor" />
+          {/* Вертикальный и горизонтальный лучи монограммы «L» */}
+          <path
+            d="M30 6 V28.5 M35.5 34 H58"
+            stroke="currentColor"
+            strokeWidth="4.6"
+            strokeLinecap="butt"
+          />
         </svg>
       </div>
 
       {!isIconOnly && (
-        <span
-          className={`font-century-gothic font-bold lowercase tracking-[0.04em] leading-none ${textColor}`}
-          style={{ fontSize: Math.max(18, Math.round(size * 0.56)) }}
-        >
-          ligatura
-        </span>
+        <div className="flex flex-col justify-center">
+          <span
+            className={`font-century-gothic font-bold lowercase tracking-[0.02em] leading-none ${textColor}`}
+            style={{ fontSize: Math.max(18, Math.round(size * 0.6)) }}
+          >
+            ligatura
+          </span>
+          {showSubtitle && (
+            <span
+              className={`mt-1 text-[9px] font-medium uppercase tracking-[0.08em] leading-none ${subtitleColor}`}
+            >
+              Учёт сварных стыков трубопроводов
+            </span>
+          )}
+        </div>
       )}
     </div>
   );

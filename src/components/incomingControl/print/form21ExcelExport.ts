@@ -431,7 +431,7 @@ export function buildForm21XlsxBinary(
 
   // 8. Констатирующая часть (строго 5 пунктов)
   pushLabeledField(
-    '1 Осмотром геометрических размеров, маркировки МТР и оборудования',
+    '1. Осмотром геометрических размеров, маркировки МТР и оборудования',
     7,
     itemsWithSerials,
     '(наименование, заводской номер)'
@@ -479,7 +479,7 @@ export function buildForm21XlsxBinary(
 
   // Пункт 2
   pushLabeledField(
-    '2 Сопроводительная документация на МТР и оборудование',
+    '2. Сопроводительная документация на МТР и оборудование',
     6,
     docsDisplay,
     '(паспорта, сертификаты)',
@@ -491,7 +491,7 @@ export function buildForm21XlsxBinary(
   rows.push({
     height: 16,
     cells: [
-      { colStart: 0, colEnd: 2, text: '3 МТР и оборудование', style: 0 },
+      { colStart: 0, colEnd: 2, text: '3. МТР и оборудование', style: 0 },
       { colStart: 3, colEnd: 6, text: 'находится', style: 4 },
       {
         colStart: 7,
@@ -508,7 +508,7 @@ export function buildForm21XlsxBinary(
 
   // Пункт 4 (подстановка значения из поля rdSpecRef)
   pushLabeledField(
-    '4 Техническая документация на МТР и оборудование',
+    '4. Техническая документация на МТР и оборудование',
     6,
     registryRecordDisplay,
     '(номер учетной записи в Реестре/отсутствует в Реестре)'
@@ -516,7 +516,7 @@ export function buildForm21XlsxBinary(
 
   // Пункт 5
   pushLabeledField(
-    '5 Дополнительно отмечено следующее',
+    '5. Дополнительно отмечено следующее',
     5,
     extraNotesDisplay,
     '(заполняется при необходимости)'

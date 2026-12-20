@@ -123,20 +123,20 @@ describe('Form21Sp392Sheet (СП 392.1325800.2018)', () => {
     expect(html).not.toContain('Заключение комиссии');
 
     // 6. Strictly 5 normative points
-    expect(html).toContain('1 Осмотром геометрических размеров, маркировки МТР и\u00A0оборудования');
+    expect(html).toContain('1.\u00A0Осмотром геометрических размеров, маркировки МТР и\u00A0оборудования');
     expect(html).toContain('(наименование, заводской номер)');
     expect(html).toContain('(контролируемые параметры)');
     expect(html).toContain('(номер технических условий)');
     expect(html).toContain('(по данным сопроводительной документации, результатам испытаний)');
     expect(html).toContain('(соответствует/не соответствует)');
-    expect(html).toContain('2 Сопроводительная документация на\u00A0МТР и\u00A0оборудование');
+    expect(html).toContain('2.\u00A0Сопроводительная документация на\u00A0МТР и\u00A0оборудование');
     expect(html).toContain('имеются в\u00A0полном комплекте.');
-    expect(html).toContain('3 МТР и\u00A0оборудование');
+    expect(html).toContain('3.\u00A0МТР и\u00A0оборудование');
     expect(html).toContain('(находится/не находится)');
-    expect(html).toContain('4 Техническая документация на\u00A0МТР и\u00A0оборудование');
+    expect(html).toContain('4.\u00A0Техническая документация на\u00A0МТР и\u00A0оборудование');
     expect(html).toContain('Реестр №\u00A01024-А');
     expect(html).toContain('(номер учетной записи в Реестре/отсутствует в Реестре)');
-    expect(html).toContain('5 Дополнительно отмечено следующее');
+    expect(html).toContain('5.\u00A0Дополнительно отмечено следующее');
     expect(html).toContain('(заполняется при необходимости)');
     expect(html).toContain('Особых замечаний не\u00A0выявлено');
 
@@ -204,7 +204,7 @@ describe('Form21Sp392Sheet (СП 392.1325800.2018)', () => {
     expect(decoded).not.toContain('ООО «Трест-Не-Должен-Попасть»');
     expect(decoded).toContain('Реестр № 1024-А');
     expect(decoded).toContain('ООО «СМУ-4»\nПетров\u00A0П.П.');
-    expect(decoded).toContain('5 Дополнительно отмечено следующее');
+    expect(decoded).toContain('5. Дополнительно отмечено следующее');
     expect(decoded).not.toContain('differentFirst="1"');
   });
 
