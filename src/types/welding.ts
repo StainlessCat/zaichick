@@ -97,6 +97,8 @@ export type AppSection =
   | 'project_linelist'
   | 'welding_tech'
   | 'journals'
+  | 'welder_lists'
+  | 'line_specification'
   | 'readiness'
   | 'lrv_catalog'
   | 'incoming_control'
@@ -610,6 +612,9 @@ export interface WelderProfile {
   birthDate?: string; // Дата рождения сварщика (YYYY-MM-DD)
   qualificationGrade?: string; // Разряд сварщика (напр. 5 разряд)
   weldingExperience?: string; // Стаж работы по сварке (п. 1.3 допускного листа, напр. «18 месяцев»)
+  stampOrderNumber?: string; // № приказа о присвоении клейма (Форма 2.3 ВСН)
+  stampOrderDate?: string; // Дата приказа о присвоении клейма (YYYY-MM-DD / ДД.ММ.ГГ)
+  kssJournalNumber?: string; // № журнала учёта и проверки качества КСС (Форма 5 ГОСТ)
   certNumber: string; // № основного удостоверения НАКС (для совместимости)
   certIssueDate?: string; // Дата выдачи удостоверения (YYYY-MM-DD / ДД.ММ.ГГ)
   certExpiryDate?: string; // Срок действия удостоверения (YYYY-MM-DD / ДД.ММ.ГГ)

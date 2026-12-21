@@ -92,6 +92,16 @@ export const INDUSTRIAL_NAV_GROUPS: IndustrialNavGroup[] = [
         title: 'Журналы сварочных работ',
       },
       {
+        id: 'welder_lists',
+        label: 'Список сварщиков',
+        title: 'Список сварщиков на линию по ГОСТ 32569-2013 и ВСН 012-88',
+      },
+      {
+        id: 'line_specification',
+        label: 'Спецификация',
+        title: 'Спецификация изделий на линию по ГОСТ 32569-2013 Форма 1',
+      },
+      {
         id: 'svok',
         label: 'СВОК',
         title: 'СВОК — перечень шифров РД',

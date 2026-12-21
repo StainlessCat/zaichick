@@ -16,6 +16,7 @@ from app.api.routes.audit import router as audit_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.events import router as events_router
 from app.api.routes.executive_docs import router as executive_docs_router
+from app.api.routes.line_specifications import router as line_specifications_router
 from app.api.routes.exports import router as exports_router
 from app.api.routes.facilities import router as facilities_router
 from app.api.routes.foremen import router as foremen_router
@@ -148,6 +149,7 @@ app.include_router(foremen_router)
 app.include_router(joints_router)
 app.include_router(test_circuits_router)
 app.include_router(executive_docs_router)
+app.include_router(line_specifications_router)
 app.include_router(lab_requests_router)
 app.include_router(lab_resources_router)
 app.include_router(lab_documents_router)

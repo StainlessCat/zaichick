@@ -42,6 +42,7 @@ from app.models.lab_cycle import (
 from app.models.rate_limit import LoginRateLimit
 from app.models.lab_request import NdtLabRequestModel
 from app.models.line import ProjectLine
+from app.models.line_specification import LineSpecification, LineSpecificationItem
 from app.models.lrv import LrvItem
 from app.models.session import UserSession
 from app.models.settings import AppSetting, ColumnTemplate
@@ -87,6 +88,8 @@ __all__ = [
     "LabOtkCardModel",
     "LabPersonnelModel",
     "LabProfileModel",
+    "LineSpecification",
+    "LineSpecificationItem",
     "LoginRateLimit",
     "LrvElementCategoryEnum",
     "LrvItem",

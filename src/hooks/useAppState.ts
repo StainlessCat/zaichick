@@ -55,6 +55,8 @@ const VALID_SECTIONS_MAP: Record<AppSection, true> = {
   project_linelist: true,
   welding_tech: true,
   journals: true,
+  welder_lists: true,
+  line_specification: true,
   readiness: true,
   lrv_catalog: true,
   incoming_control: true,

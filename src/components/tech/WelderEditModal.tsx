@@ -446,6 +446,59 @@ export const WelderEditModal: React.FC<WelderEditModalProps> = ({
                 className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono tabular-nums"
               />
             </div>
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">
+                Приказ о присвоении клейма №
+              </label>
+              <input
+                type="text"
+                value={welderForm.stampOrderNumber || ''}
+                onChange={(e) =>
+                  setWelderForm((prev) => ({
+                    ...prev,
+                    stampOrderNumber: e.target.value,
+                  }))
+                }
+                placeholder="Напр.: ПЗ/ОД/87"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
+            <div>
+              <label className="flex justify-between font-medium text-slate-700 mb-1">
+                <span>Дата приказа о клейме</span>
+                <span className="font-mono text-[#1e3799]">
+                  {formatDateDDMMYYYY(welderForm.stampOrderDate)}
+                </span>
+              </label>
+              <input
+                type="date"
+                value={welderForm.stampOrderDate || ''}
+                onChange={(e) =>
+                  setWelderForm((prev) => ({
+                    ...prev,
+                    stampOrderDate: e.target.value,
+                  }))
+                }
+                className="w-full px-3 py-2 border border-slate-300 rounded-md font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-medium text-slate-700 mb-1">
+                № журнала КСС
+              </label>
+              <input
+                type="text"
+                value={welderForm.kssJournalNumber || ''}
+                onChange={(e) =>
+                  setWelderForm((prev) => ({
+                    ...prev,
+                    kssJournalNumber: e.target.value,
+                  }))
+                }
+                placeholder="Напр.: Журнал КСС №1"
+                className="w-full px-3 py-2 border border-slate-300 rounded-md"
+              />
+            </div>
           </div>
         )}
 
