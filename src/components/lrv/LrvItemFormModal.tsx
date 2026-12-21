@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, Check, PackagePlus, X } from 'lucide-react';
+import { AlertTriangle, Check, PackagePlus, Wand2, X } from 'lucide-react';
 import { useModalDismiss } from '../../hooks/useModalDismiss';
 import {
   LRV_MATERIAL_SCOPE_LABELS,
@@ -10,6 +10,11 @@ import {
   LrvUnit,
 } from '../../types/welding';
 import { detectLrvElementType, isDualDimensionElement } from '../../utils/pipeCalc';
+import {
+  buildLrvAutoFullName,
+  checkDnOdMismatch,
+  getDefaultOdForDn,
+} from '../../utils/lrvMaterialHelpers';
 import { SearchableRdSelect } from '../ui';
 
 export interface LrvItemFormModalProps {
@@ -418,9 +423,29 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
             </div>
 
             <div className="sm:col-span-2 lg:col-span-3">
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                Полное наименование по спецификации
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-[11px] font-medium text-slate-600">
+                  Полное наименование по спецификации
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const generated = buildLrvAutoFullName({
+                      shortName,
+                      connectionType,
+                      marking,
+                      dn1,
+                      dn2,
+                      pnMpa,
+                    });
+                    if (generated) setFullName(generated);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1e3799] hover:underline cursor-pointer"
+                >
+                  <Wand2 className="w-3 h-3" />
+                  <span>Собрать из полей</span>
+                </button>
+              </div>
               <input
                 type="text"
                 value={fullName}
@@ -442,7 +467,14 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
                   type="number"
                   min={0}
                   value={dn1}
-                  onChange={(e) => setDn1(e.target.value)}
+                  onChange={(e) => {
+                    const nextDn = e.target.value;
+                    setDn1(nextDn);
+                    if (!diameter.trim()) {
+                      const suggested = getDefaultOdForDn(nextDn);
+                      if (suggested !== null) setDiameter(String(suggested));
+                    }
+                  }}
                   placeholder="150"
                   className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs font-mono tabular-nums focus:ring-2 focus:ring-[#1e3799]/25 focus:border-[#1e3799] outline-none"
                 />
@@ -477,7 +509,14 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
                   type="number"
                   min={0}
                   value={dn2}
-                  onChange={(e) => setDn2(e.target.value)}
+                  onChange={(e) => {
+                    const nextDn = e.target.value;
+                    setDn2(nextDn);
+                    if (!diameter2.trim()) {
+                      const suggested = getDefaultOdForDn(nextDn);
+                      if (suggested !== null) setDiameter2(String(suggested));
+                    }
+                  }}
                   placeholder={isDualDim ? '100' : '—'}
                   className="w-full px-2.5 py-2 border border-slate-300 rounded-lg text-xs font-mono tabular-nums focus:ring-2 focus:ring-[#1e3799]/25 focus:border-[#1e3799] outline-none"
                 />
@@ -533,6 +572,46 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
                 </select>
               </div>
             </div>
+
+            {(() => {
+              const m1 = checkDnOdMismatch(dn1, diameter, 'Проход 1');
+              const m2 = checkDnOdMismatch(dn2, diameter2, 'Проход 2');
+              if (!m1 && !m2) return null;
+              return (
+                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-1.5">
+                  {m1 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>{m1.message}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDiameter(String(m1.suggestedOd))}
+                        className="px-2 py-0.5 rounded bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-[11px] font-semibold cursor-pointer"
+                      >
+                        Подставить Ø{m1.suggestedOd} мм
+                      </button>
+                    </div>
+                  )}
+                  {m2 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>{m2.message}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDiameter2(String(m2.suggestedOd))}
+                        className="px-2 py-0.5 rounded bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-[11px] font-semibold cursor-pointer"
+                      >
+                        Подставить Ø{m2.suggestedOd} мм
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-200">

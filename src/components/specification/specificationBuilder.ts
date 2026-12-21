@@ -12,6 +12,7 @@ import {
   cleanPunctuationEdges,
   formatRdCodeWithSvokRevision,
 } from '../incomingControl/print/printFormatters';
+import { resolveLrvDisplayFullName } from '../../utils/lrvMaterialHelpers';
 
 /**
  * Классифицирует элемент ЛРВ в один из 3 блоков Формы 1 ГОСТ 32569-2013:
@@ -116,7 +117,7 @@ export function buildSpecificationItemFromLrv(
   quantityText?: string,
   sortOrder = 0
 ): LineSpecificationItemRecord {
-  const name = cleanPunctuationEdges(lrv.fullName || lrv.shortName);
+  const name = cleanPunctuationEdges(resolveLrvDisplayFullName(lrv));
   const sizeText =
     sectionNo === 1
       ? formatLrvPipeSize(lrv)
@@ -283,7 +284,9 @@ export function buildInitialLineSpecificationItems(params: {
         sectionNo: 1,
         positionNumber: '',
         lrvCode: agg.lrvCode || undefined,
-        name: cleanPunctuationEdges(agg.lrv?.fullName || agg.lrv?.shortName || agg.fallbackName),
+        name: cleanPunctuationEdges(
+          agg.lrv ? resolveLrvDisplayFullName(agg.lrv) : agg.fallbackName
+        ),
         sizeText: formatLrvPipeSize(pseudoLrv),
         pnText: '',
         materialNtd: formatLrvMaterialNtd(pseudoLrv),
@@ -301,7 +304,9 @@ export function buildInitialLineSpecificationItems(params: {
         sectionNo: 2,
         positionNumber: '',
         lrvCode: agg.lrvCode || undefined,
-        name: cleanPunctuationEdges(agg.lrv?.fullName || agg.lrv?.shortName || agg.fallbackName),
+        name: cleanPunctuationEdges(
+          agg.lrv ? resolveLrvDisplayFullName(agg.lrv) : agg.fallbackName
+        ),
         sizeText: formatLrvDnSize({
           dn1: agg.lrv?.dn1,
           dn2: agg.lrv?.dn2,

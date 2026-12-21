@@ -2234,7 +2234,7 @@ test('Категория ЗРА, типы подсоединения (фланц
   assert.equal(detectLrvConnectionType('Задвижка под фланец DN100'), 'фланцевый');
   assert.equal(detectLrvConnectionType('Кран шаровый под приварку DN50'), 'приварной');
   assert.equal(detectLrvConnectionType('Кран шаровый сварной DN50'), 'приварной');
-  assert.equal(detectLrvConnectionType('Кран DN50'), 'приварной'); // по умолчанию приварной
+  assert.equal(detectLrvConnectionType('Кран DN50'), undefined); // без явного указания — пусто
 
   // 4. Форматирование наименования фланцевой ЗРА (formatFlangedZraName)
   assert.equal(formatFlangedZraName('Кран DN50'), 'Фланец крана DN50');

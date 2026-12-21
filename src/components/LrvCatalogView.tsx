@@ -157,6 +157,8 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
     fileName: string;
     validItems: LRVItem[];
     invalidItems: LRVItem[];
+    missingCodeItems: LRVItem[];
+    duplicatePairs: Array<{ incoming: LRVItem; existing: LRVItem }>;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -472,40 +474,84 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
         allRds.find((r) => r.code === effectiveDefaultRd)?.objectName ||
         allRds[0]?.objectName ||
         '';
-      const existingCodes = new Set(
-        catalog
-          .filter((i) => !effectiveDefaultRd || i.rdCode === effectiveDefaultRd)
-          .map((i) => i.lrvCode)
-      );
       const parsedItems = await readLrvCatalogFromExcelFile(
         file,
         defaultObj,
-        effectiveDefaultRd,
-        existingCodes
+        effectiveDefaultRd
       );
       if (parsedItems.length === 0) {
         setExcelUploadMessage({
           type: 'error',
-          text: 'Новые позиции для импорта не обнаружены или все коды ЛРВ уже присутствуют в каталоге.',
+          text: 'Позиции для импорта в файле не обнаружены.',
         });
       } else {
-        const validItems = parsedItems.filter((it) => isRdCodeInSvok(it.rdCode, svokCodes));
-        const invalidItems = parsedItems.filter((it) => !isRdCodeInSvok(it.rdCode, svokCodes));
-        if (invalidItems.length > 0) {
+        const missingCodeItems: LRVItem[] = [];
+        const invalidItems: LRVItem[] = [];
+        const duplicatePairs: Array<{ incoming: LRVItem; existing: LRVItem }> = [];
+        const validItems: LRVItem[] = [];
+
+        const existingByKey = new Map<string, LRVItem>();
+        for (const item of catalog) {
+          const codeKey = item.lrvCode.trim().toLowerCase();
+          const rdKey = (item.rdCode || '').trim().toLowerCase();
+          existingByKey.set(`${rdKey}::${codeKey}`, item);
+          if (!existingByKey.has(`*::${codeKey}`)) {
+            existingByKey.set(`*::${codeKey}`, item);
+          }
+        }
+
+        for (const it of parsedItems) {
+          if (!it.lrvCode.trim()) {
+            missingCodeItems.push(it);
+            continue;
+          }
+          if (!isRdCodeInSvok(it.rdCode, svokCodes)) {
+            invalidItems.push(it);
+            continue;
+          }
+          const codeKey = it.lrvCode.trim().toLowerCase();
+          const rdKey = (it.rdCode || '').trim().toLowerCase();
+          const existingMatch =
+            existingByKey.get(`${rdKey}::${codeKey}`) ||
+            existingByKey.get(`*::${codeKey}`);
+          if (existingMatch) {
+            duplicatePairs.push({ incoming: it, existing: existingMatch });
+            continue;
+          }
+          validItems.push(it);
+        }
+
+        if (
+          missingCodeItems.length > 0 ||
+          invalidItems.length > 0 ||
+          duplicatePairs.length > 0
+        ) {
           setLrvImportValidation({
             fileName: file.name,
             validItems,
             invalidItems,
+            missingCodeItems,
+            duplicatePairs,
           });
+          const summaryParts: string[] = [];
+          if (duplicatePairs.length > 0) {
+            summaryParts.push(`совпадений кодов ЛРВ: ${duplicatePairs.length}`);
+          }
+          if (missingCodeItems.length > 0) {
+            summaryParts.push(`без кода ЛРВ: ${missingCodeItems.length}`);
+          }
+          if (invalidItems.length > 0) {
+            summaryParts.push(`вне СВОК: ${invalidItems.length}`);
+          }
           setExcelUploadMessage({
             type: 'error',
-            text: `Обнаружены строки с шифром РД вне СВОК: ${invalidItems.length} шт. Проверьте таблицу ниже перед загрузкой.`,
+            text: `Требуется подтверждение импорта (${summaryParts.join(', ')}). Выберите действие в панели ниже.`,
           });
         } else {
           onAddLrvItems?.(validItems);
           setExcelUploadMessage({
             type: 'success',
-            text: `Успешно импортировано позиций ЛРВ: ${validItems.length}`,
+            text: `Успешно импортировано позиций: ${validItems.length}`,
           });
         }
       }
@@ -667,17 +713,25 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
       )}
 
       {lrvImportValidation && (
-        <div className="rounded-xl border-2 border-rose-300 bg-rose-50/70 p-4 space-y-3 text-xs">
+        <div className="rounded-xl border-2 border-amber-300 bg-amber-50/70 p-4 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-bold text-rose-900 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <div className="font-bold text-slate-900 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
-                Проверка СВОК для «{lrvImportValidation.fileName}» · Несоответствий:{' '}
-                {lrvImportValidation.invalidItems.length}, корректных:{' '}
+                Проверка импорта «{lrvImportValidation.fileName}» · Новых:{' '}
                 {lrvImportValidation.validItems.length}
+                {lrvImportValidation.duplicatePairs.length > 0
+                  ? `, совпадений кодов: ${lrvImportValidation.duplicatePairs.length}`
+                  : ''}
+                {lrvImportValidation.missingCodeItems.length > 0
+                  ? `, без кода: ${lrvImportValidation.missingCodeItems.length}`
+                  : ''}
+                {lrvImportValidation.invalidItems.length > 0
+                  ? `, вне СВОК: ${lrvImportValidation.invalidItems.length}`
+                  : ''}
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {lrvImportValidation.validItems.length > 0 && (
                 <button
                   type="button"
@@ -685,38 +739,96 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
                     onAddLrvItems?.(lrvImportValidation.validItems);
                     setExcelUploadMessage({
                       type: 'success',
-                      text: `Импортированы только корректные позиции: ${lrvImportValidation.validItems.length} шт.`,
+                      text: `Существующие позиции сохранены, добавлено новых: ${lrvImportValidation.validItems.length} шт.`,
                     });
                     setLrvImportValidation(null);
                   }}
                   className="px-3 py-1.5 rounded-lg bg-[#1e3799] text-white font-semibold hover:bg-[#15276e] cursor-pointer"
                 >
-                  Импортировать только корректные · {lrvImportValidation.validItems.length}
+                  Оставить существующие · добавить новых {lrvImportValidation.validItems.length}
+                </button>
+              )}
+              {lrvImportValidation.duplicatePairs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    for (const pair of lrvImportValidation.duplicatePairs) {
+                      onUpdateLrvItem?.({
+                        ...pair.existing,
+                        ...pair.incoming,
+                        id: pair.existing.id,
+                        version: pair.existing.version,
+                        batches: pair.existing.batches,
+                      });
+                    }
+                    if (lrvImportValidation.validItems.length > 0) {
+                      onAddLrvItems?.(lrvImportValidation.validItems);
+                    }
+                    setExcelUploadMessage({
+                      type: 'success',
+                      text: `Заменено существующих: ${lrvImportValidation.duplicatePairs.length}, добавлено новых: ${lrvImportValidation.validItems.length}.`,
+                    });
+                    setLrvImportValidation(null);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 cursor-pointer"
+                >
+                  Заменить существующие из Excel · {lrvImportValidation.duplicatePairs.length}
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setLrvImportValidation(null)}
-                className="px-3 py-1.5 rounded-lg border border-rose-300 bg-white text-rose-800 font-semibold hover:bg-rose-100 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-100 cursor-pointer"
               >
                 Отменить
               </button>
             </div>
           </div>
 
-          <div className="max-h-48 overflow-y-auto border border-rose-200 rounded-lg bg-white">
+          <div className="max-h-56 overflow-y-auto border border-amber-200 rounded-lg bg-white">
             <table className="w-full text-[11px] border-collapse">
-              <thead className="bg-rose-100 text-rose-950 sticky top-0">
+              <thead className="bg-slate-100 text-slate-900 sticky top-0">
                 <tr>
-                  <th className="py-1.5 px-2 text-left">Статус СВОК</th>
+                  <th className="py-1.5 px-2 text-left">Статус</th>
                   <th className="py-1.5 px-2 text-left">Код ЛРВ</th>
-                  <th className="py-1.5 px-2 text-left">Шифр РД из файла</th>
-                  <th className="py-1.5 px-2 text-left">Наименование</th>
+                  <th className="py-1.5 px-2 text-left">Шифр РД</th>
+                  <th className="py-1.5 px-2 text-left">В базе сейчас</th>
+                  <th className="py-1.5 px-2 text-left">Из Excel</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-rose-100">
+              <tbody className="divide-y divide-slate-100">
+                {lrvImportValidation.duplicatePairs.map(({ incoming, existing }) => (
+                  <tr key={`dup-${incoming.id}`} className="bg-amber-50/70">
+                    <td className="py-1.5 px-2 font-semibold text-amber-900 whitespace-nowrap">
+                      Код уже существует
+                    </td>
+                    <td className="py-1.5 px-2 font-mono font-bold text-slate-900">
+                      {incoming.lrvCode}
+                    </td>
+                    <td className="py-1.5 px-2 font-mono text-slate-700">{incoming.rdCode}</td>
+                    <td className="py-1.5 px-2 text-slate-700">
+                      {existing.shortName} · {existing.specQty || '—'} {existing.unit}
+                    </td>
+                    <td className="py-1.5 px-2 text-slate-900 font-medium">
+                      {incoming.shortName} · {incoming.specQty || '—'} {incoming.unit}
+                    </td>
+                  </tr>
+                ))}
+                {lrvImportValidation.missingCodeItems.map((it) => (
+                  <tr key={`nocode-${it.id}`} className="bg-rose-50/70">
+                    <td className="py-1.5 px-2 font-semibold text-rose-800 whitespace-nowrap">
+                      Не указан код ЛРВ
+                    </td>
+                    <td className="py-1.5 px-2 font-mono font-bold bg-rose-200 text-rose-950">
+                      Пусто
+                    </td>
+                    <td className="py-1.5 px-2 font-mono text-slate-700">{it.rdCode || 'Пусто'}</td>
+                    <td className="py-1.5 px-2 text-slate-400">—</td>
+                    <td className="py-1.5 px-2 text-slate-700">{it.shortName}</td>
+                  </tr>
+                ))}
                 {lrvImportValidation.invalidItems.map((it) => (
-                  <tr key={it.id} className="bg-rose-50/70">
+                  <tr key={`bad-${it.id}`} className="bg-rose-50/70">
                     <td className="py-1.5 px-2 font-semibold text-rose-800 whitespace-nowrap">
                       Отсутствует в СВОК
                     </td>
@@ -726,6 +838,7 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
                     <td className="py-1.5 px-2 font-mono font-bold bg-rose-200 text-rose-950">
                       {it.rdCode || 'Пусто'}
                     </td>
+                    <td className="py-1.5 px-2 text-slate-400">—</td>
                     <td className="py-1.5 px-2 text-slate-700">{it.shortName}</td>
                   </tr>
                 ))}

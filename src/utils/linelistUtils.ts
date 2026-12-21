@@ -346,24 +346,40 @@ export function parseLrvCatalogRecords(
     fallbackIdx?: number
   ): string => {
     const keys = Object.keys(row);
+    // 1. Сначала точное совпадение заголовка
     for (const cand of candidates) {
-      const foundKey = keys.find(
-        (k) =>
-          k.trim().toLowerCase() === cand.toLowerCase() ||
-          k.trim().toLowerCase().includes(cand.toLowerCase())
-      );
+      const lowerCand = cand.toLowerCase();
+      const exactKey = keys.find((k) => k.trim().toLowerCase() === lowerCand);
       if (
-        foundKey !== undefined &&
-        row[foundKey] !== undefined &&
-        row[foundKey] !== null
+        exactKey !== undefined &&
+        row[exactKey] !== undefined &&
+        row[exactKey] !== null
       ) {
-        return String(row[foundKey]).trim();
+        return String(row[exactKey]).trim();
       }
     }
+    // 2. Затем частичное совпадение (для длинных/вариативных заголовков)
+    for (const cand of candidates) {
+      const lowerCand = cand.toLowerCase();
+      if (lowerCand.length < 3) continue;
+      const partialKey = keys.find((k) =>
+        k.trim().toLowerCase().includes(lowerCand)
+      );
+      if (
+        partialKey !== undefined &&
+        row[partialKey] !== undefined &&
+        row[partialKey] !== null
+      ) {
+        return String(row[partialKey]).trim();
+      }
+    }
+    // 3. Позиционный fallback — только для безымянных колонок (__EMPTY), чтобы не подтягивать чужие именованные столбцы
     if (
       fallbackIdx !== undefined &&
       keys[fallbackIdx] !== undefined &&
-      row[keys[fallbackIdx]] !== undefined
+      /^__EMPTY/i.test(keys[fallbackIdx]) &&
+      row[keys[fallbackIdx]] !== undefined &&
+      row[keys[fallbackIdx]] !== null
     ) {
       return String(row[keys[fallbackIdx]]).trim();
     }
@@ -407,11 +423,14 @@ export function parseLrvCatalogRecords(
       return;
     }
 
-    const finalCode = rawCode || `ЛРВ-XLS-${Date.now()}-${idx + 1}`;
-    if (seenCodes.has(finalCode.toLowerCase())) {
+    // Никакой автогенерации кода ЛРВ — только фактический код из файла
+    const finalCode = rawCode.trim();
+    if (finalCode && seenCodes.has(finalCode.toLowerCase())) {
       return;
     }
-    seenCodes.add(finalCode.toLowerCase());
+    if (finalCode) {
+      seenCodes.add(finalCode.toLowerCase());
+    }
 
     const rdCode =
       getField(row, ['шифр рд', 'шифр рабочей документации', 'рд'], 1) ||
@@ -420,16 +439,13 @@ export function parseLrvCatalogRecords(
     const objectName =
       getField(row, ['объект', 'название объекта', 'наименование объекта']) ||
       defaultObjectName ||
-      'Новый объект';
-    const material =
-      getField(
-        row,
-        ['материал (сталь)', 'марка стали', 'материал', 'сталь'],
-        3
-      ).replace(/^ст\.?\s*/i, '') || '09Г2С';
-    const ntd =
-      getField(row, ['нтд (гост / ту)', 'нтд', 'гост', 'ту', 'стандарт'], 4) ||
-      'ГОСТ 17375-2001';
+      '';
+    const material = getField(
+      row,
+      ['материал (сталь)', 'марка стали', 'материал', 'сталь'],
+      3
+    ).replace(/^ст\.?\s*/i, '');
+    const ntd = getField(row, ['нтд (гост / ту)', 'нтд', 'гост', 'ту', 'стандарт'], 4);
     const manufacturer =
       getField(
         row,
@@ -456,8 +472,8 @@ export function parseLrvCatalogRecords(
       (dualMatch
         ? Number(dualMatch[1])
         : singleMatch
-        ? Number(singleMatch[1])
-        : 159);
+          ? Number(singleMatch[1])
+          : undefined);
     const rawS1 =
       parseNum(
         getField(
@@ -475,12 +491,13 @@ export function parseLrvCatalogRecords(
       (dualMatch
         ? Number(dualMatch[2].replace(',', '.'))
         : singleMatch
-        ? Number(singleMatch[2].replace(',', '.'))
-        : 8);
+          ? Number(singleMatch[2].replace(',', '.'))
+          : undefined);
 
-    const safeD1 = rawD1 >= 10 && rawD1 <= 2520 ? rawD1 : 159;
-    const safeS1 = rawS1 >= 1 && rawS1 < safeD1 / 2 ? rawS1 : 8;
-    const dn1 = rawDn1 ?? mmToNominalBoreDn(safeD1);
+    const safeD1 = rawD1 !== undefined && rawD1 >= 10 && rawD1 <= 2520 ? rawD1 : 0;
+    const safeS1 =
+      rawS1 !== undefined && rawS1 >= 1 && (safeD1 === 0 || rawS1 < safeD1 / 2) ? rawS1 : 0;
+    const dn1 = rawDn1 ?? (safeD1 > 0 ? mmToNominalBoreDn(safeD1) : undefined);
 
     const rawDn2 = parseNum(
       getField(row, ['условный проход dn 2', 'dn 2', 'dn2', 'ду 2', 'ду2'])
@@ -507,13 +524,14 @@ export function parseLrvCatalogRecords(
         ? rawS2
         : undefined;
     const dn2 =
-      safeD2 !== undefined ? rawDn2 ?? mmToNominalBoreDn(safeD2) : undefined;
+      rawDn2 ?? (safeD2 !== undefined ? mmToNominalBoreDn(safeD2) : undefined);
 
     const rawQtyStr = getField(
       row,
       ['кол-во по спец.', 'кол-во', 'количество', 'объем']
     );
-    const specQty = parseNum(rawQtyStr) ?? 10;
+    // Если количество пустое — оставляем 0 (никакой заглушки 10)
+    const specQty = parseNum(rawQtyStr) ?? 0;
     const rawUnit = getField(row, ['ед. изм.', 'ед.', 'единица']);
     const lowerUnit = (rawUnit || rawQtyStr).trim().toLowerCase();
     const unit: LRVItem['unit'] =

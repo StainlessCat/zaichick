@@ -67,7 +67,7 @@ export function resolveLrvItemCategory(
 export function detectLrvConnectionType(
   shortName: string,
   explicitType?: string
-): 'приварной' | 'фланцевый' {
+): 'приварной' | 'фланцевый' | undefined {
   if (explicitType) {
     const clean = explicitType.trim().toLowerCase();
     if (clean.includes('фланц')) return 'фланцевый';
@@ -83,7 +83,10 @@ export function detectLrvConnectionType(
   ) {
     return 'фланцевый';
   }
-  return 'приварной';
+  if (s.includes('привар') || s.includes('сварн') || s.includes('под приварку')) {
+    return 'приварной';
+  }
+  return undefined;
 }
 
 /**
@@ -91,8 +94,8 @@ export function detectLrvConnectionType(
  */
 export function resolveLrvConnectionType(
   item: { shortName?: string; connectionType?: string } | undefined | null
-): 'приварной' | 'фланцевый' {
-  if (!item) return 'приварной';
+): 'приварной' | 'фланцевый' | undefined {
+  if (!item) return undefined;
   return detectLrvConnectionType(item.shortName || '', item.connectionType);
 }
 
@@ -547,7 +550,7 @@ export function searchLrvCatalogItems(
 
     const dn1Val = getLrvItemDn1(item);
     const dn2Val = getLrvItemDn2(item);
-    const connType = resolveLrvConnectionType(item);
+    const connType = resolveLrvConnectionType(item) || '';
 
     const searchableFields = [
       item.lrvCode,
