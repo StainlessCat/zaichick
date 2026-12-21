@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type {
   LineSpecSectionNo,
   LineSpecificationItemRecord,
@@ -10,6 +10,7 @@ interface SpecificationSectionTableProps {
   title: string;
   subtitle: string;
   items: LineSpecificationItemRecord[];
+  autoQuantityByKey?: Record<string, string>;
   onChangeItem: (id: string, patch: Partial<LineSpecificationItemRecord>) => void;
   onMoveSection: (id: string, targetSection: LineSpecSectionNo) => void;
   onDeleteItem: (id: string) => void;
@@ -22,6 +23,7 @@ export const SpecificationSectionTable: React.FC<SpecificationSectionTableProps>
   title,
   subtitle,
   items,
+  autoQuantityByKey = {},
   onChangeItem,
   onMoveSection,
   onDeleteItem,
@@ -149,13 +151,49 @@ export const SpecificationSectionTable: React.FC<SpecificationSectionTableProps>
                     />
                   </td>
                   <td className="px-2 py-1.5">
-                    <input
-                      type="text"
-                      value={item.quantityText}
-                      onChange={(e) => onChangeItem(item.id, { quantityText: e.target.value })}
-                      placeholder={sectionNo === 1 ? '21,675 м' : '1 шт'}
-                      className="w-full h-8 px-2 rounded border border-slate-300 bg-white text-center font-mono text-xs focus:border-[#1e3799] focus:outline-none"
-                    />
+                    {(() => {
+                      const lookupKey = (item.lrvCode || item.name || '').trim().toUpperCase();
+                      const autoQty = lookupKey ? autoQuantityByKey[lookupKey] : undefined;
+                      const currentNorm = item.quantityText.trim();
+                      const isManual =
+                        sectionNo === 3 ||
+                        !autoQty ||
+                        currentNorm !== autoQty.trim();
+                      const tooltip = autoQty
+                        ? isManual
+                          ? `Введено вручную · расчётное по стыкам: ${autoQty}`
+                          : `Рассчитано автоматически по стыкам: ${autoQty}`
+                        : 'Введено вручную (нет автоматического расчёта по стыкам)';
+
+                      return (
+                        <div className="relative flex items-center gap-1" title={tooltip}>
+                          <input
+                            type="text"
+                            value={item.quantityText}
+                            onChange={(e) =>
+                              onChangeItem(item.id, { quantityText: e.target.value })
+                            }
+                            placeholder={sectionNo === 1 ? '21,675 м' : '1 шт'}
+                            className={`w-full h-8 px-2 rounded border text-center font-mono text-xs focus:outline-none transition-colors ${
+                              isManual
+                                ? 'border-amber-400 border-l-[3px] border-l-amber-500 bg-amber-50/80 text-amber-950 font-semibold focus:border-amber-600'
+                                : 'border-slate-300 bg-white text-slate-900 focus:border-[#1e3799]'
+                            }`}
+                          />
+                          {isManual && autoQty && (
+                            <button
+                              type="button"
+                              onClick={() => onChangeItem(item.id, { quantityText: autoQty })}
+                              title={`Вернуть расчётное значение (${autoQty})`}
+                              aria-label="Вернуть расчётное количество"
+                              className="p-1 rounded text-amber-700 hover:bg-amber-100 shrink-0 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="px-2 py-1.5">
                     <div className="flex items-center justify-center gap-1">

@@ -160,7 +160,7 @@ export const SpecificationPrintModal: React.FC<SpecificationPrintModalProps> = (
         @media print {
           @page {
             size: A4 portrait;
-            margin: 0;
+            margin: 12mm 10mm 12mm 20mm;
           }
           html,
           body.spec-printing-sheet {
@@ -190,17 +190,17 @@ export const SpecificationPrintModal: React.FC<SpecificationPrintModalProps> = (
             margin: 0 !important;
           }
           .spec-print-sheet {
-            width: 210mm !important;
-            max-width: 210mm !important;
+            width: auto !important;
+            max-width: none !important;
             min-height: 0 !important;
             height: auto !important;
             margin: 0 !important;
-            padding: 12mm 10mm 12mm 20mm !important;
+            padding: 0 !important;
             box-shadow: none !important;
             background: #ffffff !important;
           }
           .spec-fit-one-page .spec-print-sheet {
-            padding: 8mm 8mm 8mm 18mm !important;
+            padding: 0 !important;
             zoom: 0.88;
             page-break-inside: avoid !important;
             break-inside: avoid !important;

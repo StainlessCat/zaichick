@@ -42,8 +42,7 @@ import {
   type ExecutiveDocsFilterPreset,
 } from '../executiveDocs';
 import { SvokView, type SvokSaveItemPayload } from '../svok';
-import { WelderListView } from '../welderLists/WelderListView';
-import { LineSpecificationView } from '../specification/LineSpecificationView';
+import { IdPackageView } from '../idPackage/IdPackageView';
 import type { useTestCircuitActions } from '../../hooks/useTestCircuitActions';
 import type {
   LineBatchImportSummary,
@@ -596,9 +595,11 @@ export const AppMainContent: React.FC<AppMainContentProps> = (props) => {
         <SvokView onSaveFacilitySvok={dirActions.handleSaveFacilitySvok} />
       )}
 
-      {activeSection === 'welder_lists' && <WelderListView />}
+      {activeSection === 'id_package' && <IdPackageView />}
 
-      {activeSection === 'line_specification' && <LineSpecificationView />}
+      {activeSection === 'welder_lists' && <IdPackageView initialTab="welder_lists" />}
+
+      {activeSection === 'line_specification' && <IdPackageView initialTab="specification" />}
 
       {activeSection === 'user_guide' && (
         <WikiView onNavigateSection={setActiveSection} />

@@ -327,6 +327,21 @@ export const LineSpecificationView: React.FC = () => {
     ? buildSpecificationLineLabel(selectedLine, selectedFacility)
     : '';
 
+  const autoQuantityByKey = useMemo(() => {
+    if (!selectedLine) return {};
+    const autoItems = buildInitialLineSpecificationItems({
+      line: selectedLine,
+      joints,
+      lrvCatalog,
+    });
+    const map: Record<string, string> = {};
+    for (const it of autoItems) {
+      const k = (it.lrvCode || it.name || '').trim().toUpperCase();
+      if (k) map[k] = it.quantityText;
+    }
+    return map;
+  }, [selectedLine, joints, lrvCatalog]);
+
   const sec1Items = items.filter((i) => i.sectionNo === 1);
   const sec2Items = items.filter((i) => i.sectionNo === 2);
   const sec3Items = items.filter((i) => i.sectionNo === 3);
@@ -503,11 +518,23 @@ export const LineSpecificationView: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-4 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3 rounded-xs bg-white border border-slate-300" />
+              <span>Расчётное количество по стыкам</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-3 h-3 rounded-xs bg-amber-50 border border-amber-400 border-l-[3px] border-l-amber-500" />
+              <span>Количество задано или изменено вручную (при наведении виден расчёт и кнопка возврата)</span>
+            </span>
+          </div>
+
           <SpecificationSectionTable
             sectionNo={1}
             title="1. СВЕДЕНИЯ О ТРУБОПРОВОДАХ"
             subtitle="Только трубы (участвующие в монтаже линии, метраж с точностью до 0,001 м)"
             items={sec1Items}
+            autoQuantityByKey={autoQuantityByKey}
             onChangeItem={handleChangeItem}
             onMoveSection={handleMoveSection}
             onDeleteItem={handleDeleteItem}
@@ -520,6 +547,7 @@ export const LineSpecificationView: React.FC = () => {
             title="2. СВЕДЕНИЯ О ФАСОННЫХ ДЕТАЛЯХ, ФЛАНЦАХ, АРМАТУРЕ И ДРУГИХ СОЕДИНЕНИЙ"
             subtitle="Отводы, тройники, переходы, фланцы, заглушки, запорно-регулирующая арматура"
             items={sec2Items}
+            autoQuantityByKey={autoQuantityByKey}
             onChangeItem={handleChangeItem}
             onMoveSection={handleMoveSection}
             onDeleteItem={handleDeleteItem}
@@ -532,6 +560,7 @@ export const LineSpecificationView: React.FC = () => {
             title="3. СВЕДЕНИЯ О КРЕПЁЖНЫХ ДЕТАЛЯХ И ПРОКЛАДКАХ"
             subtitle="Дополнительные элементы входного контроля: опоры, прокладки, пробки, крепёж, заземление"
             items={sec3Items}
+            autoQuantityByKey={autoQuantityByKey}
             onChangeItem={handleChangeItem}
             onMoveSection={handleMoveSection}
             onDeleteItem={handleDeleteItem}

@@ -252,7 +252,7 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
         @media print {
           @page {
             size: A4 portrait;
-            margin: 0;
+            margin: 12mm 10mm 12mm 20mm;
           }
           html,
           body.ic-printing-act {
@@ -286,12 +286,12 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             margin: 0 !important;
           }
           .ic-print-sheet {
-            width: 210mm !important;
-            max-width: 210mm !important;
+            width: auto !important;
+            max-width: none !important;
             min-height: 0 !important;
             height: auto !important;
             margin: 0 !important;
-            padding: 13mm 10mm 12mm 20mm !important;
+            padding: 0 !important;
             background: #ffffff !important;
             box-shadow: none !important;
             box-sizing: border-box !important;
@@ -299,7 +299,7 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             break-inside: avoid;
           }
           .ic-fit-one-page .ic-print-sheet {
-            padding: 7mm 9mm 6mm 18mm !important;
+            padding: 0 !important;
             zoom: 0.91;
           }
           .ic-print-sheet.ic-print-sheet-21 {
@@ -307,13 +307,13 @@ export const IncomingControlPrintModal: React.FC<IncomingControlPrintModalProps>
             break-inside: auto !important;
           }
           .ic-fit-one-page .ic-print-sheet.ic-print-sheet-21 {
-            padding: 7mm 9mm 6mm 18mm !important;
+            padding: 0 !important;
             zoom: 0.86;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
           }
           .ic-print-sheet.ic-print-sheet-33 {
-            padding: 9mm 10mm 8mm 20mm !important;
+            padding: 0 !important;
           }
         }
       `}</style>

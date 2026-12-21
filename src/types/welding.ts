@@ -97,6 +97,7 @@ export type AppSection =
   | 'project_linelist'
   | 'welding_tech'
   | 'journals'
+  | 'id_package'
   | 'welder_lists'
   | 'line_specification'
   | 'readiness'
