@@ -220,7 +220,13 @@ export function parseProjectLineListRecords(
         return String(row[partialKey]).trim();
       }
     }
-    if (fallbackIdx !== undefined && keys[fallbackIdx] !== undefined && row[keys[fallbackIdx]] !== undefined) {
+    if (
+      fallbackIdx !== undefined &&
+      keys[fallbackIdx] !== undefined &&
+      /^__EMPTY/i.test(keys[fallbackIdx]) &&
+      row[keys[fallbackIdx]] !== undefined &&
+      row[keys[fallbackIdx]] !== null
+    ) {
       return String(row[keys[fallbackIdx]]).trim();
     }
     return '';
@@ -293,15 +299,15 @@ export function parseProjectLineListRecords(
       'ответственный',
     ]);
 
-    const finalLineNumber = lineNumber || `Л-${idx + 1}`;
+    const finalLineNumber = lineNumber.trim();
 
     result.push({
       id: `ll-imp-${Date.now()}-${idx}`,
       objectName,
       rdCode,
       lineNumber: finalLineNumber,
-      uniqueLineId: buildUniqueLineId(rdCode, finalLineNumber),
-      lineName: lineName || `Технологическая линия ${finalLineNumber}`,
+      uniqueLineId: finalLineNumber ? buildUniqueLineId(rdCode, finalLineNumber) : '',
+      lineName: lineName.trim(),
       product,
       testContour,
       weldingNtd,

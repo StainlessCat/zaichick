@@ -83,7 +83,11 @@ function pickColumnValue(
       return String(val ?? '').trim();
     }
   }
-  if (typeof fallbackIndex === 'number' && entries[fallbackIndex]) {
+  if (
+    typeof fallbackIndex === 'number' &&
+    entries[fallbackIndex] &&
+    /^__EMPTY/i.test(entries[fallbackIndex][0])
+  ) {
     return String(entries[fallbackIndex][1] ?? '').trim();
   }
   return '';

@@ -159,7 +159,12 @@ export function parseWeldersImportRows(
 
     let certEntry: WelderNaksCert | null = null;
     if (certNumber) {
-      const certMethod: WeldingType = methodsFromCell[0] || 'РД';
+      const certMethod = (methodsFromCell[0] || '') as WeldingType;
+      if (!certMethod) {
+        warnings.push(
+          `Строка ${rowNum} (${rawStamp}): не указан способ сварки для удостоверения НАКС ${certNumber}.`
+        );
+      }
       const materialScopes: NaksMaterialScope[] | undefined =
         steelGroupsFromCell.length > 0
           ? steelGroupsFromCell.map((sg) => {
@@ -216,9 +221,8 @@ export function parseWeldersImportRows(
         certExpiryDate: expiryDate,
         lastWorkConfirmationDate,
         attestationArea: attestationArea || undefined,
-        allowedMethods:
-          methodsFromCell.length > 0 ? methodsFromCell : ['РАД', 'РД', 'РАД+РД'],
-        steelGroups: steelGroupsFromCell.length > 0 ? steelGroupsFromCell : ['М01'],
+        allowedMethods: methodsFromCell,
+        steelGroups: steelGroupsFromCell,
         minDiameterMm: minD,
         maxDiameterMm: maxD,
         minWallThicknessMm: minS,
@@ -316,10 +320,15 @@ export function parseNaksCertsSheet(
 
     const stampKey = stamp.toLowerCase();
     const fullName = String(getField(row, ['фио', 'фио сварщика', 'fullname']) ?? '').trim();
-    const method =
-      normalizeWeldingMethod(
-        String(getField(row, ['способ сварки', 'weldingtype']) ?? '')
-      ) || 'РД';
+    const parsedMethod = normalizeWeldingMethod(
+      String(getField(row, ['способ сварки', 'weldingtype']) ?? '')
+    );
+    if (!parsedMethod) {
+      warnings.push(
+        `Лист НАКС, строка ${rowNum} (${stamp}): не указан способ сварки для удостоверения ${certNumber}.`
+      );
+    }
+    const method = (parsedMethod || '') as WeldingType;
     const certKey = `${certNumber.toLowerCase()}::${method}`;
 
     let stampBucket = byStampAndCert.get(stampKey);
@@ -500,10 +509,9 @@ export function parseAdmissionSheetsSheet(
 
     const fullName = String(getField(row, ['фио', 'фио сварщика', 'fullname']) ?? '').trim();
     const stampKey = stamp.toLowerCase();
-    const kssMethod =
-      normalizeWeldingMethod(
-        String(getField(row, ['способ сварки ксс', 'способ сварки', 'weldingtype']) ?? '')
-      ) || 'РД';
+    const kssMethod = (normalizeWeldingMethod(
+      String(getField(row, ['способ сварки ксс', 'способ сварки', 'weldingtype']) ?? '')
+    ) || '') as WeldingType;
     const scopeMethod = normalizeWeldingMethod(
       String(getField(row, ['способ в области', 'scopeweldingtype']) ?? '')
     );

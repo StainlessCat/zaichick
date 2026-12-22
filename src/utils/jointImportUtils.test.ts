@@ -32,7 +32,44 @@ describe('jointImportUtils — gostJointType import', () => {
     expect(normalizeGostJointType('У4')).toBe('У4');
     expect(normalizeGostJointType('Y4')).toBe('У4');
     expect(normalizeGostJointType('c17')).toBe('С17');
-    expect(normalizeGostJointType('')).toBe('С17');
+    expect(normalizeGostJointType('')).toBe('');
+  });
+
+  it('does not fabricate synthetic defaults for empty joint fields', () => {
+    const result = parseAndValidateJointsImport(
+      [
+        {
+          'Шифр РД': '0092.049-ТХ3',
+          'Номер линии': 'ФП1.2/1',
+          'Номер стыка': '010',
+        },
+      ],
+      [{ ...sampleLine, rkPercent: 0, uzkPercent: 0, pvkPercent: 0, testContour: '' }],
+      [],
+      [],
+      [],
+      'УКПГ-2В',
+      '0092.049-ТХ3'
+    );
+
+    expect(result.errorCount).toBe(0);
+    expect(result.rows).toHaveLength(1);
+    const row = result.rows[0];
+    expect(row.diameterMm).toBe(0);
+    expect(row.wallThickness).toBe(0);
+    expect(row.elem1Name).toBe('');
+    expect(row.elem1Material).toBe('');
+    expect(row.elem1Ntd).toBe('');
+    expect(row.elem2Name).toBe('');
+    expect(row.elem2Material).toBe('');
+    expect(row.elem2Ntd).toBe('');
+    expect(row.techCardNumber).toBe('');
+    expect(row.weldingType).toBe('');
+    expect(row.weldingMaterials).toBe('');
+    expect(row.gostJointType).toBe('');
+    expect(row.contour).toBe('');
+    expect(row.jointToImport?.weldingPosition).toBe('');
+    expect(row.jointToImport?.ndtType).toBe('Не требуется');
   });
 
   it('preserves У4 from official template header "Тип соединения (ГОСТ 16037-80)"', () => {

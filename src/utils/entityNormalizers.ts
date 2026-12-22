@@ -18,11 +18,13 @@ import {
  */
 
 export function normalizeTechCard(tc: Partial<TechCardItem>): TechCardItem {
-  const primaryComb = (tc.elementCombination as ElementCombination) || 'Труба+Труба';
+  const primaryComb = (tc.elementCombination as ElementCombination) || ('' as ElementCombination);
   const combinations =
     Array.isArray(tc.elementCombinations) && tc.elementCombinations.length > 0
       ? Array.from(new Set(tc.elementCombinations))
-      : [primaryComb];
+      : primaryComb
+        ? [primaryComb]
+        : [];
 
   return {
     id: tc.id || `tc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -30,19 +32,19 @@ export function normalizeTechCard(tc: Partial<TechCardItem>): TechCardItem {
     facilityId: tc.facilityId ?? null,
     objectName: tc.objectName ? tc.objectName.trim() : undefined,
     number: tc.number || '',
-    title: tc.title || tc.number || 'Технологическая карта сварки',
-    weldingType: (tc.weldingType as WeldingType) || 'РД',
-    jointKind: (tc.jointKind as JointKind) || 'Стыковое',
+    title: tc.title || '',
+    weldingType: (tc.weldingType || '') as WeldingType,
+    jointKind: (tc.jointKind || '') as JointKind,
     elementCombination: combinations[0] || primaryComb,
     elementCombinations: combinations,
-    ntd: tc.ntd || 'СТО Газпром 15-1.1-002-2023',
+    ntd: tc.ntd || '',
     steelGroup: tc.steelGroup || '',
     steelStrengthClass: tc.steelStrengthClass,
     maxCarbonEquivalent: tc.maxCarbonEquivalent ?? null,
     minDiameterMm: Number(tc.minDiameterMm) || 0,
-    maxDiameterMm: Number(tc.maxDiameterMm) || 9999,
+    maxDiameterMm: Number(tc.maxDiameterMm) || 0,
     minWallThicknessMm: Number(tc.minWallThicknessMm) || 0,
-    maxWallThicknessMm: Number(tc.maxWallThicknessMm) || 999,
+    maxWallThicknessMm: Number(tc.maxWallThicknessMm) || 0,
     maxJoinedWallThicknessMm: tc.maxJoinedWallThicknessMm ?? null,
     recommendedMaterials: tc.recommendedMaterials || '',
     rootPassMaterials: tc.rootPassMaterials || undefined,
@@ -70,7 +72,7 @@ export function normalizeTechCard(tc: Partial<TechCardItem>): TechCardItem {
     documentCode: tc.documentCode,
     revision: tc.revision,
     isSpecialProcess: Boolean(tc.isSpecialProcess),
-    approvalStatus: tc.approvalStatus || 'Утверждена',
+    approvalStatus: tc.approvalStatus,
     approvedDate: tc.approvedDate,
     approvalSignatories: Array.isArray(tc.approvalSignatories)
       ? tc.approvalSignatories.map((s) => ({ ...s }))
@@ -126,7 +128,7 @@ export function normalizeWelderProfile(w: Partial<WelderProfile>): WelderProfile
   if (certs.length === 0 && w.allowedMethods && w.allowedMethods.length > 0) {
     certs = w.allowedMethods.map((m) => ({
       weldingType: m as WeldingType,
-      certNumber: w.certNumber || 'НАКС',
+      certNumber: w.certNumber || '',
       issueDate: w.certIssueDate,
       expiryDate: w.certExpiryDate,
       lastWorkConfirmationDate: w.lastWorkConfirmationDate,
@@ -135,7 +137,7 @@ export function normalizeWelderProfile(w: Partial<WelderProfile>): WelderProfile
   if (certs.length === 0 && w.certNumber) {
     certs = [
       {
-        weldingType: 'РД',
+        weldingType: '' as WeldingType,
         certNumber: w.certNumber,
         issueDate: w.certIssueDate,
         expiryDate: w.certExpiryDate,
@@ -179,7 +181,7 @@ export function normalizeWelderProfile(w: Partial<WelderProfile>): WelderProfile
             : undefined,
         }))
       : undefined,
-    allowedMethods: w.allowedMethods && w.allowedMethods.length > 0 ? w.allowedMethods : ['РД'],
+    allowedMethods: Array.isArray(w.allowedMethods) ? w.allowedMethods : [],
     naksCerts: certs,
     crewForeman: w.crewForeman || '',
     steelGroups: w.steelGroups,
@@ -205,8 +207,8 @@ export function normalizeMaterialCertificate(
       m.electrodeLengthMm !== null && m.electrodeLengthMm !== undefined
         ? Number(m.electrodeLengthMm)
         : null,
-    materialType: m.materialType || 'Электроды покрытые',
-    weldingMethod: (m.weldingMethod as WeldingType) || 'РД',
+    materialType: (m.materialType || '') as WeldingMaterialCertificate['materialType'],
+    weldingMethod: (m.weldingMethod || '') as WeldingType,
     batchNumber: m.batchNumber || '',
     certificateNumber: m.certificateNumber || '',
     incomingControlAct: m.incomingControlAct || '',
@@ -233,8 +235,8 @@ export function normalizeWeldJoint(j: Partial<WeldJoint>): WeldJoint {
     contour: j.contour || '',
     lineNumber: j.lineNumber || '',
     jointType: j.jointType || 'Монтажный',
-    weldingType: (j.weldingType as WeldingType) || 'РД',
-    jointKind: (j.jointKind as JointKind) || 'Стыковое',
+    weldingType: j.weldingType || '',
+    jointKind: j.jointKind,
     diameterMm: Number(j.diameterMm) || 0,
     diameterInch: j.diameterInch || '',
     wallThickness: Number(j.wallThickness) || 0,
@@ -251,7 +253,7 @@ export function normalizeWeldJoint(j: Partial<WeldJoint>): WeldJoint {
     vikDate: j.vikDate || '',
     vikResult: j.vikResult || 'Не проводился',
     vikInspector: j.vikInspector || '',
-    ndtType: j.ndtType || 'РК',
+    ndtType: j.ndtType || 'Не требуется',
     ndtResult: j.ndtResult || 'Не проводился',
     version: j.version ?? 1,
     updatedAt: j.updatedAt || new Date().toISOString(),
@@ -269,8 +271,8 @@ export function normalizeProjectLineItem(l: Partial<ProjectLineItem>): ProjectLi
     objectName: l.objectName || '',
     product: l.product || '',
     testContour: l.testContour || '',
-    weldingNtd: l.weldingNtd || 'СТО Газпром 15-1.1-002-2023',
-    controlNtd: l.controlNtd || 'СТО Газпром 15-1.1-002-2023',
+    weldingNtd: l.weldingNtd || '',
+    controlNtd: l.controlNtd || '',
     qualityLevel: l.qualityLevel || '',
     pipelineCategory: l.pipelineCategory || '',
     workingPressure: l.workingPressure || '',

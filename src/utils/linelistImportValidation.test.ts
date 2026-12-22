@@ -4,6 +4,7 @@ import {
   selectActionableImportItems,
   validateLineListImportPreview,
 } from './linelistImportValidation';
+import { parseProjectLineListRecords } from './linelistUtils';
 
 function makeLine(overrides: Partial<ProjectLineItem> = {}): ProjectLineItem {
   return {
@@ -72,5 +73,42 @@ describe('linelistImportValidation', () => {
     // In 'update' mode new rows + unlocked DB duplicates are actionable (locked DB duplicates excluded)
     const updateItems = selectActionableImportItems(summary, 'update');
     expect(updateItems.map((i) => i.id)).toEqual(['p-1', 'p-3']);
+  });
+
+  it('parseProjectLineListRecords does not fabricate line numbers, names, or steal unrelated columns', () => {
+    const parsed = parseProjectLineListRecords(
+      [
+        {
+          'Шифр РД': 'РД-001',
+          'Номер линии': '',
+          'Наименование линии': 'Газопровод топливный',
+        },
+        {
+          'Шифр РД': 'РД-001',
+          'Номер линии': 'Л-10',
+          'Продукт': 'Газ',
+        },
+      ],
+      'КС-9',
+      'РД-001'
+    );
+
+    expect(parsed).toHaveLength(2);
+    // Empty lineNumber stays empty (NOT auto-generated Л-1) and is flagged invalid by validator
+    expect(parsed[0].lineNumber).toBe('');
+    expect(parsed[0].uniqueLineId).toBe('');
+    expect(parsed[0].product).toBe('');
+
+    // Empty lineName stays empty (NOT "Технологическая линия Л-10")
+    expect(parsed[1].lineNumber).toBe('Л-10');
+    expect(parsed[1].lineName).toBe('');
+    expect(parsed[1].product).toBe('Газ');
+    expect(parsed[1].testContour).toBe('');
+    expect(parsed[1].weldingNtd).toBe('');
+
+    const summary = validateLineListImportPreview(parsed, []);
+    expect(summary.invalidCount).toBe(1);
+    expect(summary.rows[0].reasons).toContain('Не указан номер линии');
+    expect(summary.newCount).toBe(1);
   });
 });

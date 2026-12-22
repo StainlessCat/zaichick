@@ -3,6 +3,7 @@ import { parseSpreadsheetFile, triggerBlobDownload } from './excelUtils';
 import {
   JointKind,
   LRVItem,
+  NdtMethod,
   ProjectLineItem,
   TechCardItem,
   WeldJoint,
@@ -122,11 +123,11 @@ export function extractDiameterAndThickness(
  * Нормализует тип сварного соединения по ГОСТ 16037-80 (заменяет латиницу 'C'/'Y' на кириллицу)
  */
 export function normalizeGostJointType(rawType: unknown): string {
-  if (!rawType) return 'С17';
+  if (!rawType) return '';
   let str = String(rawType).trim().toUpperCase();
   // Замена латинских символов на кириллицу
   str = str.replace(/^C/i, 'С').replace(/^Y/i, 'У').replace(/^T/i, 'Т');
-  return str || 'С17';
+  return str;
 }
 
 /**
@@ -138,7 +139,7 @@ export function parseAndValidateJointsImport(
   lrvCatalog: LRVItem[],
   techCards: TechCardItem[],
   existingJoints: WeldJoint[],
-  defaultObjectName = 'УКПГ-2В Бованенковское НГКМ',
+  defaultObjectName = '',
   defaultRdCode = '',
   allowedRdCodes?: string[]
 ): JointImportParseResult {
@@ -322,7 +323,7 @@ export function parseAndValidateJointsImport(
     // 2. АВТОПРИВЯЗКА К ЛАЙНЛИСТУ
     const uniqueLineId = buildUniqueLineId(rdCode, lineNumber);
     let objectName = defaultObjectName;
-    let contour = 'Контур испытаний';
+    let contour = '';
     let matchedLine: ProjectLineItem | undefined;
 
     if (rdCode && lineNumber) {
@@ -371,23 +372,23 @@ export function parseAndValidateJointsImport(
       }
     }
 
-    // 4. АВТОПРИВЯЗКА К КАТАЛОГУ ЛРВ
+    // 4. АВТОПРИВЯЗКА К КАТАЛОГУ ЛРВ (без заглушек — если не указано, остаётся пустым)
     let matchedLrv1: LRVItem | undefined;
     let matchedLrv2: LRVItem | undefined;
 
-    let elem1Name = 'Труба бесшовная';
-    let elem1Material = '09Г2С';
-    let elem1Ntd = 'ГОСТ 8732-78';
+    let elem1Name = '';
+    let elem1Material = '';
+    let elem1Ntd = '';
     let elem1Manufacturer = '';
-    let elem1DiameterMm = diameter || 159;
-    let elem1WallThickness = thickness || 8.0;
+    let elem1DiameterMm = diameter || 0;
+    let elem1WallThickness = thickness || 0;
 
-    let elem2Name = 'Отвод крутоизогнутый 90°';
-    let elem2Material = '09Г2С';
-    let elem2Ntd = 'ГОСТ 17375-2001';
+    let elem2Name = '';
+    let elem2Material = '';
+    let elem2Ntd = '';
     let elem2Manufacturer = '';
-    let elem2DiameterMm = diameter || 159;
-    let elem2WallThickness = thickness || 8.0;
+    let elem2DiameterMm = diameter || 0;
+    let elem2WallThickness = thickness || 0;
 
     if (lrv1Code) {
       const targetLrv1Lower = lrv1Code.toLowerCase();
@@ -518,21 +519,25 @@ export function parseAndValidateJointsImport(
       );
     }
 
-    // Итоговый диаметр и толщина стыка
-    const finalDiameter = diameter || elem1DiameterMm || 159;
-    const finalThickness = thickness || elem1WallThickness || 8.0;
+    // Итоговый диаметр и толщина стыка (без подстановки 159/8.0)
+    const finalDiameter = diameter || elem1DiameterMm || elem2DiameterMm || 0;
+    const finalThickness = thickness || elem1WallThickness || elem2WallThickness || 0;
 
     // 5. ПРОВЕРКА ЭКСТРЕМАЛЬНЫХ ГРАНИЦ ГЕОМЕТРИИ (BOUNDARY CHECKS)
-    if (finalDiameter < 10 || finalDiameter > 2520) {
+    if (finalDiameter === 0) {
+      warnings.push('Диаметр стыка не указан.');
+    } else if (finalDiameter < 10 || finalDiameter > 2520) {
       errors.push(
         `Недопустимый диаметр стыка (${finalDiameter} мм). Допустимый диапазон: 10…2520 мм.`
       );
     }
-    if (finalThickness < 1.0 || finalThickness > 150.0) {
+    if (finalThickness === 0) {
+      warnings.push('Толщина стенки стыка не указана.');
+    } else if (finalThickness < 1.0 || finalThickness > 150.0) {
       errors.push(
         `Недопустимая толщина стенки (${finalThickness} мм). Допустимый диапазон: 1.0…150.0 мм.`
       );
-    } else if (finalThickness >= finalDiameter / 2) {
+    } else if (finalDiameter > 0 && finalThickness >= finalDiameter / 2) {
       errors.push(
         `Физически невозможная геометрия трубы: толщина стенки (${finalThickness} мм) ≥ половины наружного диаметра (${
           finalDiameter / 2
@@ -542,29 +547,40 @@ export function parseAndValidateJointsImport(
 
     const jointKind: JointKind = isAngularWeldJoint(gostJointType) ? 'Угловое' : 'Стыковое';
 
-    // 6. АВТОПРИВЯЗКА К ТЕХКАРТЕ (с учетом типа соединения, марки стали, диаметра и толщины)
+    // 6. АВТОПРИВЯЗКА К ТЕХКАРТЕ (только по реальному совпадению параметров, без заглушек)
     const tcCandidates = techCards.filter((tc) => tc.jointKind === jointKind);
     const tcPool = tcCandidates.length > 0 ? tcCandidates : techCards;
+    const hasMaterial = Boolean(elem1Material.trim());
+    const hasDims = finalDiameter > 0 && finalThickness > 0;
     const matchedTc =
-      tcPool.find(
-        (tc) =>
-          (tc.steelGroup.includes(elem1Material) ||
-            tc.title.includes(elem1Material)) &&
-          finalDiameter >= tc.minDiameterMm &&
-          finalDiameter <= tc.maxDiameterMm &&
-          finalThickness >= tc.minWallThicknessMm &&
-          finalThickness <= tc.maxWallThicknessMm
-      ) ||
-      tcPool.find(
-        (tc) =>
-          tc.steelGroup.includes(elem1Material) ||
-          tc.title.includes(elem1Material) ||
-          tc.number.includes(elem1Material)
-      ) ||
-      tcPool[0];
+      hasMaterial && hasDims
+        ? tcPool.find(
+            (tc) =>
+              (tc.steelGroup.includes(elem1Material) ||
+                tc.title.includes(elem1Material)) &&
+              finalDiameter >= tc.minDiameterMm &&
+              finalDiameter <= tc.maxDiameterMm &&
+              finalThickness >= tc.minWallThicknessMm &&
+              finalThickness <= tc.maxWallThicknessMm
+          ) ||
+          tcPool.find(
+            (tc) =>
+              tc.steelGroup.includes(elem1Material) ||
+              tc.title.includes(elem1Material) ||
+              tc.number.includes(elem1Material)
+          )
+        : hasMaterial
+          ? tcPool.find(
+              (tc) =>
+                tc.steelGroup.includes(elem1Material) ||
+                tc.title.includes(elem1Material) ||
+                tc.number.includes(elem1Material)
+            )
+          : undefined;
 
     if (
       matchedTc &&
+      hasDims &&
       (finalDiameter < matchedTc.minDiameterMm ||
         finalDiameter > matchedTc.maxDiameterMm ||
         finalThickness < matchedTc.minWallThicknessMm ||
@@ -575,10 +591,22 @@ export function parseAndValidateJointsImport(
       );
     }
 
-    const techCardNumber = matchedTc?.number || 'ТК-045-РАД/РД-01';
-    const weldingType = matchedTc?.weldingType || 'РАД+РД';
-    const weldingMaterials =
-      matchedTc?.recommendedMaterials || 'Св-08Г2С Ø2.0 / УОНИ-13/55 Ø3.0';
+    const techCardNumber = matchedTc?.number || '';
+    const weldingType = matchedTc?.weldingType || '';
+    const weldingMaterials = matchedTc?.recommendedMaterials || '';
+
+    // Метод НК определяется строго по процентам контроля линии из лайнлиста
+    const resolvedNdtType: NdtMethod = matchedLine
+      ? matchedLine.rkPercent > 0 && matchedLine.uzkPercent > 0
+        ? 'РК+УЗК'
+        : matchedLine.rkPercent > 0
+          ? 'РК'
+          : matchedLine.uzkPercent > 0
+            ? 'УЗК'
+            : matchedLine.pvkPercent > 0
+              ? 'ПВК'
+              : 'Не требуется'
+      : 'Не требуется';
 
     // Определение статуса строки
     const status: 'valid' | 'warning' | 'error' =
@@ -603,8 +631,11 @@ export function parseAndValidateJointsImport(
         jointKind,
         jointType: 'Монтажный',
         diameterMm: finalDiameter,
-        diameterInch: mmToInchDiameter(finalDiameter),
-        equivDiameterInch: calculateEquivalentDiaInch(finalDiameter, finalThickness),
+        diameterInch: finalDiameter > 0 ? mmToInchDiameter(finalDiameter) : '',
+        equivDiameterInch:
+          finalDiameter > 0 && finalThickness > 0
+            ? calculateEquivalentDiaInch(finalDiameter, finalThickness)
+            : 0,
         wallThickness: finalThickness,
         lrv1Code: lrv1Code || '',
         elem1Name,
@@ -626,7 +657,7 @@ export function parseAndValidateJointsImport(
         elem2Length: '',
         weldingType,
         gostJointType,
-        weldingPosition: 'В1',
+        weldingPosition: '',
         weldingDate: '',
         welderStamp: '',
         welderStampsList: [],
@@ -641,7 +672,7 @@ export function parseAndValidateJointsImport(
         vikResult: 'Не проводился',
         vikDate: '',
         vikInspector: '',
-        ndtType: 'РК',
+        ndtType: resolvedNdtType,
         ndtDate: '',
         ndtResult: 'Не проводился',
         ndtInspector: '',
