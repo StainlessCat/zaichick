@@ -136,18 +136,18 @@ export function useJointPassportForm({
 
   const fallbackEmptyFac: FacilityObject = {
     id: 'fac-empty',
-    name: defaultObjectName || 'Новый объект',
-    shortName: defaultObjectName || 'Новый объект',
-    region: 'ЯНАО',
-    weatherStation: 'Метеостанция объекта',
-    latitude: 66.53,
-    longitude: 66.6,
+    name: defaultObjectName || '',
+    shortName: defaultObjectName || '',
+    region: '',
+    weatherStation: '',
+    latitude: 0,
+    longitude: 0,
     rdCodes: defaultRdCode
       ? [
           {
             code: defaultRdCode,
-            title: 'Рабочая документация',
-            contours: ['Основной контур'],
+            title: '',
+            contours: [],
           },
         ]
       : [],

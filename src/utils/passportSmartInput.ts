@@ -102,7 +102,7 @@ export function createBlankJointForCreateMode(
     vikDate: '',
     vikResult: 'Не проводился',
     vikInspector: '',
-    ndtType: 'РК',
+    ndtType: 'Не требуется',
     ndtReportNumber: '',
     ndtDate: '',
     ndtResult: 'Не проводился',
