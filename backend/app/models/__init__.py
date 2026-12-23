@@ -1,4 +1,5 @@
 from app.core.database import Base
+from app.models.aosr import AosrAct
 from app.models.audit import AuditLog
 from app.models.enums import (
     CircuitTestStatusEnum,
@@ -60,6 +61,7 @@ from app.models.welding_tech import (
 )
 
 __all__ = [
+    "AosrAct",
     "AppSetting",
     "AuditLog",
     "Base",

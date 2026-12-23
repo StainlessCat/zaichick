@@ -113,7 +113,7 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
                 width: STO_STICKY_COL_WIDTH,
                 minWidth: STO_STICKY_COL_WIDTH,
               }}
-              className="no-print journal-sticky-col bg-[#162a78] text-white text-center font-bold text-[11px] px-2 py-2 border-r border-b border-[#0f1f5c] shadow-[2px_0_5px_-1px_rgba(15,23,42,0.3)] align-middle"
+              className="no-print journal-sticky-col bg-[#1e3799] text-white text-center font-bold text-[11px] px-2 py-2 border-r border-b border-white/20 shadow-[2px_0_5px_-1px_rgba(15,23,42,0.22)] align-middle"
               title="Закреплённый идентификатор стыка для удобной прокрутки 49 граф"
             >
               № · Стык
@@ -134,7 +134,7 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
             {/* Группа граф 11..14: Маркировка сварного соединения */}
             <th
               colSpan={4}
-              className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-[#162a78] bg-[#1a3188]"
+              className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-white/20 bg-[#1e3799]"
             >
               Маркировка сварного соединения
             </th>
@@ -148,7 +148,7 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
             {/* Группа граф 19..20: Соблюдение технологии */}
             <th
               colSpan={2}
-              className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-[#162a78] bg-[#1a3188]"
+              className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-white/20 bg-[#1e3799]"
             >
               Соблюдение технологии
             </th>
@@ -156,7 +156,7 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
             {/* Группа граф 21..31: Приемка сварного соединения */}
             <th
               colSpan={11}
-              className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-[#162a78] bg-[#1a3188]"
+              className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-white/20 bg-[#1e3799]"
             >
               Приемка сварного соединения
             </th>
@@ -166,7 +166,7 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
                 {/* Группа граф 32..37: Сведения о проведении ремонта */}
                 <th
                   colSpan={6}
-                  className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-[#162a78] bg-[#1a3188]"
+                  className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-white/20 bg-[#1e3799]"
                 >
                   Сведения о проведении ремонта
                 </th>
@@ -174,7 +174,7 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
                 {/* Группа граф 38..48: Приемка сварного соединения после ремонта */}
                 <th
                   colSpan={11}
-                  className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-[#162a78] bg-[#1a3188]"
+                  className="px-2.5 py-2 text-center font-bold text-[11px] border-r border-b border-white/20 bg-[#1e3799]"
                 >
                   Приемка сварного соединения после ремонта
                 </th>
@@ -200,19 +200,19 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
             {/* Подгруппы граф 21..31 (Приемка сварного соединения) */}
             <th
               colSpan={3}
-              className="px-2 py-1.5 text-center font-semibold text-[11px] border-r border-b border-[#162a78] bg-[#1b338c]"
+              className="px-2 py-1.5 text-center font-semibold text-[11px] border-r border-b border-white/20 bg-[#1e3799]"
             >
               по результатам контроля ВИК
             </th>
             <th
               colSpan={4}
-              className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
+              className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-white/20 bg-[#1e3799]"
             >
               по результатам контроля физическими методами или механическим испытаниям (заключение о годности сварного соединения, номер, дата заключения)
             </th>
             <th
               colSpan={4}
-              className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
+              className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-white/20 bg-[#1e3799]"
             >
               по результатам контроля физическими методами (заключение о годности сварного соединения, номер, дата заключения)
             </th>
@@ -230,19 +230,19 @@ export const JournalStoTable: React.FC<JournalStoTableProps> = ({
                 {/* Подгруппы граф 38..48 (Приемка сварного соединения после ремонта) */}
                 <th
                   colSpan={3}
-                  className="px-2 py-1.5 text-center font-semibold text-[11px] border-r border-b border-[#162a78] bg-[#1b338c]"
+                  className="px-2 py-1.5 text-center font-semibold text-[11px] border-r border-b border-white/20 bg-[#1e3799]"
                 >
                   по результатам контроля ВИК
                 </th>
                 <th
                   colSpan={4}
-                  className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
+                  className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-white/20 bg-[#1e3799]"
                 >
                   по результатам контроля физическими методами или механическим испытаниям (заключение о годности сварного соединения, номер, дата заключения)
                 </th>
                 <th
                   colSpan={4}
-                  className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-[#162a78] bg-[#1b338c]"
+                  className="px-2 py-1.5 text-center font-semibold text-[11px] leading-snug border-r border-b border-white/20 bg-[#1e3799]"
                 >
                   по результатам контроля физическими методами (заключение о годности сварного соединения, номер, дата заключения)
                 </th>

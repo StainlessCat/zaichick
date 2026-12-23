@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ClipboardList, FolderKanban, Users } from 'lucide-react';
+import { ClipboardList, FileCheck2, FolderKanban, Users } from 'lucide-react';
 import { LineSpecificationView } from '../specification/LineSpecificationView';
 import { WelderListView } from '../welderLists/WelderListView';
+import { AosrView } from '../aosr/AosrView';
 
-export type IdPackageTab = 'specification' | 'welder_lists';
+export type IdPackageTab = 'specification' | 'welder_lists' | 'aosr';
 
 interface IdPackageViewProps {
   initialTab?: IdPackageTab;
@@ -16,7 +17,7 @@ export const IdPackageView: React.FC<IdPackageViewProps> = ({ initialTab }) => {
     if (initialTab) return initialTab;
     try {
       const saved = window.localStorage.getItem(STORAGE_TAB_KEY);
-      if (saved === 'specification' || saved === 'welder_lists') return saved;
+      if (saved === 'specification' || saved === 'welder_lists' || saved === 'aosr') return saved;
     } catch {
       // ignore
     }
@@ -74,10 +75,28 @@ export const IdPackageView: React.FC<IdPackageViewProps> = ({ initialTab }) => {
             <Users className="w-3.5 h-3.5" />
             <span>Список сварщиков</span>
           </button>
+          <button
+            type="button"
+            onClick={() => handleSelectTab('aosr')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'aosr'
+                ? 'bg-[#1e3799] text-white shadow-2xs'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            <FileCheck2 className="w-3.5 h-3.5" />
+            <span>АОСР</span>
+          </button>
         </div>
       </div>
 
-      {activeTab === 'specification' ? <LineSpecificationView /> : <WelderListView />}
+      {activeTab === 'specification' ? (
+        <LineSpecificationView />
+      ) : activeTab === 'welder_lists' ? (
+        <WelderListView />
+      ) : (
+        <AosrView />
+      )}
     </div>
   );
 };

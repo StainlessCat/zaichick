@@ -276,7 +276,6 @@ export const ReadinessTable: React.FC<ReadinessTableProps> = ({
               )}
               <th
                 style={{
-                  width: getColumnWidth('action'),
                   minWidth: getColumnWidth('action'),
                 }}
                 className="relative py-3 px-3 font-semibold text-center whitespace-nowrap"

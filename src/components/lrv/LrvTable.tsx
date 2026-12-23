@@ -98,14 +98,23 @@ export const LrvTable: React.FC<LrvTableProps> = ({
   const activeColumns = LRV_COLUMN_DEFINITIONS.filter((def) => visibleColumns.includes(def.key));
   const totalColSpan = 1 + (showCheckboxes ? 1 : 0) + activeColumns.length + (showActionsCol ? 1 : 0);
   const lrvCodeLeftOffset = showCheckboxes ? 72 : 36;
+  const actionsColWidth = canEditCatalog ? 168 : 88;
+  const totalTableWidth =
+    36 +
+    (showCheckboxes ? 36 : 0) +
+    activeColumns.reduce((sum, col) => sum + getColumnWidth(col.key, col.defaultWidth), 0) +
+    (showActionsCol ? actionsColWidth : 0);
 
   const allSelected =
     items.length > 0 && items.every((item) => selectedLrvIds.includes(item.id));
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-      <div className="overflow-x-auto max-h-[68vh] overflow-y-auto">
-        <table className="w-full text-left border-collapse table-fixed">
+      <div className="overflow-x-auto overflow-y-auto min-h-[260px] max-h-[calc(100vh-340px)] table-scroll-container">
+        <table
+          style={{ width: totalTableWidth, minWidth: '100%' }}
+          className="text-left border-collapse table-fixed"
+        >
           <thead className="sticky top-0 z-20">
             <tr className="bg-[#1e3799] text-white text-[11px] font-semibold select-none">
               <th
@@ -186,7 +195,7 @@ export const LrvTable: React.FC<LrvTableProps> = ({
 
               {showActionsCol && (
                 <th
-                  style={{ width: canEditCatalog ? 112 : 74, minWidth: canEditCatalog ? 112 : 74 }}
+                  style={{ width: actionsColWidth, minWidth: actionsColWidth }}
                   className="px-2.5 py-2.5 text-center whitespace-nowrap bg-[#1e3799]"
                 >
                   Действия
