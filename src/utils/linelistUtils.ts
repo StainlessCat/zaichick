@@ -452,12 +452,13 @@ export function parseLrvCatalogRecords(
       3
     ).replace(/^ст\.?\s*/i, '');
     const ntd = getField(row, ['нтд (гост / ту)', 'нтд', 'гост', 'ту', 'стандарт'], 4);
+    const rawManufacturer = getField(
+      row,
+      ['завод-изготовитель', 'завод', 'изготовитель', 'производитель'],
+      5
+    );
     const manufacturer =
-      getField(
-        row,
-        ['завод-изготовитель', 'завод', 'изготовитель', 'производитель'],
-        5
-      ) || undefined;
+      rawManufacturer && rawManufacturer !== '0' ? rawManufacturer : undefined;
 
     const dualMatch = shortName.match(
       /(\d+)[xх×](\d+(?:[.,]\d+)?)\s*-\s*(\d+)[xх×](\d+(?:[.,]\d+)?)/i
@@ -583,7 +584,7 @@ export function parseLrvCatalogRecords(
       category: rawCategory,
     });
     const connectionType =
-      itemCategory === 'ЗРА'
+      rawConnectionType || itemCategory === 'ЗРА'
         ? detectLrvConnectionType(shortName, rawConnectionType)
         : undefined;
 
@@ -629,7 +630,7 @@ export function parseLrvCatalogRecords(
       lrvCode: finalCode,
       rdCode,
       objectName,
-      shortName: shortName || 'Деталь трубопровода',
+      shortName,
       category: itemCategory,
       masterSubcategory,
       connectionType,

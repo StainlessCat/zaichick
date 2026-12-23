@@ -233,7 +233,7 @@ class LrvItemCreate(BaseModel):
     lrv_code: str = Field(min_length=1, max_length=128)
     rd_code: str = Field(min_length=1, max_length=255)
     object_name: str = Field(min_length=1, max_length=255)
-    short_name: str = Field(min_length=1, max_length=255)
+    short_name: str = Field(default="", max_length=255)
     category: LrvElementCategoryEnum | None = None
     material_scope: Literal["piping", "welding_consumable", "general"] | None = None
     connection_type: str | None = None

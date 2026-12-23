@@ -22,16 +22,47 @@ describe('lrvMaterialHelpers', () => {
     expect(checkDnOdMismatch(150, 159)).toBeNull();
   });
 
-  it('builds full specification name from fields including marking without duplicates', () => {
+  it('builds fullName by engineering template (DN+PN+marking, marking-only, or Ø×S+steel)', () => {
     expect(
       buildLrvAutoFullName({
         shortName: 'Кран шаровой',
-        connectionType: 'Приварной',
-        marking: 'КШ-50-1-160-Г',
-        dn1: 50,
-        pnMpa: '16',
+        dn1: 1000,
+        pnMpa: '12.5',
+        marking: 'МВ 39183-1000-21 ЭГ',
       })
-    ).toBe('Кран шаровой приварной КШ-50-1-160-Г DN 50 PN 16,0 МПа');
+    ).toBe('Кран шаровой DN 1000 PN 12,5 МПа МВ 39183-1000-21 ЭГ');
+
+    // Empty PN is omitted (no "PN  МПа")
+    expect(
+      buildLrvAutoFullName({
+        shortName: 'Заглушка фланцевая',
+        dn1: 50,
+        marking: '4-50-16.0-09Г2С',
+      })
+    ).toBe('Заглушка фланцевая DN 50 4-50-16.0-09Г2С');
+
+    // Marking without DN
+    expect(
+      buildLrvAutoFullName({
+        shortName: 'Труба',
+        marking: 'ОШ-Е-1020х27,3-I-К60-И4-Т60/60',
+        diameterMm: 1020,
+        wallThickness: 27.3,
+        material: 'К60',
+      })
+    ).toBe('Труба ОШ-Е-1020х27,3-I-К60-И4-Т60/60');
+
+    // No DN and no marking -> Ø×S + steel
+    expect(
+      buildLrvAutoFullName({
+        shortName: 'Переход КП',
+        diameterMm: 57,
+        wallThickness: 5,
+        diameterMm2: 45,
+        wallThickness2: 4,
+        material: '09Г2С',
+      })
+    ).toBe('Переход КП 57х5-45х4 09Г2С');
 
     expect(
       resolveLrvDisplayFullName({

@@ -23,7 +23,12 @@ import { TechCardsDirectoryView } from './tech/TechCardsDirectoryView';
 import { MaterialsDirectoryView } from './tech/MaterialsDirectoryView';
 import { ResponsibleForemenDirectoryView } from './tech/ResponsibleForemenDirectoryView';
 import { useAuth, useAppContext } from '../context';
-import { computeTechUsageCounts, filterTechCardsByObject } from '../utils/weldingTechUtils';
+import {
+  computeTechUsageCounts,
+  filterTechCardsByObject,
+  filterWeldingMaterialsByObject,
+  matchesAdmissionSheetObjectScope,
+} from '../utils/weldingTechUtils';
 
 export type SaveActionResult = Promise<{ ok: boolean; error?: string } | void> | void;
 
@@ -80,8 +85,16 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
   );
 
   const totalAdmissionSheets = useMemo(
-    () => welders.reduce((sum, w) => sum + (w.admissionSheets?.length || 0), 0),
-    [welders]
+    () =>
+      welders.reduce(
+        (sum, w) =>
+          sum +
+          (w.admissionSheets || []).filter((sheet) =>
+            matchesAdmissionSheetObjectScope(sheet.objectName, app.selectedObjectName)
+          ).length,
+        0
+      ),
+    [welders, app.selectedObjectName]
   );
 
   const facilityNames = useMemo(
@@ -115,6 +128,16 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
         joints
       ),
     [techCards, app.selectedObjectName, selectedFacility?.id, joints]
+  );
+
+  const scopedMaterials = useMemo(
+    () =>
+      filterWeldingMaterialsByObject(
+        materials,
+        app.selectedObjectName,
+        selectedFacility?.id ?? null
+      ),
+    [materials, app.selectedObjectName, selectedFacility?.id]
   );
 
   const handleWelderDocumentsChanged = useCallback(
@@ -228,7 +251,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
                   : 'bg-slate-200/80 text-slate-700'
               }`}
             >
-              {materials.length}
+              {scopedMaterials.length}
             </span>
           </button>
 
@@ -303,7 +326,7 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
           facilities={app.derivedFacilities}
           selectedObjectName={app.selectedObjectName}
           selectedFacilityId={selectedFacility?.id ?? null}
-          materials={materials}
+          materials={scopedMaterials}
           usageCounts={usageCounts.techCardCounts}
           onSaveTechCard={onSaveTechCard}
           onDeleteTechCard={onDeleteTechCard}
@@ -315,7 +338,9 @@ export const WeldingTechView: React.FC<WeldingTechViewProps> = (props) => {
       {/* ВКЛАДКА 4: СВАРОЧНЫЕ МАТЕРИАЛЫ И ВХОДНОЙ КОНТРОЛЬ */}
       {activeTab === 'materials' && (
         <MaterialsDirectoryView
-          materials={materials}
+          materials={scopedMaterials}
+          selectedObjectName={app.selectedObjectName}
+          selectedFacilityId={selectedFacility?.id ?? null}
           usageCounts={usageCounts.materialCounts}
           onSaveMaterial={onSaveMaterial}
           onDeleteMaterial={onDeleteMaterial}

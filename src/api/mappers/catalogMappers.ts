@@ -1256,6 +1256,8 @@ export function mapMaterialDto(dto: Record<string, unknown>): WeldingMaterialCer
   return {
     id: String(dto.id || ''),
     version: Number(dto.version ?? 1),
+    facilityId: dto.facility_id ? String(dto.facility_id) : null,
+    objectName: dto.object_name ? String(dto.object_name) : undefined,
     brandAndDiameter: String(dto.brand_and_diameter || ''),
     diameterMm:
       dto.diameter_mm !== null && dto.diameter_mm !== undefined
@@ -1299,6 +1301,12 @@ export function mapMaterialToPayload(
 ): Record<string, unknown> {
   return {
     ...(includeVersion ? { version: mat.version ?? 1 } : { legacy_id: mat.id || null }),
+    facility_id:
+      mat.facilityId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(mat.facilityId)
+        ? mat.facilityId
+        : null,
+    object_name: asNullableStr(mat.objectName),
     brand_and_diameter: mat.brandAndDiameter,
     diameter_mm: asNullableFloat(mat.diameterMm),
     electrode_length_mm: asNullableFloat(mat.electrodeLengthMm),

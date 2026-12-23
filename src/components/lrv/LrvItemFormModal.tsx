@@ -437,6 +437,11 @@ export const LrvItemFormModal: React.FC<LrvItemFormModalProps> = ({
                       dn1,
                       dn2,
                       pnMpa,
+                      diameterMm: diameter,
+                      wallThickness: wall,
+                      diameterMm2: diameter2,
+                      wallThickness2: wall2,
+                      material,
                     });
                     if (generated) setFullName(generated);
                   }}

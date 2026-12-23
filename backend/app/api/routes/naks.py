@@ -519,6 +519,12 @@ async def create_material(
     mat = WeldingMaterial(
         id=uuid.uuid4(),
         legacy_id=payload.legacy_id,
+        facility_id=payload.facility_id,
+        object_name=(
+            payload.object_name.strip()
+            if payload.object_name and payload.object_name.strip()
+            else None
+        ),
         brand_and_diameter=payload.brand_and_diameter.strip(),
         diameter_mm=payload.diameter_mm,
         electrode_length_mm=payload.electrode_length_mm,

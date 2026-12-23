@@ -113,6 +113,27 @@ describe('specificationBuilder & Excel export (GOST 32569-2013 Form 1)', () => {
     expect(classifyLrvSection(lrvCatalog[0])).toBe(1);
     expect(classifyLrvSection(lrvCatalog[1])).toBe(2);
     expect(classifyLrvSection(lrvCatalog[2])).toBe(3);
+    // DB-loaded items have category='Труба' and masterSubcategory=undefined
+    expect(
+      classifyLrvSection({
+        category: 'Труба',
+        shortName: 'Труба',
+        fullName: 'Труба ОШ-Е-1020х27,3-I-К60',
+      })
+    ).toBe(1);
+    expect(
+      classifyLrvSection({
+        shortName: 'Труба БШ 108х6',
+        fullName: '',
+      })
+    ).toBe(1);
+    expect(
+      classifyLrvSection({
+        category: 'Отвод',
+        shortName: 'Отвод П90',
+        fullName: '',
+      })
+    ).toBe(2);
     expect(formatPnMpaWithKgf('12,5')).toBe('12,5 (125)');
     expect(formatPnMpaWithKgf('16')).toBe('16,0 (160)');
     expect(formatPipeMetersRu(21.675)).toBe('21,675 м');

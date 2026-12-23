@@ -21,18 +21,33 @@ import { resolveLrvDisplayFullName } from '../../utils/lrvMaterialHelpers';
  * 3 — Крепёжные детали, прокладки, опоры, пробки, заземление (не участвуют в сварке)
  */
 export function classifyLrvSection(item: Pick<LRVItem, 'masterSubcategory' | 'shortName' | 'fullName' | 'category'>): LineSpecSectionNo {
-  const sub = String(item.masterSubcategory || '').toLowerCase();
-  const title = `${item.shortName || ''} ${item.fullName || ''}`.toLowerCase();
+  const cat = String(item.category || '').trim().toLowerCase();
+  const sub = String(item.masterSubcategory || '').trim().toLowerCase();
+  const title = `${item.shortName || ''} ${item.fullName || ''}`.trim().toLowerCase();
 
-  if (sub === 'tube' || sub === 'труба' || /^\s*труб[аы]\b/u.test(title)) {
+  if (
+    cat === 'труба' ||
+    sub === 'tube' ||
+    sub === 'труба' ||
+    /^труб[аы](?:$|\s|[,.;(])/u.test(title)
+  ) {
     return 1;
   }
   if (
+    cat === 'отвод' ||
+    cat === 'переход' ||
+    cat === 'тройник' ||
+    cat === 'зра' ||
+    cat === 'кран' ||
+    cat === 'фланец' ||
+    cat === 'заглушка' ||
+    cat === 'штуцер' ||
+    cat === 'бобышка' ||
     sub === 'sdt' ||
     sub === 'zra' ||
     sub === 'flange' ||
     sub === 'weldolet' ||
-    /\b(отвод|тройник|переход|фланец|заглушк|клапан|кран|задвижк|вентил|компенсатор|бобышк|штуцер|муфт|патрубок|днище)\b/u.test(
+    /(?:^|[\s,.;(-])(отвод|тройник|переход|фланец|заглушк|клапан|кран|задвижк|вентил|компенсатор|бобышк|штуцер|муфт|патрубок|днищ|затвор)/u.test(
       title
     )
   ) {
@@ -100,11 +115,20 @@ function parseLengthMeters(raw?: string | null): number {
   return Number.isFinite(val) && val > 0 ? val : 0;
 }
 
-function estimateJointEndsPerPiece(item: Pick<LRVItem, 'masterSubcategory' | 'shortName' | 'fullName'>): number {
-  const sub = String(item.masterSubcategory || '').toLowerCase();
+function estimateJointEndsPerPiece(
+  item: Pick<LRVItem, 'category' | 'masterSubcategory' | 'shortName' | 'fullName'>
+): number {
+  const cat = String(item.category || '').trim().toLowerCase();
+  const sub = String(item.masterSubcategory || '').trim().toLowerCase();
   const title = `${item.shortName || ''} ${item.fullName || ''}`.toLowerCase();
-  if (sub === 'тройник' || /\bтройник\b/u.test(title)) return 3;
-  if (sub === 'фланец' || sub === 'заглушка' || /\b(фланец|заглушк|днище)\b/u.test(title)) {
+  if (cat === 'тройник' || sub === 'тройник' || /(?:^|[\s,.;(-])тройник/u.test(title)) return 3;
+  if (
+    cat === 'фланец' ||
+    cat === 'заглушка' ||
+    sub === 'фланец' ||
+    sub === 'заглушка' ||
+    /(?:^|[\s,.;(-])(фланец|заглушк|днищ)/u.test(title)
+  ) {
     return 1;
   }
   return 2;

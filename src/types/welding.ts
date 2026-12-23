@@ -776,6 +776,8 @@ export interface TechCardItem {
 export interface WeldingMaterialCertificate {
   id: string;
   version?: number;
+  facilityId?: string | null; // Привязка к ID объекта строительства
+  objectName?: string; // Привязка к объекту строительства
   brandAndDiameter: string; // Марка и диаметр (напр. Св-08Г2С Ø2.0 / УОНИ-13/55 Ø3.0)
   diameterMm?: number | null; // Диаметр сварочного материала (электрода / проволоки), мм
   electrodeLengthMm?: number | null; // Длина электрода L, мм

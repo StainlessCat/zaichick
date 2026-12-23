@@ -393,6 +393,13 @@ class WeldingMaterial(Base):
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     legacy_id: Mapped[str | None] = mapped_column(String(128), unique=True, nullable=True)
+    facility_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("facilities.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    object_name: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
     brand_and_diameter: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     diameter_mm: Mapped[float | None] = mapped_column(Float, nullable=True)
     electrode_length_mm: Mapped[float | None] = mapped_column(Float, nullable=True)

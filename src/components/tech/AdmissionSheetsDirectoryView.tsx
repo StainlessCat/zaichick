@@ -25,6 +25,7 @@ import {
   getWelderDocumentsForAdmissionSheet,
   syncLegacyAdmissionSheetFields,
 } from '../../utils/weldingLogic';
+import { matchesAdmissionSheetObjectScope } from '../../utils/weldingTechUtils';
 import {
   downloadAdmissionSheetXlsx,
   exportAdmissionSheetsRegistryToXlsx,
@@ -113,13 +114,16 @@ export const AdmissionSheetsDirectoryView: React.FC<
     const rows: FlattenedAdmissionRow[] = [];
     for (const w of welders) {
       for (const sheet of w.admissionSheets || []) {
+        if (!matchesAdmissionSheetObjectScope(sheet.objectName, defaultObjectName)) {
+          continue;
+        }
         rows.push({ welder: w, sheet });
       }
     }
     return rows.sort((a, b) =>
       (b.sheet.date || '').localeCompare(a.sheet.date || '')
     );
-  }, [welders]);
+  }, [welders, defaultObjectName]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

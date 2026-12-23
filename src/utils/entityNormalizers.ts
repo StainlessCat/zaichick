@@ -200,6 +200,8 @@ export function normalizeMaterialCertificate(
   return {
     id: m.id || `mat-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     version: m.version,
+    facilityId: m.facilityId ?? null,
+    objectName: m.objectName ? m.objectName.trim() : undefined,
     brandAndDiameter: m.brandAndDiameter || '',
     diameterMm:
       m.diameterMm !== null && m.diameterMm !== undefined ? Number(m.diameterMm) : null,

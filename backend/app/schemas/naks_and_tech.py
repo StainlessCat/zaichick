@@ -583,6 +583,8 @@ class TechCardOut(BaseModel):
 
 class WeldingMaterialCreate(BaseModel):
     legacy_id: str | None = None
+    facility_id: uuid.UUID | None = None
+    object_name: str | None = Field(default=None, max_length=255)
     brand_and_diameter: str = Field(min_length=1, max_length=255)
     diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     electrode_length_mm: float | None = Field(default=None, gt=0.0, le=2000.0)
@@ -603,6 +605,8 @@ class WeldingMaterialCreate(BaseModel):
 
 class WeldingMaterialUpdate(BaseModel):
     version: int = Field(ge=1)
+    facility_id: uuid.UUID | None = None
+    object_name: str | None = Field(default=None, max_length=255)
     brand_and_diameter: str | None = None
     diameter_mm: float | None = Field(default=None, gt=0.0, le=50.0)
     electrode_length_mm: float | None = Field(default=None, gt=0.0, le=2000.0)
@@ -625,6 +629,8 @@ class WeldingMaterialOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     legacy_id: str | None = None
+    facility_id: uuid.UUID | None = None
+    object_name: str | None = None
     brand_and_diameter: str
     diameter_mm: float | None = None
     electrode_length_mm: float | None = None

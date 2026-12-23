@@ -209,6 +209,52 @@ export function filterTechCardsByObject(
 }
 
 /**
+ * Фильтрует сварочные материалы строго по выбранному объекту строительства.
+ * При выборе «ALL» возвращает все записи; при выборе конкретного объекта —
+ * только материалы, привязанные к этому объекту (facilityId или objectName).
+ */
+export function filterWeldingMaterialsByObject(
+  materials: WeldingMaterialCertificate[],
+  selectedObjectName?: string | null,
+  selectedFacilityId?: string | null
+): WeldingMaterialCertificate[] {
+  const cleanSelectedName = (selectedObjectName || '').trim();
+  const normSelectedFacId = (selectedFacilityId || '').trim().toLowerCase();
+
+  if ((!cleanSelectedName || cleanSelectedName.toUpperCase() === 'ALL') && !normSelectedFacId) {
+    return materials;
+  }
+
+  const normSelectedName =
+    cleanSelectedName && cleanSelectedName.toUpperCase() !== 'ALL'
+      ? cleanSelectedName.toLowerCase()
+      : '';
+
+  return materials.filter((m) => {
+    const matFacId = (m.facilityId || '').trim().toLowerCase();
+    const matObjName = (m.objectName || '').trim().toLowerCase();
+    if (!matFacId && !matObjName) return false;
+    const matchesFacId = Boolean(normSelectedFacId && matFacId && matFacId === normSelectedFacId);
+    const matchesObjName = Boolean(normSelectedName && matObjName && matObjName === normSelectedName);
+    return matchesFacId || matchesObjName;
+  });
+}
+
+/**
+ * Проверяет принадлежность допускного листа КСС выбранному объекту строительства.
+ */
+export function matchesAdmissionSheetObjectScope(
+  sheetObjectName: string | undefined | null,
+  selectedObjectName?: string | null
+): boolean {
+  const cleanSelected = (selectedObjectName || '').trim();
+  if (!cleanSelected || cleanSelected.toUpperCase() === 'ALL') return true;
+  const sheetObj = (sheetObjectName || '').trim();
+  if (!sheetObj) return false;
+  return sheetObj.toLowerCase() === cleanSelected.toLowerCase();
+}
+
+/**
  * Находит технологическую карту для конкретного стыка с учётом его объекта строительства.
  * Исключает ложное совпадение с ТК другого объекта при одинаковом шифре.
  */

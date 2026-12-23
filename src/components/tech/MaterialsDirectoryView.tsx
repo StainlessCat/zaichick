@@ -33,6 +33,8 @@ import { WeldingMaterialEditModal } from './WeldingMaterialEditModal';
 
 export interface MaterialsDirectoryViewProps {
   materials: WeldingMaterialCertificate[];
+  selectedObjectName?: string;
+  selectedFacilityId?: string | null;
   usageCounts?: Map<string, number>;
   onSaveMaterial: (
     material: WeldingMaterialCertificate
@@ -43,9 +45,16 @@ export interface MaterialsDirectoryViewProps {
 
 type MaterialQuickStatusFilter = 'ALL' | 'Допущен в производство' | 'На испытании';
 
-function createEmptyMaterialDraft(): WeldingMaterialCertificate {
+function createEmptyMaterialDraft(scope?: {
+  objectName?: string;
+  facilityId?: string | null;
+}): WeldingMaterialCertificate {
+  const cleanObjectName =
+    scope?.objectName && scope.objectName !== 'ALL' ? scope.objectName.trim() : undefined;
   return {
     id: `wm-${Date.now()}`,
+    facilityId: scope?.facilityId ?? null,
+    objectName: cleanObjectName,
     brandAndDiameter: '',
     materialType: '' as WeldingMaterialCertificate['materialType'],
     weldingMethod: '' as WeldingType,
@@ -61,6 +70,8 @@ function createEmptyMaterialDraft(): WeldingMaterialCertificate {
 
 export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
   materials,
+  selectedObjectName,
+  selectedFacilityId,
   usageCounts,
   onSaveMaterial,
   onDeleteMaterial,
@@ -211,7 +222,7 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
   }>({ isOpen: false, item: null });
 
   const [matForm, setMatForm] = useState<WeldingMaterialCertificate>(() =>
-    createEmptyMaterialDraft()
+    createEmptyMaterialDraft({ objectName: selectedObjectName, facilityId: selectedFacilityId })
   );
   const [modalError, setModalError] = useState('');
 
@@ -229,7 +240,9 @@ export const MaterialsDirectoryView: React.FC<MaterialsDirectoryViewProps> = ({
       setMatForm({ ...item });
       setMatModal({ isOpen: true, item });
     } else {
-      setMatForm(createEmptyMaterialDraft());
+      setMatForm(
+        createEmptyMaterialDraft({ objectName: selectedObjectName, facilityId: selectedFacilityId })
+      );
       setMatModal({ isOpen: true, item: null });
     }
   };

@@ -93,9 +93,18 @@ export function checkDnOdMismatch(
   };
 }
 
+function formatCompactNumber(val: number | string | null | undefined): string {
+  const num = parsePositiveNum(val);
+  if (num === null) return '';
+  return String(num).replace('.', ',');
+}
+
 /**
- * Собирает полное наименование по спецификации из заполненных реквизитов карточки материала:
- * Краткое наименование + тип подсоединения + маркировка + DN + PN (без дублей).
+ * Собирает полное наименование по спецификации из заполненных реквизитов карточки материала
+ * по единому инженерному шаблону (через пробел, без запятых и без пустых артефактов):
+ * 1) Если задан DN:       <Краткое наименование> DN <DN>[ PN <PN> МПа][ <Маркировка>]
+ * 2) Если задана маркировка (без DN): <Краткое наименование> <Маркировка>
+ * 3) Иначе (без DN и маркировки):     <Краткое наименование>[ <Ø1>х<S1>[-<Ø2>х<S2>]][ <Материал>]
  */
 export function buildLrvAutoFullName(fields: {
   shortName?: string | null;
@@ -104,35 +113,60 @@ export function buildLrvAutoFullName(fields: {
   dn1?: number | string | null;
   dn2?: number | string | null;
   pnMpa?: string | null;
+  diameterMm?: number | string | null;
+  wallThickness?: number | string | null;
+  diameterMm2?: number | string | null;
+  wallThickness2?: number | string | null;
+  material?: string | null;
 }): string {
   const base = String(fields.shortName || '').trim();
-  const parts: string[] = [];
-  if (base) parts.push(base);
-
-  const joinedLower = () => parts.join(' ').toLowerCase();
-
-  const conn = String(fields.connectionType || '').trim();
-  if (conn && !joinedLower().includes(conn.toLowerCase())) {
-    parts.push(conn.toLowerCase());
-  }
-
   const marking = String(fields.marking || '').trim();
-  if (marking && !joinedLower().includes(marking.toLowerCase())) {
-    parts.push(marking);
-  }
-
+  const material = String(fields.material || '').trim();
   const d1 = parsePositiveNum(fields.dn1);
   const d2 = parsePositiveNum(fields.dn2);
-  if (d1 !== null && !/\bdn\s*\d+/iu.test(joinedLower())) {
-    const dnLabel = d2 !== null && d2 !== d1 ? `DN ${d1}×${d2}` : `DN ${d1}`;
-    parts.push(dnLabel);
+
+  const parts: string[] = [];
+  if (base) parts.push(base);
+  const joinedLower = () => parts.join(' ').toLowerCase();
+
+  // Ветка 1: элементы с DN (ЗРА, фланцы, оборудование, опоры с DN)
+  if (d1 !== null) {
+    if (!/\bdn\s*\d+/iu.test(joinedLower())) {
+      const dnLabel = d2 !== null && d2 !== d1 ? `DN ${d1}×${d2}` : `DN ${d1}`;
+      parts.push(dnLabel);
+    }
+    const pnRaw = String(fields.pnMpa || '').trim();
+    if (pnRaw && !/\bpn\s*\d+/iu.test(joinedLower())) {
+      const pnStr = formatCompactNumber(pnRaw) || pnRaw;
+      parts.push(`PN ${pnStr} МПа`);
+    }
+    if (marking && !joinedLower().includes(marking.toLowerCase())) {
+      parts.push(marking);
+    }
+    return parts.join(' ').trim();
   }
 
-  const pnRaw = String(fields.pnMpa || '').trim();
-  if (pnRaw && !/\bpn\s*\d+/iu.test(joinedLower())) {
-    const pnNum = parsePositiveNum(pnRaw);
-    const pnStr = pnNum !== null ? pnNum.toFixed(1).replace('.', ',') : pnRaw;
-    parts.push(`PN ${pnStr} МПа`);
+  // Ветка 2: элементы с маркировкой (трубы, отводы/тройники/переходы по ТУ, опоры, оборудование)
+  if (marking) {
+    if (!joinedLower().includes(marking.toLowerCase())) {
+      parts.push(marking);
+    }
+    return parts.join(' ').trim();
+  }
+
+  // Ветка 3: элементы без DN и без маркировки (СДТ по ГОСТ, штуцеры)
+  const od1 = formatCompactNumber(fields.diameterMm);
+  const wt1 = formatCompactNumber(fields.wallThickness);
+  const od2 = formatCompactNumber(fields.diameterMm2);
+  const wt2 = formatCompactNumber(fields.wallThickness2);
+  if (od1 && wt1) {
+    const dimStr = od2 && wt2 ? `${od1}х${wt1}-${od2}х${wt2}` : `${od1}х${wt1}`;
+    if (!joinedLower().includes(dimStr.toLowerCase())) {
+      parts.push(dimStr);
+    }
+  }
+  if (material && !joinedLower().includes(material.toLowerCase())) {
+    parts.push(material);
   }
 
   return parts.join(' ').trim();

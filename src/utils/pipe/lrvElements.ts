@@ -46,31 +46,48 @@ export function isDualDimensionElement(
   return s.includes('переход') || s.includes('тройник') || s.includes('крестовин');
 }
 
+const CANONICAL_LRV_CATEGORY_MAP: Record<string, LrvElementCategory> = {
+  'труба': 'Труба',
+  'отвод': 'Отвод',
+  'переход': 'Переход',
+  'тройник': 'Тройник',
+  'зра': 'ЗРА',
+  'кран': 'ЗРА',
+  'фланец': 'Фланец',
+  'заглушка': 'Заглушка',
+  'штуцер': 'Штуцер',
+  'бобышка': 'Бобышка',
+  'прочее': 'Прочее',
+};
+
 /**
- * Получает категорию элемента ЛРВ с учетом явно заданной категории (если указана)
- * или автоматического распознавания по краткому наименованию.
+ * Получает каноническую категорию элемента ЛРВ (совместимую с LrvElementCategoryEnum в БД).
+ * Поддерживает регистронезависимый ввод («прочее» -> «Прочее») и групповые ярлыки из Excel
+ * («СДТ», «Оборудование», «Опоры», «Бобышки/штуцеры») с уточнением по краткому наименованию.
  */
 export function resolveLrvItemCategory(
   item: { shortName?: string; category?: string } | undefined | null
 ): LrvElementCategory {
   if (!item) return 'Прочее';
-  if (item.category && item.category !== 'Все типы') {
-    if (item.category === 'Кран') return 'ЗРА';
-    return item.category as LrvElementCategory;
+  const raw = (item.category || '').trim();
+  if (raw && raw !== 'Все типы') {
+    const canonical = CANONICAL_LRV_CATEGORY_MAP[raw.toLowerCase()];
+    if (canonical) return canonical;
   }
   return detectLrvElementType(item.shortName || '');
 }
 
 /**
- * Определяет тип подсоединения элемента ЛРВ (для ЗРА: приварной или фланцевый).
+ * Определяет тип подсоединения элемента ЛРВ (приварной, фланцевый или резьбовой).
  */
 export function detectLrvConnectionType(
   shortName: string,
   explicitType?: string
-): 'приварной' | 'фланцевый' | undefined {
+): 'приварной' | 'фланцевый' | 'резьбовой' | undefined {
   if (explicitType) {
     const clean = explicitType.trim().toLowerCase();
     if (clean.includes('фланц')) return 'фланцевый';
+    if (clean.includes('резьб') || clean.includes('муфт')) return 'резьбовой';
     if (clean.includes('привар') || clean.includes('свар')) return 'приварной';
   }
   const s = (shortName || '').toLowerCase();
@@ -83,6 +100,9 @@ export function detectLrvConnectionType(
   ) {
     return 'фланцевый';
   }
+  if (s.includes('резьб') || s.includes('муфтов')) {
+    return 'резьбовой';
+  }
   if (s.includes('привар') || s.includes('сварн') || s.includes('под приварку')) {
     return 'приварной';
   }
@@ -94,7 +114,7 @@ export function detectLrvConnectionType(
  */
 export function resolveLrvConnectionType(
   item: { shortName?: string; connectionType?: string } | undefined | null
-): 'приварной' | 'фланцевый' | undefined {
+): 'приварной' | 'фланцевый' | 'резьбовой' | undefined {
   if (!item) return undefined;
   return detectLrvConnectionType(item.shortName || '', item.connectionType);
 }
