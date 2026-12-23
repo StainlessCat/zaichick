@@ -25,10 +25,10 @@ describe('parseLrvCatalogRecords (no synthetic stubs)', () => {
 
     expect(items).toHaveLength(2);
 
-    // Valve with DN 50 only: NO fabricated 159 / 8 / 09Г2С / ГОСТ 17375 / 10
+    // Valve with DN 50 only: converts DN 50 -> standard OD 57 mm, NO fabricated 159 / 8 / 09Г2С / ГОСТ 17375 / 10
     expect(items[0].lrvCode).toBe('003713241');
     expect(items[0].dn1).toBe(50);
-    expect(items[0].diameterMm).toBe(0);
+    expect(items[0].diameterMm).toBe(57);
     expect(items[0].wallThickness).toBe(0);
     expect(items[0].material).toBe('');
     expect(items[0].ntd).toBe('');
@@ -119,6 +119,10 @@ describe('parseLrvCatalogRecords (no synthetic stubs)', () => {
       'Бобышка',
       'Прочее',
     ]);
+    expect(items[1].diameterMm).toBe(1420);
+    expect(items[1].wallThickness).toBe(37.9);
+    expect(items[2].dn1).toBe(15);
+    expect(items[2].diameterMm).toBe(18);
     expect(items[2].connectionType).toBe('резьбовой');
     expect(items[3].manufacturer).toBeUndefined();
     expect(items[6].shortName).toBe('');

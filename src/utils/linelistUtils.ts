@@ -14,6 +14,7 @@ import {
   mmToNominalBoreDn,
   resolveLrvItemCategory,
 } from './pipeCalc';
+import { getDefaultOdForDn } from './lrvMaterialHelpers';
 
 /**
  * Извлекает уникальный суффикс из шифра РД.
@@ -472,7 +473,16 @@ export function parseLrvCatalogRecords(
       parseNum(
         getField(
           row,
-          ['диаметр ø1, мм', 'диаметр 1', 'диаметр, мм', 'ø1', 'd1', 'д1'],
+          [
+            'ø1, мм',
+            'ø1,мм',
+            'диаметр ø1, мм',
+            'диаметр 1',
+            'диаметр, мм',
+            'ø1',
+            'd1',
+            'д1',
+          ],
           6
         )
       ) ??
@@ -480,12 +490,15 @@ export function parseLrvCatalogRecords(
         ? Number(dualMatch[1])
         : singleMatch
           ? Number(singleMatch[1])
-          : undefined);
+          : undefined) ??
+      (rawDn1 !== undefined ? getDefaultOdForDn(rawDn1) ?? undefined : undefined);
     const rawS1 =
       parseNum(
         getField(
           row,
           [
+            's1, мм',
+            's1,мм',
             'толщина стенки s1, мм',
             'толщина s1',
             'толщина 1',
@@ -511,13 +524,23 @@ export function parseLrvCatalogRecords(
     );
     const rawD2 =
       parseNum(
-        getField(row, ['диаметр ø2, мм', 'диаметр 2', 'ø2', 'd2', 'д2'])
-      ) ?? (dualMatch ? Number(dualMatch[3]) : undefined);
+        getField(row, [
+          'ø2, мм',
+          'ø2,мм',
+          'диаметр ø2, мм',
+          'диаметр 2',
+          'ø2',
+          'd2',
+          'д2',
+        ])
+      ) ??
+      (dualMatch ? Number(dualMatch[3]) : undefined) ??
+      (rawDn2 !== undefined ? getDefaultOdForDn(rawDn2) ?? undefined : undefined);
     const rawS2 =
       parseNum(
         getField(
           row,
-          ['толщина стенки s2, мм', 'толщина s2', 'толщина 2', 's2']
+          ['s2, мм', 's2,мм', 'толщина стенки s2, мм', 'толщина s2', 'толщина 2', 's2']
         )
       ) ?? (dualMatch ? Number(dualMatch[4].replace(',', '.')) : undefined);
 
