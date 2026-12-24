@@ -39,8 +39,25 @@ export function formatAosrDateParts(isoDate?: string | null): {
   fullRu: string;
 } {
   const clean = (isoDate || '').trim();
-  const m = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (!m) {
+  let year4 = '';
+  let monthNum = '';
+  let day = '';
+
+  const isoMatch = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    year4 = isoMatch[1];
+    monthNum = isoMatch[2];
+    day = isoMatch[3];
+  } else {
+    const ruMatch = clean.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+    if (ruMatch) {
+      day = ruMatch[1].padStart(2, '0');
+      monthNum = ruMatch[2].padStart(2, '0');
+      year4 = ruMatch[3].length === 2 ? `20${ruMatch[3]}` : ruMatch[3];
+    }
+  }
+
+  if (!year4 || !monthNum || !day) {
     return {
       day: '___',
       month: '____________',
@@ -50,16 +67,14 @@ export function formatAosrDateParts(isoDate?: string | null): {
       fullRu: '',
     };
   }
-  const year4 = m[1];
-  const monthIdx = parseInt(m[2], 10) - 1;
-  const day = m[3];
-  const month = MONTHS_GENITIVE_RU[monthIdx] || m[2];
+  const monthIdx = parseInt(monthNum, 10) - 1;
+  const month = MONTHS_GENITIVE_RU[monthIdx] || monthNum;
   return {
     day,
     month,
     year2: year4.slice(-2),
     year4,
-    dotted: `${day}.${m[2]}.${year4}`,
+    dotted: `${day}.${monthNum}.${year4}`,
     fullRu: `«${day}» ${month} ${year4} г.`,
   };
 }
@@ -306,8 +321,18 @@ export function buildDefaultAosrDraft(params: {
 
   // 6. Даты начала/окончания работ (п. 5) — min/max дата сварки по стыкам линии
   const weldDates = lineJoints
-    .map((j) => (j.weldingDate || '').trim())
-    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .map((j) => {
+      const raw = (j.weldingDate || '').trim();
+      const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+      const ru = raw.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+      if (ru) {
+        const y = ru[3].length === 2 ? `20${ru[3]}` : ru[3];
+        return `${y}-${ru[2].padStart(2, '0')}-${ru[1].padStart(2, '0')}`;
+      }
+      return '';
+    })
+    .filter(Boolean)
     .sort();
   const startDate = weldDates[0] || '';
   const endDate = weldDates[weldDates.length - 1] || '';

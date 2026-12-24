@@ -751,9 +751,12 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
               {lrvImportValidation.duplicatePairs.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    for (const pair of lrvImportValidation.duplicatePairs) {
-                      onUpdateLrvItem?.({
+                  onClick={async () => {
+                    const pairsToReplace = [...lrvImportValidation.duplicatePairs];
+                    const newToAdd = [...lrvImportValidation.validItems];
+                    setLrvImportValidation(null);
+                    for (const pair of pairsToReplace) {
+                      await onUpdateLrvItem?.({
                         ...pair.existing,
                         ...pair.incoming,
                         id: pair.existing.id,
@@ -761,14 +764,13 @@ export const LrvCatalogView: React.FC<LrvCatalogViewProps> = (props) => {
                         batches: pair.existing.batches,
                       });
                     }
-                    if (lrvImportValidation.validItems.length > 0) {
-                      onAddLrvItems?.(lrvImportValidation.validItems);
+                    if (newToAdd.length > 0) {
+                      await onAddLrvItems?.(newToAdd);
                     }
                     setExcelUploadMessage({
                       type: 'success',
-                      text: `Заменено существующих: ${lrvImportValidation.duplicatePairs.length}, добавлено новых: ${lrvImportValidation.validItems.length}.`,
+                      text: `Заменено существующих: ${pairsToReplace.length}, добавлено новых: ${newToAdd.length}.`,
                     });
-                    setLrvImportValidation(null);
                   }}
                   className="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 cursor-pointer"
                 >

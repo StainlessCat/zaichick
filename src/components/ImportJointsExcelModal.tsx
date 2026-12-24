@@ -466,14 +466,14 @@ export const ImportJointsExcelModal: React.FC<ImportJointsExcelModalProps> = ({
 
                 <div className="max-h-[380px] overflow-auto table-scroll-container">
                   <table className="w-full text-left text-xs border-collapse">
-                    <thead className="bg-[#1e3799]/10 text-slate-800 sticky top-0 z-10 font-bold border-b border-slate-200">
-                      <tr>
+                    <thead className="bg-slate-100 text-slate-800 sticky top-0 z-20 font-bold border-b border-slate-200 shadow-2xs">
+                      <tr className="bg-slate-100">
                         <th className="p-2 w-12 text-center">№</th>
                         <th className="p-2">Шифр РД</th>
-                        <th className="p-2">Линия (Лайнлист)</th>
+                        <th className="p-2">Линия</th>
                         <th className="p-2 text-center">Стык</th>
                         <th className="p-2 text-center">Ø × S, мм</th>
-                        <th className="p-2">Коды ЛРВ (1 / 2)</th>
+                        <th className="p-2">Коды ЛРВ</th>
                         <th className="p-2 text-center">ГОСТ 16037</th>
                         <th className="p-2">Автопривязка</th>
                         <th className="p-2">Статус проверки</th>

@@ -347,37 +347,54 @@ export function parseLrvCatalogRecords(
       : []
   );
 
+  const normalizeHeader = (raw: string): string =>
+    raw
+      .replace(/[\u00A0\r\n\t]+/g, ' ')
+      .trim()
+      .toLowerCase()
+      .replace(/[⌀∅φϕ]/g, 'ø')
+      .replace(/ф\s*(?=[12](?:\D|$))/g, 'ø')
+      .replace(/\s*\(\s*мм\s*\)/g, ', мм')
+      .replace(/(^|[\s,(])(ø|d|д|s|dn|ду)\s+([12])(?=\D|$)/g, '$1$2$3')
+      .replace(/\s*,\s*/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
   const getField = (
     row: Record<string, unknown>,
     candidates: string[],
     fallbackIdx?: number
   ): string => {
     const keys = Object.keys(row);
-    // 1. Сначала точное совпадение заголовка
+    const normalizedKeys = keys.map((k) => ({ raw: k, norm: normalizeHeader(k) }));
+
+    // 1. Сначала точное совпадение заголовка (с нормализацией символов диаметра и пробелов)
     for (const cand of candidates) {
-      const lowerCand = cand.toLowerCase();
-      const exactKey = keys.find((k) => k.trim().toLowerCase() === lowerCand);
-      if (
-        exactKey !== undefined &&
-        row[exactKey] !== undefined &&
-        row[exactKey] !== null
-      ) {
-        return String(row[exactKey]).trim();
+      const normCand = normalizeHeader(cand);
+      const exactEntry = normalizedKeys.find(
+        (entry) =>
+          entry.norm === normCand &&
+          row[entry.raw] !== undefined &&
+          row[entry.raw] !== null &&
+          String(row[entry.raw]).trim() !== ''
+      );
+      if (exactEntry) {
+        return String(row[exactEntry.raw]).trim();
       }
     }
     // 2. Затем частичное совпадение (для длинных/вариативных заголовков)
     for (const cand of candidates) {
-      const lowerCand = cand.toLowerCase();
-      if (lowerCand.length < 3) continue;
-      const partialKey = keys.find((k) =>
-        k.trim().toLowerCase().includes(lowerCand)
+      const normCand = normalizeHeader(cand);
+      if (normCand.length < 3) continue;
+      const partialEntry = normalizedKeys.find(
+        (entry) =>
+          entry.norm.includes(normCand) &&
+          row[entry.raw] !== undefined &&
+          row[entry.raw] !== null &&
+          String(row[entry.raw]).trim() !== ''
       );
-      if (
-        partialKey !== undefined &&
-        row[partialKey] !== undefined &&
-        row[partialKey] !== null
-      ) {
-        return String(row[partialKey]).trim();
+      if (partialEntry) {
+        return String(row[partialEntry.raw]).trim();
       }
     }
     // 3. Позиционный fallback — только для безымянных колонок (__EMPTY), чтобы не подтягивать чужие именованные столбцы
@@ -395,11 +412,11 @@ export function parseLrvCatalogRecords(
 
   const parseNum = (val: string): number | undefined => {
     if (!val) return undefined;
-    const cleaned = val
-      .replace(/[^\d.,-]/g, '')
-      .replace(',', '.')
-      .trim();
-    if (!cleaned) return undefined;
+    const normalized = val.replace(/\u00A0/g, ' ').trim();
+    // Берём первое число, чтобы значения вроде "1420х37,9" или "Ø159 мм" не склеивались в 142037.9
+    const tokenMatch = normalized.match(/-?\d+(?:\s+\d{3})*(?:[.,]\d+)?/);
+    if (!tokenMatch) return undefined;
+    const cleaned = tokenMatch[0].replace(/\s+/g, '').replace(',', '.');
     const num = Number(cleaned);
     return Number.isNaN(num) || num <= 0 ? undefined : num;
   };
@@ -461,10 +478,29 @@ export function parseLrvCatalogRecords(
     const manufacturer =
       rawManufacturer && rawManufacturer !== '0' ? rawManufacturer : undefined;
 
-    const dualMatch = shortName.match(
-      /(\d+)[xх×](\d+(?:[.,]\d+)?)\s*-\s*(\d+)[xх×](\d+(?:[.,]\d+)?)/i
-    );
-    const singleMatch = shortName.match(/(\d+)[xх×](\d+(?:[.,]\d+)?)/i);
+    const marking =
+      getField(row, ['маркировка', 'обозначение', 'марка детали']) || undefined;
+    const rawFullName =
+      getField(row, [
+        'полное наименование',
+        'полное наименование элемента',
+        'полное наименование материала',
+      ]) || undefined;
+
+    const dimSources = [shortName, marking || '', rawFullName || ''].filter(Boolean);
+    let dualMatch: RegExpMatchArray | null = null;
+    let singleMatch: RegExpMatchArray | null = null;
+    for (const src of dimSources) {
+      if (!dualMatch) {
+        dualMatch = src.match(
+          /(\d+)[xх×](\d+(?:[.,]\d+)?)\s*-\s*(\d+)[xх×](\d+(?:[.,]\d+)?)/i
+        );
+      }
+      if (!singleMatch) {
+        singleMatch = src.match(/(\d+)[xх×](\d+(?:[.,]\d+)?)/i);
+      }
+      if (dualMatch && singleMatch) break;
+    }
 
     const rawDn1 = parseNum(
       getField(row, ['условный проход dn 1', 'dn 1', 'dn1', 'ду 1', 'ду1'])
@@ -476,7 +512,15 @@ export function parseLrvCatalogRecords(
           [
             'ø1, мм',
             'ø1,мм',
+            'ø1 мм',
+            'd1, мм',
+            'd1,мм',
+            'д1, мм',
+            'д1,мм',
             'диаметр ø1, мм',
+            'диаметр 1, мм',
+            'наружный диаметр 1',
+            'наружный диаметр',
             'диаметр 1',
             'диаметр, мм',
             'ø1',
@@ -499,10 +543,14 @@ export function parseLrvCatalogRecords(
           [
             's1, мм',
             's1,мм',
+            's1 мм',
             'толщина стенки s1, мм',
+            'толщина стенки 1, мм',
+            'толщина стенки 1',
             'толщина s1',
             'толщина 1',
             'толщина стенки, мм',
+            'стенка 1',
             's1',
           ],
           7
@@ -527,7 +575,14 @@ export function parseLrvCatalogRecords(
         getField(row, [
           'ø2, мм',
           'ø2,мм',
+          'ø2 мм',
+          'd2, мм',
+          'd2,мм',
+          'д2, мм',
+          'д2,мм',
           'диаметр ø2, мм',
+          'диаметр 2, мм',
+          'наружный диаметр 2',
           'диаметр 2',
           'ø2',
           'd2',
@@ -540,7 +595,18 @@ export function parseLrvCatalogRecords(
       parseNum(
         getField(
           row,
-          ['s2, мм', 's2,мм', 'толщина стенки s2, мм', 'толщина s2', 'толщина 2', 's2']
+          [
+            's2, мм',
+            's2,мм',
+            's2 мм',
+            'толщина стенки s2, мм',
+            'толщина стенки 2, мм',
+            'толщина стенки 2',
+            'толщина s2',
+            'толщина 2',
+            'стенка 2',
+            's2',
+          ]
         )
       ) ?? (dualMatch ? Number(dualMatch[4].replace(',', '.')) : undefined);
 
@@ -611,8 +677,6 @@ export function parseLrvCatalogRecords(
         ? detectLrvConnectionType(shortName, rawConnectionType)
         : undefined;
 
-    const marking =
-      getField(row, ['маркировка', 'обозначение', 'марка детали']) || undefined;
     const pnMpa =
       getField(row, [
         'давление pn, мпа',
@@ -622,12 +686,6 @@ export function parseLrvCatalogRecords(
         'давление',
         'давление p',
         'p, мпа',
-      ]) || undefined;
-    const rawFullName =
-      getField(row, [
-        'полное наименование',
-        'полное наименование элемента',
-        'полное наименование материала',
       ]) || undefined;
 
     const fullName =

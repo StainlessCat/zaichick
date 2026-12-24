@@ -165,6 +165,7 @@ export function deriveFacilitiesFromLineList(
       region:
         metaFacility?.region ||
         (isVolkhov ? 'Ленинградская область, г. Волхов' : 'Промышленная площадка'),
+      address: metaFacility?.address || '',
       weatherStation:
         metaFacility?.weatherStation ||
         (isVolkhov
@@ -254,6 +255,22 @@ export function mergeServerFacilitiesWithDerived(
       objectFullName: srv.objectFullName ?? fac.objectFullName,
       subObjectName: srv.subObjectName ?? fac.subObjectName,
       organizations: srv.organizations ?? fac.organizations,
+      region: srv.region || fac.region,
+      address: srv.address ?? fac.address ?? '',
+      latitude: srv.latitude ?? fac.latitude,
+      longitude: srv.longitude ?? fac.longitude,
+      weatherStation: srv.weatherStation || fac.weatherStation,
+      weatherStationId: srv.weatherStationId ?? fac.weatherStationId,
+      weatherStationDistanceKm:
+        srv.weatherStationDistanceKm ?? fac.weatherStationDistanceKm,
+      weatherStationSource: srv.weatherStationSource ?? fac.weatherStationSource,
+      weatherLastCheckStatus:
+        srv.weatherLastCheckStatus ?? fac.weatherLastCheckStatus,
+      weatherLastCheckedAt: srv.weatherLastCheckedAt ?? fac.weatherLastCheckedAt,
+      weatherLastErrorMessage:
+        srv.weatherLastErrorMessage ?? fac.weatherLastErrorMessage,
+      customWeatherStations:
+        srv.customWeatherStations ?? fac.customWeatherStations,
       version: srv.version ?? fac.version,
       rdCodes: enrichedRdCodes,
     };
@@ -314,11 +331,18 @@ export function deriveFacilitiesFromJoints(
       id: metaFacility?.id || `obj-j-${idx++}`,
       name: objName,
       shortName: metaFacility?.shortName || objName,
+      fullName: metaFacility?.fullName,
+      projectName: metaFacility?.projectName,
+      objectFullName: metaFacility?.objectFullName,
+      subObjectName: metaFacility?.subObjectName,
+      organizations: metaFacility?.organizations,
       region: metaFacility?.region || 'Промышленная площадка',
+      address: metaFacility?.address || '',
       weatherStation: metaFacility?.weatherStation || `Метеопункт ${objName}`,
       latitude: metaFacility?.latitude ?? 68.5,
       longitude: metaFacility?.longitude ?? 72.0,
       weatherArchive: metaFacility?.weatherArchive,
+      version: metaFacility?.version,
       rdCodes: Array.from(rds).map((code) => {
         const metaRd = metaFacility?.rdCodes.find((r) => r.code === code);
         return {
