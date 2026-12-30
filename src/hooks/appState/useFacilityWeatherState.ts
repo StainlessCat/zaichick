@@ -12,7 +12,6 @@ import {
   mergeServerFacilitiesWithDerived,
   resolveFacilityDefaultLocation,
 } from '../../utils/weldingLogic';
-import { FACILITY_OBJECTS } from '../../data/seedData';
 import type { FacilityGeoOverride } from '../useServerSync';
 
 export const EMPTY_FACILITY_FALLBACK: FacilityObject = {
@@ -73,10 +72,9 @@ export function useFacilityWeatherState({
     loading: false,
   });
 
-  // Производные списки объектов (из серверного списка facilities + лайнлиста)
+  // Производные списки объектов (из серверного списка facilities + лайнлиста, без подмешивания демо-данных)
   const derivedFacilities = useMemo(() => {
-    const metaSource =
-      serverFacilities.length > 0 ? serverFacilities : FACILITY_OBJECTS;
+    const metaSource = serverFacilities;
     const base = deriveFacilitiesFromLineList(
       projectLineList,
       metaSource,

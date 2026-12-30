@@ -14,24 +14,8 @@ import type {
   WeldJoint,
 } from '../types/welding';
 import { ANONYMOUS_USER } from '../types/welding';
-import {
-  normalizeTechCard,
-  normalizeWelderProfile,
-} from '../utils/entityNormalizers';
-import {
-  FACILITY_OBJECTS,
-  INITIAL_AUDIT_LOGS,
-  INITIAL_JOINTS,
-  INITIAL_LRV_CATALOG,
-  INITIAL_PROJECT_LINELIST,
-  INITIAL_TECH_CARDS,
-  INITIAL_WELDING_MATERIALS,
-  INSPECTORS_DIRECTORY,
-  WELDERS_DIRECTORY,
-} from '../data/seedData';
+import { INSPECTORS_DIRECTORY } from '../data/seedData';
 import { mergeDynamicInspectors } from '../utils/rbac';
-import { normalizeCorporateJointNumber } from '../api/mappers';
-import { buildSeedTestCircuitsFromJoints } from '../utils/testCircuitCalc';
 import type { LoginModalMode } from '../components/LoginModal';
 import {
   AppDataSnapshot,
@@ -112,7 +96,7 @@ function getInitialSelectedObjectName(): string {
   } catch {
     // ignore
   }
-  return FACILITY_OBJECTS[0].name;
+  return 'ALL';
 }
 
 function getInitialSelectedRdCode(): string {
@@ -158,42 +142,17 @@ export function useAppState() {
   const [selectedRdCode, setSelectedRdCode] = useState<string>(getInitialSelectedRdCode);
 
   // Основные коллекции системы (источник истины — PostgreSQL через FastAPI REST API)
-  const [serverFacilities, setServerFacilities] =
-    useState<FacilityObject[]>(FACILITY_OBJECTS);
-  const [joints, setJoints] = useState<WeldJoint[]>(() =>
-    INITIAL_JOINTS.map((j) => {
-      const norm = normalizeCorporateJointNumber(
-        j.jointNumber,
-        j.uniqueLineId,
-        j.isSupplementary
-      );
-      if (norm.jointNumber !== j.jointNumber || norm.isSupplementary !== j.isSupplementary) {
-        return { ...j, jointNumber: norm.jointNumber, isSupplementary: norm.isSupplementary };
-      }
-      return j;
-    })
-  );
-  const [projectLineList, setProjectLineList] =
-    useState<ProjectLineItem[]>(INITIAL_PROJECT_LINELIST);
-  const [lrvCatalog, setLrvCatalog] = useState<LRVItem[]>(INITIAL_LRV_CATALOG);
-  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(INITIAL_AUDIT_LOGS);
-  const [testCircuits, setTestCircuits] = useState<TestCircuit[]>(() => {
-    const facMap: Record<string, string> = {};
-    for (const f of FACILITY_OBJECTS) {
-      facMap[f.name] = f.id;
-    }
-    return buildSeedTestCircuitsFromJoints(INITIAL_JOINTS, INITIAL_PROJECT_LINELIST, facMap);
-  });
+  const [serverFacilities, setServerFacilities] = useState<FacilityObject[]>([]);
+  const [joints, setJoints] = useState<WeldJoint[]>([]);
+  const [projectLineList, setProjectLineList] = useState<ProjectLineItem[]>([]);
+  const [lrvCatalog, setLrvCatalog] = useState<LRVItem[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [testCircuits, setTestCircuits] = useState<TestCircuit[]>([]);
 
   // Справочники сварки
-  const [welders, setWelders] = useState<WelderProfile[]>(() =>
-    WELDERS_DIRECTORY.map((w) => normalizeWelderProfile(w))
-  );
-  const [techCards, setTechCards] = useState<TechCardItem[]>(() =>
-    INITIAL_TECH_CARDS.map((tc) => normalizeTechCard(tc))
-  );
-  const [weldingMaterials, setWeldingMaterials] =
-    useState<WeldingMaterialCertificate[]>(INITIAL_WELDING_MATERIALS);
+  const [welders, setWelders] = useState<WelderProfile[]>([]);
+  const [techCards, setTechCards] = useState<TechCardItem[]>([]);
+  const [weldingMaterials, setWeldingMaterials] = useState<WeldingMaterialCertificate[]>([]);
   const [responsibleForemen, setResponsibleForemen] = useState<ResponsibleForeman[]>([]);
 
   // 1. Декомпозированный хук шаблонов колонок и их ширин
